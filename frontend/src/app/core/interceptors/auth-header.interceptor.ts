@@ -1,0 +1,11 @@
+import { HttpInterceptorFn } from '@angular/common/http';
+
+const ACCESS_TOKEN_STORAGE_KEY = 'khetibadi-access-token';
+
+export const authHeaderInterceptor: HttpInterceptorFn = (request, next) => {
+  const token = sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  if (!token || request.url !== '/graphql') {
+    return next(request);
+  }
+  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
+};

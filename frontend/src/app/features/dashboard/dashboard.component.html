@@ -1,0 +1,34 @@
+<section class="panel dashboard-home">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Your farms</p>
+      <h2>Farm dashboard</h2>
+      @if (user(); as currentUser) {
+        <p class="muted">Welcome, {{ currentUser.name }}.</p>
+      }
+    </div>
+    <button class="button button-primary" type="button" (click)="addFarm()">Add a farm</button>
+  </div>
+  <div class="farm-cards">
+    @for (farm of overview.farms; track farm.id) {
+      <button
+        class="farm-card"
+        type="button"
+        [class.active]="farm.id === activeFarm()?.id"
+        (click)="selectFarm(farm.id)"
+      >
+        <span class="role-badge">{{ farm.role }}</span>
+        <strong>{{ farm.farm_name }}</strong>
+        <span>{{ farm.location || 'Location not set' }}</span>
+      </button>
+    }
+  </div>
+  @if (activeFarm(); as farm) {
+    <div class="dashboard-actions">
+      <button class="button button-secondary" type="button" (click)="openEntries(farm.id)">
+        Record fertilizer use
+      </button>
+      <a class="button button-secondary" routerLink="/reports">View reports</a>
+    </div>
+  }
+</section>

@@ -1,0 +1,35 @@
+.dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(17, 31, 21, 0.48);
+}
+
+.confirm-dialog {
+  width: min(100%, 28rem);
+  border-radius: 1rem;
+  padding: 1.4rem;
+  background: white;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.18);
+}
+
+.confirm-dialog h2 {
+  margin: 0;
+  color: var(--green-950);
+  font-size: 1.15rem;
+}
+
+.confirm-dialog p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 1.25rem;
+}

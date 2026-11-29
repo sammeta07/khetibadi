@@ -1,0 +1,109 @@
+<section class="auth-layout">
+  <header class="brand-lockup">
+    <div class="brand-mark" aria-hidden="true">KB</div>
+    <div>
+      <p class="eyebrow">KhetiBadi</p>
+      <h1>खेती का हिसाब, आसान</h1>
+    </div>
+  </header>
+
+  <section class="auth-card">
+    <div class="auth-heading">
+      <p class="eyebrow">Farm management</p>
+      <h2>{{ mode === 'login' ? 'Account login' : 'Create an account' }}</h2>
+      <p class="muted">
+        {{ mode === 'login'
+          ? 'Sign in with your email or international mobile number.'
+          : 'Register once. Owners can create farms and leaders can accept invitations.' }}
+      </p>
+    </div>
+
+    @if (errorMessage) {
+      <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
+    }
+    @if (successMessage) {
+      <div class="notice notice-success" role="status">{{ successMessage }}</div>
+    }
+
+    @if (mode === 'login') {
+      <form class="form-stack" [formGroup]="form" (ngSubmit)="signIn()">
+        <label>
+          Email or mobile number
+          <input
+            formControlName="emailOrMobile"
+            appAutofocus
+            type="text"
+            autocomplete="username"
+            placeholder="you@example.com or +919876543210"
+          />
+        </label>
+        <label>
+          Password
+          <input
+            formControlName="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter your password"
+          />
+        </label>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="field-error">Password must be at least 10 characters.</p>
+        }
+        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+          {{ busy ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+      <button class="button button-secondary button-wide" type="button" (click)="setMode('register')">
+        Create a new account
+      </button>
+    } @else {
+      <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
+        <label>
+          Full name
+          <input formControlName="name" appAutofocus autocomplete="name" maxlength="100" />
+        </label>
+        <label>
+          Email
+          <input formControlName="email" type="email" autocomplete="email" maxlength="150" />
+        </label>
+        <label>
+          Mobile number
+          <input
+            formControlName="mobile"
+            type="tel"
+            autocomplete="tel"
+            placeholder="+919876543210"
+          />
+          <span class="field-hint">Include the country code, for example +91 for India.</span>
+        </label>
+        <label>
+          Password
+          <input formControlName="password" type="password" autocomplete="new-password" />
+        </label>
+        <label>
+          Confirm password
+          <input formControlName="confirmPassword" type="password" autocomplete="new-password" />
+        </label>
+        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+          {{ busy ? 'Creating account…' : 'Create account' }}
+        </button>
+      </form>
+      <button class="button button-secondary button-wide" type="button" (click)="setMode('login')">
+        Already have an account? Sign in
+      </button>
+    }
+
+    <details class="endpoint-panel">
+      <summary>Advanced: backend address</summary>
+      <form class="form-stack endpoint-form" [formGroup]="form">
+        <label>
+          GraphQL API URL
+          <input formControlName="endpoint" type="url" />
+        </label>
+        <p class="field-hint">Yeh sirf backend server ka address hai, login setting nahi. Default local setup mein ise badalne ki zarurat nahi.</p>
+        <button class="button button-secondary" type="button" (click)="saveEndpoint()">Save server address</button>
+      </form>
+    </details>
+  </section>
+  <p class="auth-footer">Built for farm owners and field workers.</p>
+</section>

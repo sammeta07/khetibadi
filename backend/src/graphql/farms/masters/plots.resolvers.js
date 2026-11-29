@@ -1,0 +1,72 @@
+import { requireFarmLeaderOrOwner } from '../../../authorization/guards.js';
+import { pool } from '../../../config/db.js';
+import { withTransaction } from '../../shared/transaction.js';
+import { fail } from '../../shared/errors.js';
+import { positiveId, requiredText } from '../../shared/validation.js';
+import { insertFarmFertilizers } from './fertilizers.resolvers.js';
+
+export const plotsResolvers = {
+  Mutation: {
+    setupFarmMasters: async (_, { farmId, chunkCodes, fertilizers }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const user = requireFarmLeaderOrOwner(context, id);
+      const normalizedChunks = [
+        ...new Set(chunkCodes.map((code) => requiredText(code, 'Chunk code', 50).toUpperCase())),
+      ];
+
+      await withTransaction(async (client) => {
+        if (normalizedChunks.length > 0) {
+          await client.query(
+            `INSERT INTO plots (farm_id, chunk_code, created_by)
+             SELECT $1, input.chunk_code, $3
+             FROM unnest($2::text[]) AS input(chunk_code)
+             ON CONFLICT (farm_id, chunk_code) DO NOTHING`,
+            [id, normalizedChunks, user.id],
+          );
+        }
+        await insertFarmFertilizers(client, id, fertilizers);
+      });
+      return true;
+    },
+
+    addChunk: async (_, { farmId, chunkCode, areaSize, notes }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const user = requireFarmLeaderOrOwner(context, id);
+      const code = requiredText(chunkCode, 'Chunk code', 50).toUpperCase();
+      if (
+        areaSize != null &&
+        (!Number.isFinite(areaSize) || areaSize < 0 || areaSize > 9999999999.99)
+      ) {
+        throw fail('Chunk area must be a non-negative number within the supported range.');
+      }
+      const normalizedNotes = notes == null || notes.trim() === ''
+        ? null
+        : requiredText(notes, 'Notes', 1000);
+      const result = await pool.query(
+        `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (farm_id, chunk_code)
+         DO UPDATE SET is_active = TRUE, area_size = EXCLUDED.area_size,
+                       notes = EXCLUDED.notes
+         RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
+                   notes, created_by, is_active`,
+        [id, code, areaSize ?? null, normalizedNotes, user.id],
+      );
+      return result.rows[0];
+    },
+
+    setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const chunk = positiveId(chunkId, 'Chunk ID');
+      requireFarmLeaderOrOwner(context, id);
+      const result = await pool.query(
+        'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
+        [id, chunk, isActive],
+      );
+      if (result.rowCount === 0) {
+        throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
+      }
+      return true;
+    },
+  },
+};

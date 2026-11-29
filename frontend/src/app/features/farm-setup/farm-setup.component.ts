@@ -1,0 +1,287 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AuthStateService } from '../../core/auth/auth-state.service';
+import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
+import { AppUser, Farm, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
+import { FertilizerDraft } from './farm-setup.models';
+import { FarmSetupService } from './farm-setup.service';
+
+@Component({
+  selector: 'app-farm-setup',
+  standalone: true,
+  imports: [ReactiveFormsModule, ConfirmDialogComponent],
+  templateUrl: './farm-setup.component.html',
+})
+export class FarmSetupComponent implements OnInit {
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly setupService = inject(FarmSetupService);
+  private readonly authState = inject(AuthStateService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private user: AppUser | null = null;
+
+  protected readonly farmForm = this.fb.group({
+    farmName: ['', [Validators.required, Validators.maxLength(150)]],
+    location: ['', Validators.maxLength(150)],
+    totalArea: [null as number | null, [Validators.min(0)]],
+  });
+  protected readonly fertilizerForm = this.fb.group({
+    name: ['', [Validators.required, Validators.maxLength(100)]],
+    defaultUnit: ['kg', Validators.required],
+  });
+  protected readonly workerForm = this.fb.group({
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+  });
+
+  protected farm: Farm | null = null;
+  protected masterData: FarmMasterData | null = null;
+  protected addedFertilizers: FertilizerDraft[] = [];
+  protected plotCodes = '';
+  protected rangeStart = '';
+  protected rangeEnd = '';
+  protected errorMessage = '';
+  protected successMessage = '';
+  protected busy = false;
+  protected pendingWorkerRemoval: FarmWorker | null = null;
+
+  ngOnInit(): void {
+    this.user = this.authState.user();
+    if (this.user) {
+      this.patchUser(this.user);
+    }
+    if (this.route.snapshot.data['mode'] === 'manage') {
+      this.farm = this.authState.activeFarm();
+      void this.loadMasterData().catch((error: unknown) => {
+        this.errorMessage = error instanceof Error ? error.message : 'Could not load farm data.';
+      });
+    }
+  }
+
+  protected get activeWorkers(): FarmWorker[] {
+    return this.masterData?.workers.filter((worker) => worker.is_active) ?? [];
+  }
+
+  protected get inactiveWorkers(): FarmWorker[] {
+    return this.masterData?.workers.filter((worker) => !worker.is_active) ?? [];
+  }
+
+  protected async registerFarm(): Promise<void> {
+    this.clearMessages();
+    if (this.farmForm.invalid) {
+      this.farmForm.markAllAsTouched();
+      return;
+    }
+    this.busy = true;
+    try {
+      const value = this.farmForm.getRawValue();
+      const result = await this.setupService.createFarm({
+        farmName: value.farmName.trim(),
+        location: value.location.trim() || null,
+        totalArea: value.totalArea,
+      });
+      this.farm = result;
+      this.farmForm.controls.farmName.reset('');
+      this.farmForm.controls.location.reset('');
+      this.farmForm.controls.totalArea.reset(null);
+      const currentUser = this.authState.user();
+      if (currentUser) {
+        this.authState.setUser({
+          ...currentUser,
+          ownedFarms: [...currentUser.ownedFarms, result],
+        });
+      }
+      this.authState.setActiveFarmId(result.id);
+      this.authState.setRegistrationMobile('');
+      await this.loadMasterData();
+      this.successMessage = 'Farm registered. Add plots and fertilizers next.';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not register the farm.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  protected addFertilizer(): void {
+    this.clearMessages();
+    if (this.fertilizerForm.invalid) {
+      this.fertilizerForm.markAllAsTouched();
+      return;
+    }
+    const value = this.fertilizerForm.getRawValue();
+    const name = value.name.trim();
+    if (this.addedFertilizers.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+      this.errorMessage = 'That fertilizer is already in the list.';
+      return;
+    }
+    this.addedFertilizers = [
+      ...this.addedFertilizers,
+      { name, default_unit: value.defaultUnit },
+    ];
+    this.fertilizerForm.reset({ name: '', defaultUnit: 'kg' });
+  }
+
+  protected removeFertilizer(index: number): void {
+    this.addedFertilizers = this.addedFertilizers.filter((_, itemIndex) => itemIndex !== index);
+  }
+
+  protected async saveMasters(): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.clearMessages();
+    const plots = this.buildPlotCodes();
+    if (!plots) {
+      return;
+    }
+    if (plots.length === 0 && this.addedFertilizers.length === 0) {
+      this.errorMessage = 'Add plot codes or at least one fertilizer before saving.';
+      return;
+    }
+    this.busy = true;
+    try {
+      await this.setupService.setupFarmMasters(this.farm.id, plots, this.addedFertilizers);
+      this.plotCodes = '';
+      this.rangeStart = '';
+      this.rangeEnd = '';
+      this.addedFertilizers = [];
+      await this.loadMasterData();
+      this.successMessage = 'Farm master data saved.';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not save farm master data.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  protected async addWorker(): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.clearMessages();
+    if (this.workerForm.invalid) {
+      this.workerForm.markAllAsTouched();
+      return;
+    }
+    this.busy = true;
+    try {
+      const value = this.workerForm.getRawValue();
+      await this.setupService.addWorker({
+        farmId: this.farm.id,
+        workerName: value.email.trim(),
+        workerMobile: value.email.trim(),
+      });
+      this.workerForm.reset({ email: '' });
+      await this.loadMasterData();
+      this.successMessage = 'Worker added to this farm.';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not add worker.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  protected async setWorkerActive(worker: FarmWorker, isActive: boolean): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.clearMessages();
+    try {
+      await this.setupService.setWorkerActive(this.farm.id, worker.id, isActive);
+      await this.loadMasterData();
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not update worker access.';
+    }
+  }
+
+  protected async setPlotActive(plotId: string, isActive: boolean): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.clearMessages();
+    try {
+      await this.setupService.setPlotActive(this.farm.id, plotId, isActive);
+      await this.loadMasterData();
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not update plot access.';
+    }
+  }
+
+  protected async setFertilizerActive(fertilizerId: string, isActive: boolean): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.clearMessages();
+    try {
+      await this.setupService.setFertilizerActive(this.farm.id, fertilizerId, isActive);
+      await this.loadMasterData();
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not update fertilizer access.';
+    }
+  }
+
+  protected requestWorkerRemoval(worker: FarmWorker): void {
+    this.pendingWorkerRemoval = worker;
+  }
+
+  protected cancelWorkerRemoval(): void {
+    this.pendingWorkerRemoval = null;
+  }
+
+  protected confirmWorkerRemoval(): void {
+    const worker = this.pendingWorkerRemoval;
+    this.pendingWorkerRemoval = null;
+    if (worker) {
+      void this.setWorkerActive(worker, false);
+    }
+  }
+
+  protected finishSetup(): void {
+    void this.router.navigate(['/dashboard']);
+  }
+
+  private async loadMasterData(): Promise<void> {
+    if (!this.farm) {
+      return;
+    }
+    this.masterData = await this.setupService.getFarmMasterData(this.farm.id);
+  }
+
+  private buildPlotCodes(): string[] | null {
+    const raw = this.plotCodes.trim();
+    const start = this.rangeStart.trim();
+    const end = this.rangeEnd.trim();
+    if (start || end) {
+      const first = /^([A-Za-z]+)(\d+)$/.exec(start);
+      const last = /^([A-Za-z]+)(\d+)$/.exec(end);
+      if (!first || !last || first[1].toUpperCase() !== last[1].toUpperCase()) {
+        this.errorMessage = 'Use a matching range such as C1 to C10.';
+        return null;
+      }
+      const firstNumber = Number(first[2]);
+      const lastNumber = Number(last[2]);
+      if (lastNumber < firstNumber || lastNumber - firstNumber > 199) {
+        this.errorMessage = 'The range must be ascending and contain no more than 200 plots.';
+        return null;
+      }
+      const width = Math.max(first[2].length, last[2].length);
+      return Array.from({ length: lastNumber - firstNumber + 1 }, (_, index) =>
+        `${first[1].toUpperCase()}${String(firstNumber + index).padStart(width, '0')}`,
+      );
+    }
+    return [...new Set(raw.split(',').map((code) => code.trim().toUpperCase()).filter(Boolean))];
+  }
+
+  private patchUser(user: AppUser): void {
+    this.farmForm.patchValue({
+      farmName: '',
+      location: '',
+      totalArea: null,
+    });
+  }
+
+  private clearMessages(): void {
+    this.errorMessage = '';
+    this.successMessage = '';
+  }
+}

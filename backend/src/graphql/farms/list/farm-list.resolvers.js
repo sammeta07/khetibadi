@@ -1,0 +1,55 @@
+import { pool } from '../../../config/db.js';
+import { requireFarmMember } from '../../../authorization/guards.js';
+import { positiveId } from '../../shared/validation.js';
+import { fail } from '../../shared/errors.js';
+
+export const farmListResolvers = {
+  Query: {
+    getFarmMasterData: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+
+      const farmResult = await pool.query(
+        `SELECT id, owner_id, farm_name, location, total_area::float8 AS total_area
+         FROM farms WHERE id = $1`,
+        [id],
+      );
+      const farm = farmResult.rows[0];
+      if (!farm) {
+        throw fail('Farm was not found.', 'NOT_FOUND');
+      }
+
+      const [chunks, fertilizers, members] = await Promise.all([
+        pool.query(
+          `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
+                  notes, created_by, is_active
+           FROM plots WHERE farm_id = $1
+           ORDER BY id`,
+          [id],
+        ),
+        pool.query(
+          `SELECT id, farm_id, name, default_unit, is_active
+           FROM fertilizers WHERE farm_id = $1
+           ORDER BY id`,
+          [id],
+        ),
+        pool.query(
+          `SELECT u.id AS user_id, u.name, u.email, fm.role, fm.is_active,
+                  fm.joined_at::text AS joined_at
+           FROM farm_members fm
+           JOIN users u ON u.id = fm.user_id
+           WHERE fm.farm_id = $1
+           ORDER BY CASE fm.role WHEN 'OWNER' THEN 0 WHEN 'LEADER' THEN 1 ELSE 2 END,
+                    u.name, u.id`,
+          [id],
+        ),
+      ]);
+      return {
+        farm,
+        chunks: chunks.rows,
+        fertilizers: fertilizers.rows,
+        members: members.rows,
+      };
+    },
+  },
+};

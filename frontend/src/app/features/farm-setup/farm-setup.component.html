@@ -1,0 +1,158 @@
+<section class="panel setup-panel">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Owner onboarding</p>
+      <h2>{{ farm ? 'Set up your farm' : 'Register a farm' }}</h2>
+    </div>
+    @if (farm) {
+      <span class="role-badge">Step 2 of 3</span>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="notice notice-success" role="status">{{ successMessage }}</div>
+  }
+
+  @if (!farm) {
+    <form class="form-stack" [formGroup]="farmForm" (ngSubmit)="registerFarm()">
+      <label>
+        Farm name
+        <input formControlName="farmName" maxlength="150" placeholder="e.g. Sharma Ji Ka Khet" />
+      </label>
+      <label>
+        Location <span class="optional-label">optional</span>
+        <input formControlName="location" maxlength="150" />
+      </label>
+      <label>
+        Total area <span class="optional-label">optional</span>
+        <input formControlName="totalArea" type="number" min="0" step="0.01" placeholder="Acres or bigha" />
+      </label>
+      <button class="button button-primary" type="submit" [disabled]="busy">
+        {{ busy ? 'Registering…' : 'Register farm' }}
+      </button>
+    </form>
+  } @else {
+    <div class="setup-step">
+      <p class="muted">
+        <strong>{{ farm.farm_name }}</strong>
+        @if (farm.location) { · {{ farm.location }} }
+      </p>
+
+      <section class="setup-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Master data</p>
+            <h3>Plots and fertilizers</h3>
+          </div>
+        </div>
+
+        <div class="form-stack">
+          <label>
+            Plot codes, comma-separated
+            <input [value]="plotCodes" (input)="plotCodes = $any($event.target).value" placeholder="C1, C2, C3" />
+          </label>
+          <div class="range-form">
+            <label>
+              Range from
+              <input [value]="rangeStart" (input)="rangeStart = $any($event.target).value" placeholder="C1" />
+            </label>
+            <label>
+              To
+              <input [value]="rangeEnd" (input)="rangeEnd = $any($event.target).value" placeholder="C10" />
+            </label>
+          </div>
+
+          <div class="tag-list">
+            @for (plot of masterData?.plots ?? []; track plot.id) {
+              <span class="data-tag" [class.inactive-tag]="!plot.is_active">
+                {{ plot.plot_code }}
+                <button
+                  type="button"
+                  class="master-toggle"
+                  (click)="setPlotActive(plot.id, !plot.is_active)"
+                >{{ plot.is_active ? 'Disable' : 'Enable' }}</button>
+              </span>
+            }
+          </div>
+
+          <form class="inline-form" [formGroup]="fertilizerForm" (ngSubmit)="addFertilizer()">
+            <input formControlName="name" placeholder="Fertilizer name" maxlength="100" />
+            <select formControlName="defaultUnit" aria-label="Fertilizer unit">
+              <option value="kg">kg</option>
+              <option value="liter">liter</option>
+              <option value="bag">bag</option>
+            </select>
+            <button class="button button-secondary" type="submit">Add</button>
+          </form>
+          <div class="tag-list">
+            @for (fertilizer of masterData?.fertilizers ?? []; track fertilizer.id) {
+              <span class="data-tag" [class.inactive-tag]="!fertilizer.is_active">
+                {{ fertilizer.name }} <small>{{ fertilizer.default_unit }}</small>
+                <button
+                  type="button"
+                  class="master-toggle"
+                  (click)="setFertilizerActive(fertilizer.id, !fertilizer.is_active)"
+                >{{ fertilizer.is_active ? 'Disable' : 'Enable' }}</button>
+              </span>
+            }
+            @for (fertilizer of addedFertilizers; track $index) {
+              <span class="data-tag pending-tag">
+                {{ fertilizer.name }} <small>{{ fertilizer.default_unit }}</small>
+                <button type="button" class="tag-remove" (click)="removeFertilizer($index)" aria-label="Remove fertilizer">×</button>
+              </span>
+            }
+          </div>
+          <button class="button button-secondary" type="button" (click)="saveMasters()" [disabled]="busy">
+            {{ busy ? 'Saving…' : 'Save plots and fertilizers' }}
+          </button>
+        </div>
+      </section>
+
+      <section class="setup-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Team</p>
+            <h3>Manage workers</h3>
+          </div>
+        </div>
+        <form class="inline-form worker-add-form" [formGroup]="workerForm" (ngSubmit)="addWorker()">
+          <input formControlName="email" type="email" placeholder="Worker email" maxlength="150" />
+          <button class="button button-secondary" type="submit" [disabled]="busy">Send invitation</button>
+        </form>
+        <p class="field-hint">The worker receives an in-app invitation at this registered email address.</p>
+        <div class="worker-list">
+          @for (worker of activeWorkers; track worker.id) {
+            <div class="worker-row">
+              <div><strong>{{ worker.name }}</strong><span>{{ worker.mobile }}</span></div>
+              <button class="status-button" type="button" (click)="requestWorkerRemoval(worker)">Active · remove</button>
+            </div>
+          }
+          @for (worker of inactiveWorkers; track worker.id) {
+            <div class="worker-row">
+              <div><strong>{{ worker.name }}</strong><span>{{ worker.mobile }}</span></div>
+              <button class="status-button status-inactive" type="button" (click)="setWorkerActive(worker, true)">Paused · restore</button>
+            </div>
+          }
+          @if (!masterData?.workers?.length) {
+            <p class="muted">No workers have been added to this farm.</p>
+          }
+        </div>
+      </section>
+
+      <div class="setup-footer">
+        <button class="button button-primary" type="button" (click)="finishSetup()">Finish setup</button>
+      </div>
+      <app-confirm-dialog
+        [open]="pendingWorkerRemoval !== null"
+        title="Remove worker from this farm?"
+        [message]="pendingWorkerRemoval ? 'Pause access for ' + pendingWorkerRemoval.name + ' on this farm. Previous entries remain in reports.' : ''"
+        confirmLabel="Remove worker"
+        (confirmed)="confirmWorkerRemoval()"
+        (cancelled)="cancelWorkerRemoval()"
+      ></app-confirm-dialog>
+    </div>
+  }
+</section>
