@@ -1,13 +1,11 @@
 <section class="panel setup-panel">
-  <div class="section-heading">
+  <header class="setup-header">
     <div>
       <p class="eyebrow">Owner onboarding</p>
-      <h2>{{ farm ? 'Set up your farm' : 'Register a farm' }}</h2>
+      <h2>{{ farm ? 'Invite farm leader' : 'Register a farm' }}</h2>
     </div>
-    @if (farm) {
-      <span class="role-badge">Step 2 of 3</span>
-    }
-  </div>
+    <span class="role-badge">{{ farm ? 'Step 2 of 2' : 'Step 1 of 2' }}</span>
+  </header>
 
   @if (errorMessage) {
     <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
@@ -17,145 +15,116 @@
   }
 
   @if (!farm) {
-    <form class="form-stack" [formGroup]="farmForm" (ngSubmit)="registerFarm()">
-      <label>
-        Farm name
-        <input formControlName="farmName" appNormalizeText maxlength="150" placeholder="e.g. Sharma Ji Ka Khet" />
+    <form class="form-stack setup-scroll-area" [formGroup]="farmForm" (ngSubmit)="registerFarm()">
+      <label class="field-label">
+        <span>Farm name</span>
+        <input
+          class="field-input"
+          formControlName="farmName"
+          appNormalizeText
+          maxlength="150"
+          placeholder="e.g. Sharma Ji Ka Khet"
+        />
       </label>
-      <label>
-        Location <span class="optional-label">optional</span>
-        <input formControlName="location" appNormalizeText maxlength="150" />
-      </label>
-      <label>
-        Total area <span class="optional-label">optional</span>
-        <input formControlName="totalArea" appDigitsOnly type="number" min="0" step="1" placeholder="Acres or bigha" />
-      </label>
-      <button class="button button-primary" type="submit" [disabled]="busy">
-        {{ busy ? 'Registering…' : 'Register farm' }}
-      </button>
+      <div class="field-grid-2">
+        <label class="field-label">
+          <span>Location <small class="optional-label">(optional)</small></span>
+          <input
+            class="field-input"
+            formControlName="location"
+            appNormalizeText
+            maxlength="150"
+            placeholder="Village / City"
+          />
+        </label>
+        <label class="field-label">
+          <span>Total area <small class="optional-label">(optional)</small></span>
+          <input
+            class="field-input"
+            formControlName="totalArea"
+            appDigitsOnly
+            type="text"
+            inputmode="numeric"
+            placeholder="Acres / Bigha"
+          />
+        </label>
+      </div>
+      <div class="setup-footer">
+        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+          {{ busy ? 'Registering…' : 'Register Farm' }}
+        </button>
+      </div>
     </form>
   } @else {
     <div class="setup-step">
-      <p class="muted">
+      <div class="farm-pill-bar">
         <strong>{{ farm.farm_name | smartTitleCase }}</strong>
-        @if (farm.location) { · {{ farm.location | smartTitleCase }} }
-      </p>
+        @if (farm.location) {
+          <span>· {{ farm.location | smartTitleCase }}</span>
+        }
+      </div>
 
       <section class="setup-section">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Master data</p>
-            <h3>Plots and fertilizers</h3>
-          </div>
-        </div>
-
-        <div class="form-stack">
-          <label>
-            Plot codes, comma-separated
-            <input appNormalizeText [value]="plotCodes" (input)="plotCodes = $any($event.target).value" placeholder="C1, C2, C3" />
-          </label>
-          <div class="range-form">
-            <label>
-              Range from
-              <span class="chunk-range-inputs">
-                <input appNormalizeText [value]="rangeStartPrefix" (input)="rangeStartPrefix = $any($event.target).value" placeholder="C" aria-label="Starting chunk prefix" />
-                <input appDigitsOnly [value]="rangeStartNumber" (input)="rangeStartNumber = $any($event.target).value" placeholder="1" aria-label="Starting chunk number" />
-              </span>
-            </label>
-            <label>
-              To
-              <span class="chunk-range-inputs">
-                <input appNormalizeText [value]="rangeEndPrefix" (input)="rangeEndPrefix = $any($event.target).value" placeholder="C" aria-label="Ending chunk prefix" />
-                <input appDigitsOnly [value]="rangeEndNumber" (input)="rangeEndNumber = $any($event.target).value" placeholder="10" aria-label="Ending chunk number" />
-              </span>
-            </label>
-          </div>
-
-          <div class="tag-list">
-            @for (plot of masterData?.plots ?? []; track plot.id) {
-              <span class="data-tag" [class.inactive-tag]="!plot.is_active">
-                {{ plot.plot_code | smartTitleCase:'uppercase' }}
-                <button
-                  type="button"
-                  class="master-toggle"
-                  (click)="setPlotActive(plot.id, !plot.is_active)"
-                >{{ plot.is_active ? 'Disable' : 'Enable' }}</button>
-              </span>
-            }
-          </div>
-
-          <form class="inline-form" [formGroup]="fertilizerForm" (ngSubmit)="addFertilizer()">
-            <input formControlName="name" appNormalizeText placeholder="Fertilizer name" maxlength="100" />
-            <select formControlName="defaultUnit" aria-label="Fertilizer unit">
-              <option value="kg">kg</option>
-              <option value="liter">liter</option>
-              <option value="bag">bag</option>
-            </select>
-            <button class="button button-secondary" type="submit">Add</button>
-          </form>
-          <div class="tag-list">
-            @for (fertilizer of masterData?.fertilizers ?? []; track fertilizer.id) {
-              <span class="data-tag" [class.inactive-tag]="!fertilizer.is_active">
-                {{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small>
-                <button
-                  type="button"
-                  class="master-toggle"
-                  (click)="setFertilizerActive(fertilizer.id, !fertilizer.is_active)"
-                >{{ fertilizer.is_active ? 'Disable' : 'Enable' }}</button>
-              </span>
-            }
-            @for (fertilizer of addedFertilizers; track $index) {
-              <span class="data-tag pending-tag">
-                {{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small>
-                <button type="button" class="tag-remove" (click)="removeFertilizer($index)" aria-label="Remove fertilizer">×</button>
-              </span>
-            }
-          </div>
-          <button class="button button-secondary" type="button" (click)="saveMasters()" [disabled]="busy">
-            {{ busy ? 'Saving…' : 'Save plots and fertilizers' }}
-          </button>
-        </div>
-      </section>
-
-      <section class="setup-section">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Team</p>
-            <h3>Manage workers</h3>
-          </div>
-        </div>
         <form class="inline-form worker-add-form" [formGroup]="workerForm" (ngSubmit)="addWorker()">
-          <input formControlName="email" appNormalizeText type="email" placeholder="Worker email" maxlength="150" />
-          <button class="button button-secondary" type="submit" [disabled]="busy">Send invitation</button>
+          <input
+            class="field-input"
+            formControlName="email"
+            appNormalizeText
+            type="email"
+            placeholder="Enter leader's registered email"
+            maxlength="150"
+          />
+          <button class="button button-secondary" type="submit" [disabled]="busy">
+            {{ busy ? 'Sending…' : 'Send Invite' }}
+          </button>
         </form>
-        <p class="field-hint">The worker receives an in-app invitation at this registered email address.</p>
+        <p class="field-hint">
+          The invited leader will set up chunks, crops, fertilizers, and daily entries once they accept.
+        </p>
+
         <div class="worker-list">
           @for (worker of activeWorkers; track worker.id) {
             <div class="worker-row">
-              <div><strong>{{ worker.name | smartTitleCase }}</strong><span>{{ worker.mobile }}</span></div>
-              <button class="status-button" type="button" (click)="requestWorkerRemoval(worker)">Active · remove</button>
+              <div class="worker-meta">
+                <strong>{{ worker.name | smartTitleCase }}</strong>
+                <span>{{ worker.mobile }}</span>
+              </div>
+              <button class="status-button" type="button" (click)="requestWorkerRemoval(worker)">
+                Active · Remove
+              </button>
             </div>
           }
           @for (worker of inactiveWorkers; track worker.id) {
             <div class="worker-row">
-              <div><strong>{{ worker.name | smartTitleCase }}</strong><span>{{ worker.mobile }}</span></div>
-              <button class="status-button status-inactive" type="button" (click)="setWorkerActive(worker, true)">Paused · restore</button>
+              <div class="worker-meta">
+                <strong>{{ worker.name | smartTitleCase }}</strong>
+                <span>{{ worker.mobile }}</span>
+              </div>
+              <button class="status-button status-inactive" type="button" (click)="setWorkerActive(worker, true)">
+                Paused · Restore
+              </button>
             </div>
           }
           @if (!masterData?.workers?.length) {
-            <p class="muted">No workers have been added to this farm.</p>
+            <div class="empty-state-fill">
+              <p class="empty-title">No leaders invited yet</p>
+              <p class="empty-subtitle">Send an invitation above or finish setup and invite later from your dashboard.</p>
+            </div>
           }
         </div>
       </section>
 
       <div class="setup-footer">
-        <button class="button button-primary" type="button" (click)="finishSetup()">Finish setup</button>
+        <button class="button button-primary button-wide" type="button" (click)="finishSetup()">
+          Finish Setup
+        </button>
       </div>
+
       <app-confirm-dialog
         [open]="pendingWorkerRemoval !== null"
-        title="Remove worker from this farm?"
+        title="Remove leader from this farm?"
         [message]="pendingWorkerRemoval ? 'Pause access for ' + pendingWorkerRemoval.name + ' on this farm. Previous entries remain in reports.' : ''"
-        confirmLabel="Remove worker"
+        confirmLabel="Remove leader"
         (confirmed)="confirmWorkerRemoval()"
         (cancelled)="cancelWorkerRemoval()"
       ></app-confirm-dialog>

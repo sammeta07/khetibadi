@@ -8,19 +8,25 @@
         <span class="brand-mark brand-mark-small">KB</span>
         <span>KhetiBadi</span>
       </a>
+
       <div class="user-area">
-        <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
-        <span class="user-chip-name">{{ user.name | smartTitleCase }}</span>
-        <div class="user-actions">
-          <button class="user-chip" type="button" (click)="signOut()" aria-label="Sign out">
-            <span class="sign-out">Sign out</span>
-          </button>
-          @if (isFarmRoute) {
-            @if (authState.activeFarm(); as farm) {
-              <span class="role-badge topbar-role">{{ farm.role }}</span>
-            }
+        @if (isFarmRoute) {
+          @if (authState.activeFarm(); as farm) {
+            <span class="role-badge topbar-role">{{ farm.role }}</span>
           }
+        }
+        <div class="user-profile-pill" [title]="user.name | smartTitleCase">
+          <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
+          <span class="user-chip-name">{{ user.name | smartTitleCase }}</span>
         </div>
+        <button class="signout-btn" type="button" (click)="signOut()" aria-label="Sign out">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Sign out</span>
+        </button>
       </div>
     </header>
 

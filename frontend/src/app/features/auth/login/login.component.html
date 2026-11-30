@@ -1,171 +1,232 @@
 <section class="auth-layout">
-  <header class="brand-lockup">
-    <div class="brand-mark" aria-hidden="true">KB</div>
-    <div>
-      <p class="eyebrow">KhetiBadi</p>
-      <h1>खेती का हिसाब, आसान</h1>
-    </div>
-  </header>
+  <div class="auth-container">
+    <!-- Compact Brand Header -->
+    <header class="brand-lockup">
+      <div class="brand-mark" aria-hidden="true">KB</div>
+      <div class="brand-text">
+        <span class="brand-name">KhetiBadi</span>
+        <span class="brand-tagline">खेती का हिसाब, आसान</span>
+      </div>
+    </header>
 
-  <section class="auth-card">
-    <div class="auth-heading">
-      <p class="eyebrow">Farm management</p>
-      <h2>{{ mode === 'login' ? 'Account login' : 'Create an account' }}</h2>
-      <p class="muted">
-        {{ mode === 'login'
-          ? 'Sign in with your email or international mobile number.'
-          : 'Register once. Owners can create farms and leaders can accept invitations.' }}
-      </p>
-    </div>
-
-    @if (errorMessage) {
-      <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
-    }
-    @if (successMessage) {
-      <div class="notice notice-success" role="status">{{ successMessage }}</div>
-    }
-
-    @if (mode === 'login') {
-      <form class="form-stack" [formGroup]="form" (ngSubmit)="signIn()">
-        <label>
-          Email or mobile number
-          <input
-            formControlName="emailOrMobile"
-            appAutofocus
-            appNormalizeText
-            type="text"
-            autocomplete="username"
-            placeholder="you@example.com or +919876543210"
-          />
-        </label>
-        <label>
-          Password
-          <span class="password-field">
-            <input
-              formControlName="password"
-              [type]="showLoginPassword ? 'text' : 'password'"
-              autocomplete="current-password"
-              placeholder="Enter your password"
-            />
-            <button
-              class="password-toggle"
-              type="button"
-              [attr.aria-label]="showLoginPassword ? 'Hide password' : 'Show password'"
-              [attr.aria-pressed]="showLoginPassword"
-              (click)="showLoginPassword = !showLoginPassword"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-                @if (showLoginPassword) {
-                  <path d="m3 3 18 18" />
-                }
-              </svg>
-            </button>
-          </span>
-        </label>
-        <label class="remember-me">
-          <input formControlName="rememberMe" type="checkbox" (change)="rememberMeChanged($event)" />
-          <span>Remember me</span>
-        </label>
-        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
-          {{ busy ? 'Signing in…' : 'Sign in' }}
+    <!-- Main Auth Card -->
+    <section class="auth-card">
+      <!-- Segmented Mode Switcher -->
+      <div class="mode-tabs" role="tablist" aria-label="Authentication mode">
+        <button
+          type="button"
+          role="tab"
+          class="mode-tab"
+          [class.active]="mode === 'login'"
+          [attr.aria-selected]="mode === 'login'"
+          (click)="setMode('login')"
+        >
+          Sign In
         </button>
-      </form>
-      <button class="button button-secondary button-wide" type="button" (click)="setMode('register')">
-        Create a new account
-      </button>
-    } @else {
-      <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
-        <label>
-          Full name
-          <input formControlName="name" appAutofocus appNormalizeText autocomplete="name" maxlength="100" />
-        </label>
-        <label>
-          Email
-          <input formControlName="email" appNormalizeText type="email" autocomplete="email" maxlength="150" />
-        </label>
-        <label>
-          Mobile number
-          <input
-            formControlName="mobile"
-            appDigitsOnly
-            type="tel"
-            autocomplete="tel"
-            placeholder="9770479974"
-          />
-          <span class="field-hint">Enter 10 digits, or include the country code without a + sign.</span>
-        </label>
-        <label>
-          Password
-          <span class="password-field">
-            <input
-              formControlName="password"
-              [type]="showRegisterPassword ? 'text' : 'password'"
-              autocomplete="new-password"
-            />
-            <button
-              class="password-toggle"
-              type="button"
-              [attr.aria-label]="showRegisterPassword ? 'Hide password' : 'Show password'"
-              [attr.aria-pressed]="showRegisterPassword"
-              (click)="showRegisterPassword = !showRegisterPassword"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-                @if (showRegisterPassword) {
-                  <path d="m3 3 18 18" />
-                }
-              </svg>
-            </button>
-          </span>
-        </label>
-        <label>
-          Confirm password
-          <span class="password-field">
-            <input
-              formControlName="confirmPassword"
-              [type]="showConfirmPassword ? 'text' : 'password'"
-              autocomplete="new-password"
-            />
-            <button
-              class="password-toggle"
-              type="button"
-              [attr.aria-label]="showConfirmPassword ? 'Hide password' : 'Show password'"
-              [attr.aria-pressed]="showConfirmPassword"
-              (click)="showConfirmPassword = !showConfirmPassword"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-                @if (showConfirmPassword) {
-                  <path d="m3 3 18 18" />
-                }
-              </svg>
-            </button>
-          </span>
-        </label>
-        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
-          {{ busy ? 'Creating account…' : 'Create account' }}
+        <button
+          type="button"
+          role="tab"
+          class="mode-tab"
+          [class.active]="mode === 'register'"
+          [attr.aria-selected]="mode === 'register'"
+          (click)="setMode('register')"
+        >
+          Create Account
         </button>
-      </form>
-      <button class="button button-secondary button-wide" type="button" (click)="setMode('login')">
-        Already have an account? Sign in
-      </button>
-    }
+      </div>
 
-    <details class="endpoint-panel">
-      <summary>Advanced: backend address</summary>
-      <form class="form-stack endpoint-form" [formGroup]="form">
-        <label>
-          GraphQL API URL
-          <input formControlName="endpoint" type="url" />
-        </label>
-        <p class="field-hint">Yeh sirf backend server ka address hai, login setting nahi. Default local setup mein ise badalne ki zarurat nahi.</p>
-        <button class="button button-secondary" type="button" (click)="saveEndpoint()">Save server address</button>
-      </form>
-    </details>
-  </section>
-  <p class="auth-footer">Built for farm owners and field workers.</p>
+      <div class="auth-heading">
+        <h2>{{ mode === 'login' ? 'Welcome back' : 'Register once' }}</h2>
+        <p class="muted">
+          {{
+            mode === 'login'
+              ? 'Sign in with your email or mobile number.'
+              : 'Owners create farms; leaders accept invitations.'
+          }}
+        </p>
+      </div>
+
+      @if (errorMessage) {
+        <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
+      }
+      @if (successMessage) {
+        <div class="notice notice-success" role="status">{{ successMessage }}</div>
+      }
+
+      <div class="auth-card-scroll">
+        @if (mode === 'login') {
+          <form class="form-stack" [formGroup]="form" (ngSubmit)="signIn()">
+            <label class="field-label">
+              <span>Email or mobile number</span>
+              <input
+                class="field-input"
+                formControlName="emailOrMobile"
+                appAutofocus
+                appNormalizeText
+                type="text"
+                autocomplete="username"
+                placeholder="you@example.com or 9770479974"
+              />
+            </label>
+
+            <label class="field-label">
+              <span>Password</span>
+              <span class="password-field">
+                <input
+                  class="field-input"
+                  formControlName="password"
+                  [type]="showLoginPassword ? 'text' : 'password'"
+                  autocomplete="current-password"
+                  placeholder="Enter password"
+                />
+                <button
+                  class="password-toggle"
+                  type="button"
+                  [attr.aria-label]="showLoginPassword ? 'Hide password' : 'Show password'"
+                  [attr.aria-pressed]="showLoginPassword"
+                  (click)="showLoginPassword = !showLoginPassword"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    @if (showLoginPassword) {
+                      <path d="m3 3 18 18" />
+                    }
+                  </svg>
+                </button>
+              </span>
+            </label>
+
+            <label class="remember-me">
+              <input formControlName="rememberMe" type="checkbox" (change)="rememberMeChanged($event)" />
+              <span>Keep me signed in</span>
+            </label>
+
+            <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+              {{ busy ? 'Signing in…' : 'Sign In' }}
+            </button>
+          </form>
+        } @else {
+          <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
+            <label class="field-label">
+              <span>Full name</span>
+              <input
+                class="field-input"
+                formControlName="name"
+                appAutofocus
+                appNormalizeText
+                autocomplete="name"
+                maxlength="100"
+                placeholder="Hari Prasad"
+              />
+            </label>
+
+            <div class="field-grid-2">
+              <label class="field-label">
+                <span>Email</span>
+                <input
+                  class="field-input"
+                  formControlName="email"
+                  appNormalizeText
+                  type="email"
+                  autocomplete="email"
+                  maxlength="150"
+                  placeholder="you@example.com"
+                />
+              </label>
+
+              <label class="field-label">
+                <span>Mobile (digits only)</span>
+                <input
+                  class="field-input"
+                  formControlName="mobile"
+                  appDigitsOnly
+                  type="tel"
+                  autocomplete="tel"
+                  placeholder="9770479974"
+                />
+              </label>
+            </div>
+
+            <div class="field-grid-2">
+              <label class="field-label">
+                <span>Password</span>
+                <span class="password-field">
+                  <input
+                    class="field-input"
+                    formControlName="password"
+                    [type]="showRegisterPassword ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    placeholder="••••••"
+                  />
+                  <button
+                    class="password-toggle"
+                    type="button"
+                    [attr.aria-label]="showRegisterPassword ? 'Hide password' : 'Show password'"
+                    [attr.aria-pressed]="showRegisterPassword"
+                    (click)="showRegisterPassword = !showRegisterPassword"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      @if (showRegisterPassword) {
+                        <path d="m3 3 18 18" />
+                      }
+                    </svg>
+                  </button>
+                </span>
+              </label>
+
+              <label class="field-label">
+                <span>Confirm</span>
+                <span class="password-field">
+                  <input
+                    class="field-input"
+                    formControlName="confirmPassword"
+                    [type]="showConfirmPassword ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    placeholder="••••••"
+                  />
+                  <button
+                    class="password-toggle"
+                    type="button"
+                    [attr.aria-label]="showConfirmPassword ? 'Hide password' : 'Show password'"
+                    [attr.aria-pressed]="showConfirmPassword"
+                    (click)="showConfirmPassword = !showConfirmPassword"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      @if (showConfirmPassword) {
+                        <path d="m3 3 18 18" />
+                      }
+                    </svg>
+                  </button>
+                </span>
+              </label>
+            </div>
+
+            <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+              {{ busy ? 'Creating account…' : 'Create Account' }}
+            </button>
+          </form>
+        }
+
+        <details class="endpoint-panel">
+          <summary>Server settings</summary>
+          <form class="endpoint-form" [formGroup]="form">
+            <label class="field-label">
+              <span>GraphQL API URL</span>
+              <input class="field-input field-input-sm" formControlName="endpoint" type="url" />
+            </label>
+            <button class="button button-secondary button-sm" type="button" (click)="saveEndpoint()">
+              Save URL
+            </button>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <p class="auth-footer">Built for farm owners &amp; field leaders</p>
+  </div>
 </section>

@@ -1,10 +1,42 @@
 @if (loading()) {
-  <section class="workspace-state">Loading farm workspace…</section>
+  <section class="workspace skeleton-workspace" aria-busy="true" aria-label="Loading farm workspace">
+    <div class="workspace-heading">
+      <div class="workspace-farm-info">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-subtitle"></div>
+      </div>
+      <div class="skeleton skeleton-pill"></div>
+    </div>
+    <div class="workspace-tabs">
+      <div class="skeleton skeleton-tab"></div>
+      <div class="skeleton skeleton-tab"></div>
+      <div class="skeleton skeleton-tab"></div>
+      <div class="skeleton skeleton-tab"></div>
+    </div>
+    <div class="workspace-panel">
+      <div class="skeleton-grid">
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+      </div>
+    </div>
+  </section>
 } @else if (errorMessage() && !farm()) {
-  <section class="workspace-state workspace-error" role="alert">{{ errorMessage() }}</section>
+  <section class="workspace-panel">
+    <div class="empty-state-fill workspace-error" role="alert">
+      <p class="empty-title">Unable to load farm</p>
+      <p class="empty-subtitle">{{ errorMessage() }}</p>
+      <a class="workspace-button secondary-button" routerLink="/dashboard">← Back to Dashboard</a>
+    </div>
+  </section>
 } @else if (role() === 'WORKER') {
-  <section class="workspace-state">
-    This workspace is available to farm owners and leaders. Contact the farm owner for access.
+  <section class="workspace-panel">
+    <div class="empty-state-fill">
+      <p class="empty-title">Restricted Access</p>
+      <p class="empty-subtitle">This workspace is available to farm owners and leaders. Contact the farm owner for access.</p>
+      <a class="workspace-button secondary-button" routerLink="/dashboard">← Back to Dashboard</a>
+    </div>
   </section>
 } @else if (farm(); as activeFarm) {
   <section class="workspace">
@@ -71,7 +103,10 @@
             }
           </div>
         } @else {
-          <p class="compact-empty">No chunks have been configured.</p>
+          <div class="empty-state-fill">
+            <p class="empty-title">No chunks configured</p>
+            <p class="empty-subtitle">Ask a farm leader to set up chunks and crops for this farm.</p>
+          </div>
         }
       </section>
     }
@@ -82,7 +117,6 @@
 
     @if (role() === 'LEADER' && activeTab() === 'chunks') {
       <section class="workspace-panel chunks-panel">
-        <h2>Chunks &amp; Crops</h2>
         <form class="quick-add-form" (submit)="addChunks($event)">
           <label>
             Add chunks
@@ -119,19 +153,19 @@
             }
           </div>
         } @else {
-          <p class="compact-empty">Add your first chunk to start recording crops.</p>
+          <div class="empty-state-fill">
+            <p class="empty-title">No chunks added yet</p>
+            <p class="empty-subtitle">Enter chunk codes above (e.g. C1, C2 or C1 to C10) to start recording crops.</p>
+          </div>
         }
       </section>
     }
 
     @if (role() === 'LEADER' && activeTab() === 'fertilizers') {
       <section class="workspace-panel fertilizers-panel">
-        <div class="panel-heading">
-          <h2>Farm Fertilizers</h2>
-        </div>
         <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
           <label>
-            Name
+            Fertilizer name
             <input
               appNormalizeText
               type="text"
@@ -151,23 +185,29 @@
           </label>
           <button class="workspace-button primary-button" type="submit" [disabled]="busy()">Add Fertilizer</button>
         </form>
-        <div class="fertilizer-list">
-          @for (fertilizer of fertilizers(); track fertilizer.id) {
-            <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
-              <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
-              <button
-                class="workspace-button secondary-button"
-                type="button"
-                (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
-                [disabled]="busy()"
-              >
-                {{ fertilizer.is_active ? 'Deactivate' : 'Activate' }}
-              </button>
-            </div>
-          } @empty {
-            <p class="compact-empty">No fertilizers added yet.</p>
-          }
-        </div>
+
+        @if (fertilizers().length) {
+          <div class="fertilizer-list">
+            @for (fertilizer of fertilizers(); track fertilizer.id) {
+              <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
+                <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
+                <button
+                  class="workspace-button secondary-button"
+                  type="button"
+                  (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
+                  [disabled]="busy()"
+                >
+                  {{ fertilizer.is_active ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="empty-state-fill">
+            <p class="empty-title">No fertilizers added yet</p>
+            <p class="empty-subtitle">Add your farm's fertilizers above so they appear in Daily Entry.</p>
+          </div>
+        }
       </section>
     }
 

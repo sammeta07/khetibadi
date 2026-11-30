@@ -1,6 +1,6 @@
 <section class="panel daily-entry-panel">
   @if (!canEdit()) {
-    <div class="empty-state compact-empty">
+    <div class="empty-state-fill">
       <h3>Leader access required</h3>
       <p>Only a Leader assigned to this farm can record daily entries.</p>
     </div>
@@ -11,17 +11,38 @@
     @if (successMessage()) {
       <div class="notice notice-success" role="status">{{ successMessage() }}</div>
     }
+
     @if (loading()) {
-      <div class="empty-state">Loading chunks and fertilizers…</div>
+      <div class="skeleton-entry" aria-busy="true" aria-label="Loading chunks and fertilizers">
+        <div class="skeleton skeleton-date"></div>
+        <div class="entry-selection-grid">
+          <div class="skeleton-col">
+            <div class="skeleton skeleton-heading"></div>
+            <div class="skeleton-chips">
+              <div class="skeleton skeleton-chip"></div>
+              <div class="skeleton skeleton-chip"></div>
+              <div class="skeleton skeleton-chip"></div>
+              <div class="skeleton skeleton-chip"></div>
+            </div>
+          </div>
+          <div class="skeleton-col">
+            <div class="skeleton skeleton-heading"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </div>
+        <div class="skeleton skeleton-btn"></div>
+      </div>
     } @else if (!plots().length) {
-      <div class="empty-state compact-empty">
+      <div class="empty-state-fill">
         <h3>No chunks are configured</h3>
-        <p>Ask a farm leader to add chunks before recording daily usage.</p>
+        <p>Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage.</p>
       </div>
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
         <label class="compact-label">
-          Entry date
+          <span>Entry date</span>
           <span class="entry-date-trigger">
             <span>{{ formatEntryDate(entryForm.controls.entryDate.value) }}</span>
             <span class="calendar-mark" aria-hidden="true">▦</span>
@@ -30,9 +51,10 @@
         </label>
 
         <div class="entry-selection-grid">
+          <!-- Left Column: Chunks -->
           <fieldset class="choice-group">
             <legend class="choice-heading">
-              <span>Select chunks</span>
+              <span>Chunks</span>
               <button
                 class="select-all-toggle"
                 type="button"
@@ -52,9 +74,10 @@
             </div>
           </fieldset>
 
+          <!-- Right Column: Fertilizers -->
           <fieldset class="choice-group">
             <legend class="choice-heading">
-              <span>Select fertilizers used</span>
+              <span>Fertilizers used</span>
             </legend>
             @if (fertilizerControls().length) {
               <div class="fertilizer-list">
@@ -78,7 +101,7 @@
                         [formControl]="control.quantity"
                         (input)="refreshFormState()"
                         [attr.aria-label]="'Quantity for ' + control.fertilizer.name"
-                        placeholder="0.00"
+                        placeholder="0"
                       />
                       <select
                         [formControl]="control.unit"
@@ -94,7 +117,9 @@
                 }
               </div>
             } @else {
-              <p class="muted">No fertilizers are configured. Add a fertilizer before recording an entry.</p>
+              <div class="empty-state-fill empty-state-compact">
+                <p>No fertilizers added yet. Add them in the Fertilizers tab.</p>
+              </div>
             }
           </fieldset>
         </div>

@@ -2,10 +2,20 @@
   <div class="section-heading reports-heading">
     <p class="eyebrow">Farm activity</p>
     <div class="export-actions report-heading-actions">
-      <button class="button button-secondary" type="button" (click)="exportExcel()" [disabled]="(!rows().length && !plantations().length) || exporting()">
+      <button
+        class="button button-secondary"
+        type="button"
+        (click)="exportExcel()"
+        [disabled]="(!rows().length && !plantations().length) || exporting()"
+      >
         Export Excel
       </button>
-      <button class="button button-secondary" type="button" (click)="exportPdf()" [disabled]="(!rows().length && !plantations().length) || exporting()">
+      <button
+        class="button button-secondary"
+        type="button"
+        (click)="exportPdf()"
+        [disabled]="(!rows().length && !plantations().length) || exporting()"
+      >
         Export PDF
       </button>
     </div>
@@ -20,7 +30,7 @@
 
   <form class="report-filters" [formGroup]="filters" (ngSubmit)="loadReport()">
     <label class="date-picker-field">
-      From
+      <span>From</span>
       <span class="date-picker-trigger">
         <span>{{ formatDisplayDate(filters.controls.fromDate.value) }}</span>
         <span class="calendar-mark" aria-hidden="true">▦</span>
@@ -35,7 +45,7 @@
       </span>
     </label>
     <label class="date-picker-field">
-      To
+      <span>To</span>
       <span class="date-picker-trigger">
         <span>{{ formatDisplayDate(filters.controls.toDate.value) }}</span>
         <span class="calendar-mark" aria-hidden="true">▦</span>
@@ -48,8 +58,8 @@
         />
       </span>
     </label>
-    <label>
-      Chunk
+    <label class="date-picker-field">
+      <span>Chunk</span>
       <select formControlName="chunkId">
         <option value="">All chunks</option>
         @for (chunk of plots(); track chunk.id) {
@@ -62,76 +72,128 @@
 
   <div class="report-toolbar">
     <div class="quick-filters">
-      <button class="filter-pill" type="button" [class.active]="datePreset() === 'week'" [attr.aria-pressed]="datePreset() === 'week'" (click)="useThisWeek()">This Week</button>
-      <button class="filter-pill" type="button" [class.active]="datePreset() === 'month'" [attr.aria-pressed]="datePreset() === 'month'" (click)="useThisMonth()">This Month</button>
-      <button class="filter-pill" type="button" [class.active]="datePreset() === 'year'" [attr.aria-pressed]="datePreset() === 'year'" (click)="useThisYear()">This Year</button>
-      <button class="filter-pill" type="button" [class.active]="datePreset() === 'custom'" [attr.aria-pressed]="datePreset() === 'custom'" (click)="useCustomDates()">Custom Dates</button>
+      <button
+        class="filter-pill"
+        type="button"
+        [class.active]="datePreset() === 'week'"
+        [attr.aria-pressed]="datePreset() === 'week'"
+        (click)="useThisWeek()"
+      >
+        This Week
+      </button>
+      <button
+        class="filter-pill"
+        type="button"
+        [class.active]="datePreset() === 'month'"
+        [attr.aria-pressed]="datePreset() === 'month'"
+        (click)="useThisMonth()"
+      >
+        This Month
+      </button>
+      <button
+        class="filter-pill"
+        type="button"
+        [class.active]="datePreset() === 'year'"
+        [attr.aria-pressed]="datePreset() === 'year'"
+        (click)="useThisYear()"
+      >
+        This Year
+      </button>
+      <button
+        class="filter-pill"
+        type="button"
+        [class.active]="datePreset() === 'custom'"
+        [attr.aria-pressed]="datePreset() === 'custom'"
+        (click)="useCustomDates()"
+      >
+        Custom Dates
+      </button>
     </div>
   </div>
 
   @if (loading()) {
-    <div class="empty-state">Loading report…</div>
+    <div class="skeleton-report" aria-busy="true" aria-label="Loading report">
+      <div class="skeleton skeleton-table-head"></div>
+      <div class="skeleton skeleton-table-row"></div>
+      <div class="skeleton skeleton-table-row"></div>
+      <div class="skeleton skeleton-table-row"></div>
+      <div class="skeleton skeleton-table-row"></div>
+      <div class="skeleton skeleton-table-row"></div>
+    </div>
   } @else if (rows().length || plantations().length) {
-    @if (plantations().length) {
-      <section class="report-log">
-        <h3>Plantation Logs</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Date</th><th>Chunk</th><th>Plant</th><th>Count</th><th>Expected Yield</th></tr>
-            </thead>
-            <tbody>
-              @for (plantation of plantations(); track plantation.id) {
+    <div class="report-logs-split" [class.dual-logs]="plantations().length && groupedRows().length">
+      @if (plantations().length) {
+        <section class="report-log">
+          <h3>Plantation Logs</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDisplayDate(plantation.planted_date) || 'Not recorded' }}</td>
-                  <td>{{ plantation.chunk_code }}</td>
-                  <td>{{ plantation.plant_name | smartTitleCase }}</td>
-                  <td>{{ plantation.plant_count }}</td>
-                  <td>{{ plantation.expected_yield_type }} · {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}</td>
+                  <th>Date</th>
+                  <th>Chunk</th>
+                  <th>Plant</th>
+                  <th>Count</th>
+                  <th>Expected Yield</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    }
+              </thead>
+              <tbody>
+                @for (plantation of plantations(); track plantation.id) {
+                  <tr>
+                    <td>{{ formatDisplayDate(plantation.planted_date) || 'Not recorded' }}</td>
+                    <td>{{ plantation.chunk_code | smartTitleCase:'uppercase' }}</td>
+                    <td>{{ plantation.plant_name | smartTitleCase }}</td>
+                    <td>{{ plantation.plant_count }}</td>
+                    <td>{{ plantation.expected_yield_type | smartTitleCase }} · {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
 
-    @if (groupedRows().length) {
-      <section class="report-log">
-        <h3>Fertilizer Logs</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Date</th><th>Chunk</th><th>Fertilizers / quantities</th><th>Entered By</th></tr>
-            </thead>
-            <tbody>
-              @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
+      @if (groupedRows().length) {
+        <section class="report-log">
+          <h3>Fertilizer Logs</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDisplayDate(row.entry_date) }}</td>
-                  <td>{{ row.chunk_code | smartTitleCase:'uppercase' }}</td>
-                  <td>
-                    <div class="fertilizer-details">
-                      @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
-                        @if (fertilizer.isNoFertilizer) {
-                          <span>No Fertilizer</span>
-                        } @else {
-                          <span>{{ fertilizer.name | smartTitleCase }} · {{ formatQuantity(fertilizer.quantity) }} {{ fertilizer.unit }}</span>
-                        }
-                      }
-                    </div>
-                  </td>
-                  <td>{{ row.entered_by.join(', ') | smartTitleCase }}</td>
+                  <th>Date</th>
+                  <th>Chunk</th>
+                  <th>Fertilizers / quantities</th>
+                  <th>Entered By</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    }
+              </thead>
+              <tbody>
+                @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
+                  <tr>
+                    <td>{{ formatDisplayDate(row.entry_date) }}</td>
+                    <td>{{ row.chunk_code | smartTitleCase:'uppercase' }}</td>
+                    <td>
+                      <div class="fertilizer-details">
+                        @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
+                          @if (fertilizer.isNoFertilizer) {
+                            <span>No Fertilizer</span>
+                          } @else {
+                            <span>{{ fertilizer.name | smartTitleCase }} · {{ formatQuantity(fertilizer.quantity) }} {{ fertilizer.unit }}</span>
+                          }
+                        }
+                      </div>
+                    </td>
+                    <td>{{ row.entered_by.join(', ') | smartTitleCase }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
   } @else {
-    <div class="empty-state compact-empty">
+    <div class="empty-state-fill">
       <h3>No activity for this period</h3>
-      <p>Try another date range or record an entry.</p>
+      <p>Try another date range or record a daily entry.</p>
     </div>
   }
 </section>

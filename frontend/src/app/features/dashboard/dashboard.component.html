@@ -38,9 +38,6 @@
 
   @if (activeTab === 'owned') {
     <section class="dashboard-section farm-tab-panel">
-      <div class="section-heading">
-        <h2>My Farms <span class="section-count">{{ ownedFarms.length }}</span></h2>
-      </div>
       @if (ownedFarms.length) {
         <div class="farm-grid">
           @for (farm of ownedFarms; track farm.id) {
@@ -51,8 +48,11 @@
               </div>
               <div class="farm-card-meta">
                 <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span>·</span>
                 <span>{{ formatArea(farm.total_area) }}</span>
+                <span>·</span>
                 <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span>·</span>
                 <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
               </div>
               <div class="farm-card-actions">
@@ -67,17 +67,15 @@
           }
         </div>
       } @else {
-        <div class="empty-inline">
-          <span>No owned farms yet</span>
-          <button class="button button-secondary" type="button" (click)="openAddFarm()">+ Add Farm</button>
+        <div class="empty-state-fill">
+          <p class="empty-title">No owned farms yet</p>
+          <p class="empty-subtitle">Create a farm first, then invite a field leader to manage daily entries.</p>
+          <button class="button button-primary" type="button" (click)="openAddFarm()">+ Add Farm</button>
         </div>
       }
     </section>
   } @else if (activeTab === 'managed') {
     <section class="dashboard-section farm-tab-panel">
-      <div class="section-heading">
-        <h2>Managed Farms <span class="section-count">{{ managedFarms.length }}</span></h2>
-      </div>
       @if (managedFarms.length) {
         <div class="farm-grid">
           @for (farm of managedFarms; track farm.id) {
@@ -88,8 +86,11 @@
               </div>
               <div class="farm-card-meta">
                 <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span>·</span>
                 <span>{{ formatArea(farm.total_area) }}</span>
+                <span>·</span>
                 <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span>·</span>
                 <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
               </div>
               <div class="farm-card-actions">
@@ -101,14 +102,14 @@
           }
         </div>
       } @else {
-        <div class="empty-inline">No managed farms assigned yet</div>
+        <div class="empty-state-fill">
+          <p class="empty-title">No managed farms assigned yet</p>
+          <p class="empty-subtitle">Accept a farm invitation to manage chunks, crops, and fertilizer logs here.</p>
+        </div>
       }
     </section>
   } @else {
     <section class="dashboard-section invitation-section">
-      <div class="section-heading">
-        <h2>Pending Invitations <span class="section-count">{{ pendingInvitations.length }}</span></h2>
-      </div>
       @if (pendingInvitations.length) {
         <div class="invitation-list">
           @for (invitation of pendingInvitations; track invitation.id) {
@@ -120,7 +121,8 @@
                 </div>
                 <div class="invitation-meta">
                   <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
-                  <span>{{ invitation.owner_name | smartTitleCase }} · {{ invitation.owner_mobile }}</span>
+                  <span>·</span>
+                  <span>{{ invitation.owner_name | smartTitleCase }} ({{ invitation.owner_mobile }})</span>
                 </div>
               </div>
               <div class="invitation-actions">
@@ -135,7 +137,10 @@
           }
         </div>
       } @else {
-        <p class="empty-inline">No pending invitations</p>
+        <div class="empty-state-fill">
+          <p class="empty-title">No pending invitations</p>
+          <p class="empty-subtitle">New leader invitations from farm owners will appear here.</p>
+        </div>
       }
     </section>
   }
