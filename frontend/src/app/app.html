@@ -10,15 +10,9 @@
       </a>
 
       <div class="user-area">
-        @if (isFarmRoute) {
-          @if (authState.activeFarm(); as farm) {
-            <span class="role-badge topbar-role">{{ farm.role }}</span>
-          }
+        @if (authState.activeFarm(); as farm) {
+          <span class="role-badge topbar-role">{{ farm.role }}</span>
         }
-        <div class="user-profile-pill" [title]="user.name | smartTitleCase">
-          <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
-          <span class="user-chip-name">{{ user.name | smartTitleCase }}</span>
-        </div>
         <button class="signout-btn" type="button" (click)="signOut()" aria-label="Sign out">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -27,6 +21,47 @@
           </svg>
           <span>Sign out</span>
         </button>
+        <div class="profile-menu-container">
+          <button
+            class="user-profile-pill"
+            type="button"
+            [title]="user.name | smartTitleCase"
+            aria-label="Profile settings"
+            [attr.aria-expanded]="profileMenuOpen"
+            (click)="profileMenuOpen = !profileMenuOpen"
+          >
+            <svg class="profile-settings-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.1h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1L7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+            </svg>
+            <span class="user-chip-name">{{ user.name | smartTitleCase }}</span>
+          </button>
+          @if (profileMenuOpen) {
+            <div class="profile-menu" aria-label="Profile settings">
+              <div class="profile-menu-user">
+                <strong>{{ user.name | smartTitleCase }}</strong>
+                @if (user.email) {
+                  <span>{{ user.email }}</span>
+                }
+              </div>
+              @if (biometricAuth.available() || biometricAuth.enabled()) {
+                <label class="biometric-toggle">
+                  <span>
+                    <strong>Fingerprint Login</strong>
+                    <small>Unlock this device with biometrics</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [checked]="biometricAuth.enabled()"
+                    [disabled]="biometricBusy"
+                    (change)="setBiometricLogin($event)"
+                  />
+                </label>
+              }
+            </div>
+          }
+        </div>
       </div>
     </header>
 

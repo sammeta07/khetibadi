@@ -29,25 +29,46 @@
       </div>
     }
     @case ('daily') {
-      <div class="skeleton-block date"></div>
-      <div class="loading-selection-grid">
-        <div class="loading-selection-panel">
-          <div class="skeleton-block heading"></div>
-          <div class="loading-chip-grid">
-            <div class="skeleton-block chip"></div>
-            <div class="skeleton-block chip"></div>
-            <div class="skeleton-block chip"></div>
-            <div class="skeleton-block chip"></div>
-          </div>
+      <div class="daily-skeleton-form">
+        <div class="daily-skeleton-date">
+          <div class="skeleton-block daily-date-label"></div>
+          <div class="skeleton-block daily-date-input"></div>
         </div>
-        <div class="loading-selection-panel">
-          <div class="skeleton-block heading"></div>
-          <div class="skeleton-block row"></div>
-          <div class="skeleton-block row"></div>
-          <div class="skeleton-block row"></div>
+        <div class="daily-skeleton-selection-grid">
+          <fieldset class="daily-skeleton-panel">
+            <legend class="daily-skeleton-heading">
+              <span class="skeleton-block daily-chunks-title"></span>
+              <span class="skeleton-block daily-all-pill"></span>
+            </legend>
+            <div class="daily-skeleton-chip-grid">
+              @for (chip of [1, 2, 3, 4, 5, 6]; track chip) {
+                <div class="skeleton-block daily-chip"></div>
+              }
+            </div>
+          </fieldset>
+          <fieldset class="daily-skeleton-panel">
+            <legend class="daily-skeleton-heading">
+              <span class="skeleton-block daily-fertilizer-title"></span>
+            </legend>
+            <div class="daily-skeleton-rows">
+              @for (row of [1, 2, 3]; track row) {
+                <div class="daily-skeleton-row">
+                  <div class="daily-skeleton-row-details">
+                    <div class="skeleton-block daily-checkbox"></div>
+                    <div class="skeleton-block daily-name"></div>
+                  </div>
+                  <div class="daily-skeleton-row-controls">
+                    <div class="skeleton-block daily-quantity"></div>
+                    <div class="skeleton-block daily-unit"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          </fieldset>
         </div>
+        <div class="skeleton-block daily-save-button"></div>
+        <div class="skeleton-block daily-save-hint"></div>
       </div>
-      <div class="skeleton-block save-button"></div>
     }
     @case ('chunks') {
       <div class="loading-form">

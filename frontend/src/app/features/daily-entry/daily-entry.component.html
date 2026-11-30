@@ -9,10 +9,6 @@
     @if (errorMessage()) {
       <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
     }
-    @if (successMessage()) {
-      <div class="notice notice-success" role="status">{{ successMessage() }}</div>
-    }
-
     @if (loading()) {
       <app-skeleton-loader variant="daily" />
     } @else if (!plots().length) {
@@ -32,18 +28,18 @@
         </label>
 
         <div class="entry-selection-grid">
-          <!-- Left Column: Chunks -->
-          <fieldset class="choice-group">
+          <fieldset class="choice-group chunk-choice">
             <legend class="choice-heading">
               <span>Chunks</span>
-              <button
-                class="select-all-toggle"
-                type="button"
-                [attr.aria-pressed]="allChunksSelected()"
-                (click)="toggleAllChunks()"
-              >
-                {{ allChunksSelected() ? 'Clear' : 'All' }}
-              </button>
+              <label class="select-all-toggle">
+                <input
+                  type="checkbox"
+                  [checked]="allChunksSelected()"
+                  aria-label="Select all chunks"
+                  (change)="toggleAllChunks()"
+                />
+                <span>All</span>
+              </label>
             </legend>
             <div class="plot-grid">
               @for (plot of plots(); track plot.id) {
@@ -55,8 +51,7 @@
             </div>
           </fieldset>
 
-          <!-- Right Column: Fertilizers -->
-          <fieldset class="choice-group">
+          <fieldset class="choice-group fertilizer-choice">
             <legend class="choice-heading">
               <span>Fertilizers used</span>
             </legend>
@@ -82,7 +77,7 @@
                         [formControl]="control.quantity"
                         (input)="refreshFormState()"
                         [attr.aria-label]="'Quantity for ' + control.fertilizer.name"
-                        placeholder="0"
+                        placeholder="Qty"
                       />
                       <select
                         [formControl]="control.unit"
@@ -110,6 +105,9 @@
         <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
           {{ busy() ? 'Saving…' : 'Save Entry' }}
         </button>
+        @if (!busy() && !canSave()) {
+          <p class="entry-save-hint">{{ saveHint() }}</p>
+        }
       </form>
     }
   }

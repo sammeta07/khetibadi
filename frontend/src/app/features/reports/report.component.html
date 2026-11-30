@@ -5,14 +5,6 @@
       <button
         class="button button-secondary"
         type="button"
-        (click)="exportExcel()"
-        [disabled]="(!rows().length && !plantations().length) || exporting()"
-      >
-        Export Excel
-      </button>
-      <button
-        class="button button-secondary"
-        type="button"
         (click)="exportPdf()"
         [disabled]="(!rows().length && !plantations().length) || exporting()"
       >
@@ -24,10 +16,6 @@
   @if (errorMessage()) {
     <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
   }
-  @if (successMessage()) {
-    <div class="notice notice-success" role="status">{{ successMessage() }}</div>
-  }
-
   <form class="report-filters" [formGroup]="filters" (ngSubmit)="loadReport()">
     <label class="date-picker-field">
       <span>From</span>
@@ -79,7 +67,7 @@
         [attr.aria-pressed]="datePreset() === 'week'"
         (click)="useThisWeek()"
       >
-        This Week
+        Week
       </button>
       <button
         class="filter-pill"
@@ -88,7 +76,7 @@
         [attr.aria-pressed]="datePreset() === 'month'"
         (click)="useThisMonth()"
       >
-        This Month
+        Month
       </button>
       <button
         class="filter-pill"
@@ -97,7 +85,7 @@
         [attr.aria-pressed]="datePreset() === 'year'"
         (click)="useThisYear()"
       >
-        This Year
+        Year
       </button>
       <button
         class="filter-pill"
@@ -106,7 +94,7 @@
         [attr.aria-pressed]="datePreset() === 'custom'"
         (click)="useCustomDates()"
       >
-        Custom Dates
+        Custom
       </button>
     </div>
   </div>
@@ -148,37 +136,31 @@
       @if (groupedRows().length) {
         <section class="report-log">
           <h3>Fertilizer Logs</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Chunk</th>
-                  <th>Fertilizers / quantities</th>
-                  <th>Entered By</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
-                  <tr>
-                    <td>{{ formatDisplayDate(row.entry_date) }}</td>
-                    <td>{{ row.chunk_code | smartTitleCase:'uppercase' }}</td>
-                    <td>
-                      <div class="fertilizer-details">
-                        @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
+          <div class="fertilizer-date-groups">
+            @for (group of fertilizerLogGroups(); track group.dateLabel) {
+              <fieldset class="fertilizer-date-card">
+                <legend>{{ group.dateLabel }}</legend>
+                @for (row of group.entries; track row.chunkName) {
+                  <article class="fertilizer-chunk-row">
+                    <div class="fertilizer-chunk-header">
+                      <span class="chunk-badge">Chunk {{ row.chunkName | smartTitleCase:'uppercase' }}</span>
+                      <span class="fertilizer-log-author">by {{ row.enteredBy.join(', ') | smartTitleCase }}</span>
+                    </div>
+                    <div class="fertilizer-pills">
+                      @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
+                        <span class="fertilizer-log-pill">
                           @if (fertilizer.isNoFertilizer) {
-                            <span>No Fertilizer</span>
+                            No Fertilizer
                           } @else {
-                            <span>{{ fertilizer.name | smartTitleCase }} · {{ formatQuantity(fertilizer.quantity) }} {{ fertilizer.unit }}</span>
+                            {{ fertilizer.name | smartTitleCase }} · {{ formatQuantity(fertilizer.quantity) }} {{ fertilizer.unit }}
                           }
-                        }
-                      </div>
-                    </td>
-                    <td>{{ row.entered_by.join(', ') | smartTitleCase }}</td>
-                  </tr>
+                        </span>
+                      }
+                    </div>
+                  </article>
                 }
-              </tbody>
-            </table>
+              </fieldset>
+            }
           </div>
         </section>
       }

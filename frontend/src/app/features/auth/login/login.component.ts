@@ -2,31 +2,14 @@ import { Component, inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
+import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
+import { NotificationService } from '../../../core/notifications/notification.service';
 import { AutofocusDirective } from '../../../shared/directives/autofocus.directive';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/domain.models';
 import { LoginService } from './login.service';
-
-interface PasswordCredentialValue extends Credential {
-  readonly password: string;
-}
-
-interface PasswordCredentialConstructor {
-  new (data: { id: string; password: string }): PasswordCredentialValue;
-}
-
-interface PasswordCredentialRequest extends CredentialRequestOptions {
-  password: boolean;
-}
-
-const isPasswordCredential = (
-  credential: Credential | null,
-): credential is PasswordCredentialValue =>
-  credential !== null &&
-  'password' in credential &&
-  typeof (credential as Credential & { password?: unknown }).password === 'string';
 
 @Component({
   selector: 'app-login',
@@ -37,8 +20,10 @@ const isPasswordCredential = (
 })
 export class LoginComponent implements OnInit {
   private readonly graphql = inject(GraphqlService);
+  private readonly notifications = inject(NotificationService);
   private readonly loginService = inject(LoginService);
   private readonly authState = inject(AuthStateService);
+  protected readonly biometricAuth = inject(BiometricAuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly invitationEmail = this.route.snapshot.queryParamMap.get('email') ?? '';
@@ -46,7 +31,7 @@ export class LoginComponent implements OnInit {
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
 
   protected readonly form = new FormGroup({
-    emailOrMobile: new FormControl(this.invitationEmail || this.authState.rememberedLogin, {
+    emailOrMobile: new FormControl(this.invitationEmail, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -54,7 +39,6 @@ export class LoginComponent implements OnInit {
       nonNullable: true,
       validators: [],
     }),
-    rememberMe: new FormControl(this.authState.rememberMe, { nonNullable: true }),
     endpoint: new FormControl(this.graphql.endpoint, { nonNullable: true }),
   });
   protected readonly registerForm = new FormGroup({
@@ -83,14 +67,23 @@ export class LoginComponent implements OnInit {
   protected showLoginPassword = false;
   protected showRegisterPassword = false;
   protected showConfirmPassword = false;
-  protected busy = false;
+  protected isSubmitting = false;
+  protected isGoogleLoading = false;
+  protected isFingerprintLoading = false;
   protected errorMessage = '';
   protected successMessage = '';
 
+  protected get authInProgress(): boolean {
+    return this.isSubmitting || this.isGoogleLoading || this.isFingerprintLoading;
+  }
+
   ngOnInit(): void {
-    if (this.form.controls.rememberMe.value) {
-      void this.restorePasswordCredential();
-    }
+    void this.loginService.initializeGoogleAuth().catch((error: unknown) => {
+      console.warn('Could not initialize Google sign-in.', error);
+    });
+    void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
+      console.warn('Could not check fingerprint availability.', error);
+    });
   }
 
   protected async signIn(): Promise<void> {
@@ -102,7 +95,7 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    this.busy = true;
+    this.isSubmitting = true;
     try {
       const value = this.form.getRawValue();
       const loginIdentifier = value.emailOrMobile.trim();
@@ -110,18 +103,12 @@ export class LoginComponent implements OnInit {
         loginIdentifier,
         value.password,
       );
-      if (value.rememberMe) {
-        this.authState.rememberLogin(loginIdentifier);
-        await this.storePasswordCredential(loginIdentifier, value.password);
-      } else {
-        this.authState.clearRememberedLogin();
-        await this.preventCredentialAutofill();
-      }
-      await this.applyAuthenticatedUser(login.token, login.user, value.rememberMe);
+      await this.applyAuthenticatedUser(login.token, login.user);
+      this.notifications.success('Signed in successfully.');
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not connect to the server.';
     } finally {
-      this.busy = false;
+      this.isSubmitting = false;
     }
   }
 
@@ -139,7 +126,7 @@ export class LoginComponent implements OnInit {
       this.registerForm.controls.confirmPassword.markAsTouched();
       return;
     }
-    this.busy = true;
+    this.isSubmitting = true;
     try {
       const { registerAccount } = await this.loginService.registerAccount({
         name: value.name.trim(),
@@ -147,12 +134,50 @@ export class LoginComponent implements OnInit {
         mobile: value.mobile.trim(),
         password: value.password,
       });
-      this.authState.clearRememberedLogin();
       await this.applyAuthenticatedUser(registerAccount.token, registerAccount.user);
+      this.notifications.success('Account created successfully.');
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not create account.';
     } finally {
-      this.busy = false;
+      this.isSubmitting = false;
+    }
+  }
+
+  protected async signInWithGoogle(): Promise<void> {
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.isGoogleLoading = true;
+    try {
+      const { loginWithGoogle } = await this.loginService.loginWithGoogle();
+      await this.applyAuthenticatedUser(loginWithGoogle.token, loginWithGoogle.user);
+      this.notifications.success('Signed in with Google successfully.');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Google sign-in failed. Please try again.';
+      this.errorMessage = /cancel|dismiss/i.test(message)
+        ? 'Google sign-in was cancelled.'
+        : message;
+    } finally {
+      this.isGoogleLoading = false;
+    }
+  }
+
+  protected async signInWithFingerprint(): Promise<void> {
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.isFingerprintLoading = true;
+    try {
+      const session = await this.biometricAuth.unlockSession();
+      await this.applyAuthenticatedUser(session.token, session.user, false);
+      this.notifications.success('Signed in with fingerprint.');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Fingerprint sign-in failed. Please try again.';
+      this.errorMessage = /cancel|dismiss/i.test(message)
+        ? 'Fingerprint sign-in was cancelled.'
+        : message;
+    } finally {
+      this.isFingerprintLoading = false;
     }
   }
 
@@ -162,21 +187,23 @@ export class LoginComponent implements OnInit {
     this.successMessage = '';
   }
 
-  protected rememberMeChanged(event: Event): void {
-    if (!(event.target as HTMLInputElement).checked) {
-      this.authState.clearRememberedLogin();
-      this.form.controls.password.reset('');
-      void this.preventCredentialAutofill();
-    }
-  }
-
   private async applyAuthenticatedUser(
     token: string,
     user: AppUser,
-    remember = false,
+    saveBiometricSession = true,
   ): Promise<void> {
-    this.authState.setAccessToken(token, remember);
-    this.authState.setUser(user, remember);
+    this.authState.setAccessToken(token);
+    this.authState.setUser(user);
+    if (saveBiometricSession) {
+      try {
+        await this.biometricAuth.saveSessionIfEnabled(token, user);
+      } catch (error) {
+        console.warn('Could not update the fingerprint-protected session.', error);
+        this.notifications.error(
+          'Signed in, but Fingerprint Login could not be updated. Check the setting in your profile.',
+        );
+      }
+    }
     const activeFarmId =
       user.ownedFarms[0]?.id ??
       user.managedFarms[0]?.id ??
@@ -192,64 +219,6 @@ export class LoginComponent implements OnInit {
           }
         : undefined,
     });
-  }
-
-  private async restorePasswordCredential(): Promise<void> {
-    if (!navigator.credentials) {
-      return;
-    }
-    try {
-      const credential = await (
-        navigator.credentials as CredentialsContainer & {
-          get(options: PasswordCredentialRequest): Promise<Credential | null>;
-        }
-      ).get({ password: true, mediation: 'optional' });
-      if (!isPasswordCredential(credential)) {
-        return;
-      }
-      const expectedLogin = this.invitationEmail || this.authState.rememberedLogin;
-      if (
-        expectedLogin &&
-        credential.id.trim().toLowerCase() !== expectedLogin.trim().toLowerCase()
-      ) {
-        return;
-      }
-      if (!this.invitationEmail) {
-        this.form.controls.emailOrMobile.setValue(credential.id);
-      }
-      this.form.controls.password.setValue(credential.password);
-    } catch (error) {
-      console.warn('Could not restore saved login credentials from the browser.', error);
-      this.errorMessage = 'Could not load saved credentials. Enter your password to continue.';
-    }
-  }
-
-  private async storePasswordCredential(loginIdentifier: string, password: string): Promise<void> {
-    const PasswordCredential = (
-      window as Window & { PasswordCredential?: PasswordCredentialConstructor }
-    ).PasswordCredential;
-    if (!navigator.credentials || !PasswordCredential) {
-      console.warn('This browser does not support saved password autofill.');
-      return;
-    }
-    try {
-      const credential = new PasswordCredential({ id: loginIdentifier, password });
-      await navigator.credentials.store(credential);
-    } catch (error) {
-      console.warn('Could not save login credentials in the browser password manager.', error);
-      this.errorMessage = 'Signed in, but the browser could not save your password.';
-    }
-  }
-
-  private async preventCredentialAutofill(): Promise<void> {
-    if (!navigator.credentials) {
-      return;
-    }
-    try {
-      await navigator.credentials.preventSilentAccess();
-    } catch (error) {
-      console.warn('Could not update browser credential autofill settings.', error);
-    }
   }
 
   protected saveEndpoint(): void {

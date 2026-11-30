@@ -33,11 +33,6 @@
   color: #a52d2d;
 }
 
-.notice-success {
-  background: #e8f2e9;
-  color: #24553c;
-}
-
 .entry-form {
   min-height: 0;
   display: flex;
@@ -137,14 +132,23 @@
 
 .select-all-toggle {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   border: 0;
-  padding: 0.1rem 0.3rem;
-  border-radius: 4px;
-  background: #e8f2e9;
+  padding: 0;
+  background: transparent;
   color: #24553c;
   font-size: 0.66rem;
   font-weight: 700;
   cursor: pointer;
+
+  input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: #2e7d32;
+  }
 }
 
 /* Left Column: Chunks Grid */
@@ -261,7 +265,9 @@
 
   span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -274,8 +280,8 @@
 
   input {
     box-sizing: border-box;
-    flex: 0 0 54px;
-    width: 54px;
+    flex: 0 0 72px;
+    width: 72px;
     height: 30px;
     min-width: 0;
     border: 1px solid #cfd9cf;
@@ -295,10 +301,10 @@
 
   select {
     box-sizing: border-box;
-    flex: 0 0 42px;
-    width: 42px;
+    flex: 0 0 68px;
+    width: 68px;
     height: 30px;
-    min-width: 42px;
+    min-width: 68px;
     border: 1px solid #cfd9cf;
     border-radius: 0.45rem;
     background: #ffffff;
@@ -322,7 +328,7 @@
   min-height: 38px;
   border: 0;
   border-radius: 0.6rem;
-  background: #23533a;
+  background: var(--action-green);
   color: #ffffff;
   font-size: 0.84rem;
   font-weight: 700;
@@ -331,5 +337,91 @@
   &:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+}
+
+.entry-save-hint {
+  flex: 0 0 auto;
+  margin: -4px 0 0;
+  color: #68756c;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .daily-entry-panel {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .entry-form {
+    gap: 16px;
+  }
+
+  .entry-date-trigger {
+    min-height: 42px;
+    border-radius: 10px;
+  }
+
+  .entry-selection-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .chunk-choice {
+    flex: 0 0 auto;
+  }
+
+  .fertilizer-choice {
+    flex: 1 0 auto;
+    min-height: 150px;
+  }
+
+  .plot-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 38px;
+    max-height: 108px;
+    gap: 8px;
+  }
+
+  .fertilizer-list {
+    gap: 10px;
+  }
+
+  .fertilizer-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    border-color: #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .fertilizer-select {
+    gap: 6px;
+    font-size: 0.75rem;
+
+    input[type='checkbox'] {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .quantity-control {
+    gap: 4px;
+
+    input,
+    select {
+      height: 36px;
+    }
+  }
+
+  .button-wide {
+    min-height: 46px;
+    border-radius: 12px;
+    margin-top: auto;
   }
 }

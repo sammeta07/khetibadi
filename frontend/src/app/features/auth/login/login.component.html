@@ -1,16 +1,40 @@
 <section class="auth-layout">
+  <div class="bg-orb bg-orb-top" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-bottom" aria-hidden="true"></div>
+
   <div class="auth-container">
-    <!-- Compact Brand Header -->
+    <!-- Modern Agritech Brand Header -->
     <header class="brand-lockup">
-      <div class="brand-mark" aria-hidden="true">KB</div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path
+            d="M16 25V13M16 17C16 12.5 19.5 9 24 9C24 13.5 20.5 17 16 17ZM16 14C16 10.2 13 7 9 7C9 10.8 12 14 16 14Z"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M10 25H22"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
       <div class="brand-text">
-        <span class="brand-name">KhetiBadi</span>
-        <span class="brand-tagline">खेती का हिसाब, आसान</span>
+        <h1 class="brand-name">KhetiBadi</h1>
+        <span class="brand-tagline">
+          <span class="tagline-dot" aria-hidden="true"></span>
+          खेती का हिसाब, आसान
+        </span>
       </div>
     </header>
 
     <!-- Main Auth Card -->
     <section class="auth-card">
+      <div class="card-accent-bar" aria-hidden="true"></div>
+
       <!-- Segmented Mode Switcher -->
       <div class="mode-tabs" role="tablist" aria-label="Authentication mode">
         <button
@@ -36,21 +60,27 @@
       </div>
 
       <div class="auth-heading">
-        <h2>{{ mode === 'login' ? 'Welcome back' : 'Register once' }}</h2>
+        <h2>{{ mode === 'login' ? 'Welcome back' : 'Create your account' }}</h2>
         <p class="muted">
           {{
             mode === 'login'
-              ? 'Sign in with your email or mobile number.'
-              : 'Owners create farms; leaders accept invitations.'
+              ? 'Sign in with your email, mobile number, or Google.'
+              : 'Owners create farms; leaders join via email invite.'
           }}
         </p>
       </div>
 
       @if (errorMessage) {
-        <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
+        <div class="notice notice-error" role="alert">
+          <span class="notice-badge">!</span>
+          <span>{{ errorMessage }}</span>
+        </div>
       }
       @if (successMessage) {
-        <div class="notice notice-success" role="status">{{ successMessage }}</div>
+        <div class="notice notice-success" role="status">
+          <span class="notice-badge">✓</span>
+          <span>{{ successMessage }}</span>
+        </div>
       }
 
       <div class="auth-card-scroll">
@@ -77,7 +107,7 @@
                   formControlName="password"
                   [type]="showLoginPassword ? 'text' : 'password'"
                   autocomplete="current-password"
-                  placeholder="Enter password"
+                  placeholder="Enter your password"
                 />
                 <button
                   class="password-toggle"
@@ -97,13 +127,8 @@
               </span>
             </label>
 
-            <label class="remember-me">
-              <input formControlName="rememberMe" type="checkbox" (change)="rememberMeChanged($event)" />
-              <span>Keep me signed in</span>
-            </label>
-
-            <button class="button button-primary button-wide" type="submit" [disabled]="busy">
-              {{ busy ? 'Signing in…' : 'Sign In' }}
+            <button class="button button-primary button-wide" type="submit" [disabled]="authInProgress">
+              {{ isSubmitting ? 'Signing in…' : 'Sign In' }}
             </button>
           </form>
         } @else {
@@ -136,7 +161,7 @@
               </label>
 
               <label class="field-label">
-                <span>Mobile (digits only)</span>
+                <span>Mobile number</span>
                 <input
                   class="field-input"
                   formControlName="mobile"
@@ -178,7 +203,7 @@
               </label>
 
               <label class="field-label">
-                <span>Confirm</span>
+                <span>Confirm password</span>
                 <span class="password-field">
                   <input
                     class="field-input"
@@ -206,14 +231,71 @@
               </label>
             </div>
 
-            <button class="button button-primary button-wide" type="submit" [disabled]="busy">
-              {{ busy ? 'Creating account…' : 'Create Account' }}
+            <button class="button button-primary button-wide" type="submit" [disabled]="authInProgress">
+              {{ isSubmitting ? 'Creating account…' : 'Create Account' }}
             </button>
           </form>
         }
 
+        <div class="auth-divider" aria-hidden="true"><span>or continue with</span></div>
+
+        <div class="social-stack">
+          <button
+            class="button button-wide google-button"
+            type="button"
+            [disabled]="authInProgress"
+            (click)="signInWithGoogle()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M21.35 11.1H12v2.98h5.35c-.23 1.24-.94 2.29-2 2.99v2.48h3.23c1.89-1.74 2.97-4.3 2.97-7.33 0-.7-.06-1.38-.2-2.12Z"
+                fill="#4285F4"
+              />
+              <path
+                d="M12 21.5c2.7 0 4.96-.9 6.62-2.43l-3.23-2.48c-.9.6-2.04.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.06v2.56A9.99 9.99 0 0 0 12 21.5Z"
+                fill="#34A853"
+              />
+              <path
+                d="M6.39 13.42a5.98 5.98 0 0 1 0-3.84V7.02H3.06a9.99 9.99 0 0 0 0 8.96l3.33-2.56Z"
+                fill="#FBBC05"
+              />
+              <path
+                d="M12 5.45c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.96 9.96 0 0 0 12 1.5a9.99 9.99 0 0 0-8.94 5.52l3.33 2.56c.79-2.37 3-4.13 5.61-4.13Z"
+                fill="#EA4335"
+              />
+            </svg>
+            <span>{{ isGoogleLoading ? 'Connecting Google…' : 'Continue with Google' }}</span>
+          </button>
+
+          @if (biometricAuth.available() && biometricAuth.hasSavedSession()) {
+            <button
+              class="button button-wide fingerprint-button"
+              type="button"
+              [disabled]="authInProgress"
+              (click)="signInWithFingerprint()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3a7 7 0 0 0-7 7" />
+                <path d="M19 10a7 7 0 0 0-14 0c0 3.2-.5 5.3-1.5 7.2" />
+                <path d="M8 10a4 4 0 0 1 8 0c0 5.1-.6 8.3-2 11" />
+                <path d="M12 10c0 4.3-.3 7.2-1.2 9.6" />
+                <path d="M19.5 14.5c-.2 2.3-.7 4.5-1.5 6" />
+              </svg>
+              <span>{{ isFingerprintLoading ? 'Verifying fingerprint…' : 'Quick Unlock with Fingerprint' }}</span>
+            </button>
+          }
+        </div>
+
         <details class="endpoint-panel">
-          <summary>Server settings</summary>
+          <summary>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
+            </svg>
+            <span>Server settings</span>
+          </summary>
           <form class="endpoint-form" [formGroup]="form">
             <label class="field-label">
               <span>GraphQL API URL</span>
@@ -227,6 +309,8 @@
       </div>
     </section>
 
-    <p class="auth-footer">Built for farm owners &amp; field leaders</p>
+    <footer class="auth-footer">
+      <span>Built for farm owners &amp; field leaders</span>
+    </footer>
   </div>
 </section>

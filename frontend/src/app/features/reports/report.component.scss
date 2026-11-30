@@ -80,11 +80,6 @@
   color: #a52d2d;
 }
 
-.notice-success {
-  background: #e8f2e9;
-  color: #24553c;
-}
-
 .report-filters {
   flex: 0 0 auto;
   display: grid;
@@ -119,6 +114,11 @@
   color: #173a2a;
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.date-picker-trigger > span:first-child {
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .date-picker-trigger:focus-within {
@@ -160,7 +160,7 @@
   padding: 0 0.75rem;
   border: 0;
   border-radius: 0.55rem;
-  background: #23533a;
+  background: var(--action-green);
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 700;
@@ -182,16 +182,21 @@
 
 .quick-filters {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(76px, 1fr));
+  display: flex;
   flex-wrap: nowrap;
-  gap: 0.35rem;
+  gap: 8px;
   overflow-x: auto;
   padding: 1px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .filter-pill {
   box-sizing: border-box;
+  flex: 0 0 auto;
   height: 34px;
   min-height: 34px;
   border: 1px solid #d5dfd5;
@@ -244,12 +249,6 @@
   font-weight: 700;
 }
 
-.fertilizer-details {
-  display: flex;
-  flex-direction: column;
-  gap: 0.12rem;
-}
-
 /* Scrollable Table Body with Sticky Header */
 .report-log .table-wrap {
   min-height: 0;
@@ -298,6 +297,99 @@
   border-bottom: 0;
 }
 
+.fertilizer-date-groups {
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  align-items: start;
+  flex: 1 1 0%;
+  gap: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1px 3px 4px;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: #cbd8ce;
+  }
+}
+
+.fertilizer-date-card {
+  min-inline-size: 0;
+  align-self: start;
+  border: 1.5px solid #cbd5c1;
+  border-radius: 12px;
+  margin: 10px 0 0;
+  padding: 8px 12px 6px;
+  background: #ffffff;
+
+  legend {
+    margin-left: 12px;
+    padding: 0 8px;
+    background: #ffffff;
+    color: #1b4332;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.fertilizer-chunk-row {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #eef2ef;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.fertilizer-chunk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.chunk-badge,
+.fertilizer-log-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  background: #edf6ed;
+  color: #315d3b;
+  font-size: 0.68rem;
+}
+
+.chunk-badge {
+  flex: 0 0 auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fertilizer-log-author {
+  min-width: 0;
+  color: #64748b;
+  font-size: 12px;
+  text-align: right;
+}
+
+.fertilizer-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.fertilizer-log-pill {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 720px) {
   .report-filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -319,6 +411,22 @@
     min-height: 38px;
     padding: 0.3rem 0.35rem;
     font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .report-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-filters .date-picker-field:nth-child(3),
+  .report-filters > .button-primary {
+    grid-column: 1 / -1;
+  }
+
+  .date-picker-trigger {
+    white-space: nowrap;
+    font-size: 13px;
   }
 }
 

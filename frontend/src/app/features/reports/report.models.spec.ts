@@ -1,5 +1,5 @@
 import { ReportRow } from '../../shared/models/domain.models';
-import { groupDailyReportRows } from './report.models';
+import { groupDailyReportRows, groupFertilizerLogsByDate } from './report.models';
 
 describe('groupDailyReportRows', () => {
   const row = (overrides: Partial<ReportRow>): ReportRow => ({
@@ -45,5 +45,32 @@ describe('groupDailyReportRows', () => {
       { name: 'Potassium', quantity: 5, unit: 'kg', isNoFertilizer: false },
     ]);
     expect(result[0].entered_by).toEqual(['Vipin']);
+  });
+});
+
+describe('groupFertilizerLogsByDate', () => {
+  const row = (overrides: Partial<ReportRow>): ReportRow => ({
+    id: 'entry-1',
+    entry_date: '2026-11-30',
+    chunk_code: 'c1',
+    fertilizer_name: 'Potassium',
+    quantity: 2,
+    unit: 'kg',
+    entered_by: 'Vipin',
+    ...overrides,
+  });
+
+  it('groups chunk entries under formatted dates in newest-first order', () => {
+    const groupedRows = groupDailyReportRows([
+      row({ id: 'older-c1' }),
+      row({ id: 'older-c3', chunk_code: 'c3' }),
+      row({ id: 'newer', entry_date: '2026-12-01', chunk_code: 'c6' }),
+    ]);
+
+    const result = groupFertilizerLogsByDate(groupedRows);
+
+    expect(result.map((group) => group.dateLabel)).toEqual(['01 Dec 2026', '30 Nov 2026']);
+    expect(result[1].entries.map((entry) => entry.chunkName)).toEqual(['c1', 'c3']);
+    expect(result[1].entries[0].enteredBy).toEqual(['Vipin']);
   });
 });

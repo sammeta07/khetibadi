@@ -3,6 +3,7 @@ import { Component, computed, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
@@ -43,6 +44,7 @@ export class FarmWorkspaceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authState = inject(AuthStateService);
+  private readonly notifications = inject(NotificationService);
   private readonly workspaceService = inject(FarmWorkspaceService);
 
   protected readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
@@ -55,7 +57,6 @@ export class FarmWorkspaceComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly successMessage = signal('');
   protected readonly chunkCodes = signal('');
   protected readonly fertilizerName = signal('');
   protected readonly fertilizerUnit = signal('kg');
@@ -138,7 +139,7 @@ export class FarmWorkspaceComponent implements OnInit {
       await this.workspaceService.addChunks(this.farmId, chunkCodes);
       this.chunkCodes.set('');
       await this.loadWorkspace();
-      this.successMessage.set(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
+      this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not add chunks.');
     } finally {
@@ -202,7 +203,7 @@ export class FarmWorkspaceComponent implements OnInit {
       }
       this.closePlantationForm();
       await this.loadWorkspace();
-      this.successMessage.set('Plantation saved.');
+      this.notifications.success('Plantation saved.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this plantation.');
     } finally {
@@ -223,7 +224,7 @@ export class FarmWorkspaceComponent implements OnInit {
       await this.workspaceService.addFertilizer(this.farmId, name, this.fertilizerUnit());
       this.fertilizerName.set('');
       await this.loadWorkspace();
-      this.successMessage.set('Fertilizer added.');
+      this.notifications.success('Fertilizer added.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not add this fertilizer.');
     } finally {
@@ -240,7 +241,7 @@ export class FarmWorkspaceComponent implements OnInit {
     try {
       await this.workspaceService.setFertilizerActive(this.farmId, fertilizer.id, isActive);
       await this.loadWorkspace();
-      this.successMessage.set(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
+      this.notifications.success(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this fertilizer.');
     } finally {
@@ -329,6 +330,5 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private clearMessages(): void {
     this.errorMessage.set('');
-    this.successMessage.set('');
   }
 }

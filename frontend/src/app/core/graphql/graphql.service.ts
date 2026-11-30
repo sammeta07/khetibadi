@@ -36,25 +36,6 @@ export class GraphqlService {
       this.notifications.error(message);
       throw new Error(message);
     }
-    if (/^\s*mutation\b/i.test(query)) {
-      this.notifications.success(this.successMessage(query));
-    }
     return response.data;
-  }
-
-  private successMessage(query: string): string {
-    const operation = /\bmutation\s*(?:\([^)]*\)\s*)?{\s*([A-Za-z_][A-Za-z0-9_]*)/i.exec(query);
-    const messages: Record<string, string> = {
-      login: 'Signed in successfully.',
-      registerAccount: 'Account created successfully.',
-      createFarm: 'Farm created successfully.',
-      setupFarmMasters: 'Farm master data saved successfully.',
-      inviteFarmMember: 'Invitation sent successfully.',
-      saveDailyEntries: 'Daily entry saved successfully.',
-      removeFarmMember: 'Worker access updated successfully.',
-      setChunkActive: 'Plot status updated successfully.',
-      setFertilizerActive: 'Fertilizer status updated successfully.',
-    };
-    return operation ? (messages[operation[1]] ?? 'Operation completed successfully.') : 'Operation completed successfully.';
   }
 }

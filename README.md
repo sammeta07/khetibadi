@@ -42,7 +42,7 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-In development, the frontend defaults to `http://localhost:4000/graphql`. The GraphQL endpoint interceptor reads the environment configuration and supports the sign-in screen's **Advanced: backend address** override. Frontend authentication has not yet been updated to use the new `registerAccount` and `login` mutations; this backend change intentionally does not modify frontend code. Browser API errors show a connection hint; ensure the backend is running and its CORS allowlist includes the frontend origin. For Android, set the override to a publicly reachable HTTPS backend. Production builds default to the same-origin `/graphql` path, so deploy behind a reverse proxy or set the override.
+In development, the frontend defaults to `http://localhost:4000/graphql`. The GraphQL endpoint interceptor reads the environment configuration and supports the sign-in screen's **Advanced: backend address** override. Frontend authentication has not yet been updated to use the new `registerAccount` and `login` mutations; this backend change intentionally does not modify frontend code. Browser API errors show a connection hint; ensure the backend is running and its CORS allowlist includes the frontend origin. Production builds use the LAN API URL in `frontend/src/environments/environment.production.ts`; update its IP whenever the development machine's Wi-Fi address changes.
 
 ## Frontend organization
 
@@ -75,16 +75,19 @@ The Fastify entry point is `backend/src/server.js`. Environment and TLS database
 
 ## Android build
 
-After setting the backend URL for the target installation:
+For local Wi-Fi testing, connect the phone and development machine to the same network. The backend listens on all interfaces at port `4000` by default, and `GET http://<DEVELOPMENT_MACHINE_LAN_IP>:4000/health` should return `{"status":"ok"}`. Allow inbound TCP port 4000 through the development machine's firewall if needed. Set `graphqlApiUrl` in `frontend/src/environments/environment.production.ts` to `http://<DEVELOPMENT_MACHINE_LAN_IP>:4000/graphql` before building. Capacitor and Android are configured to allow cleartext HTTP for this local testing setup; do not use that HTTP endpoint on an untrusted network.
+
+With a JDK and Android SDK installed, build the debug APK from the repository root in PowerShell:
 
 ```powershell
 Set-Location frontend
-npm run build
-npx cap add android
+npx ng build --configuration production
 npx cap sync android
+Set-Location android
+.\gradlew.bat assembleDebug
 ```
 
-Open the generated Android project in Android Studio to build an APK. Excel/PDF export supports browser downloads or file sharing; Android uses Capacitor Filesystem and Share.
+The APK is written to `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Excel/PDF export supports browser downloads or file sharing; Android uses Capacitor Filesystem and Share.
 
 ## Validation
 

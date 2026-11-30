@@ -37,17 +37,13 @@
     @if (errorMessage()) {
       <div class="workspace-message error-message" role="alert">{{ errorMessage() }}</div>
     }
-    @if (successMessage()) {
-      <div class="workspace-message success-message" role="status">{{ successMessage() }}</div>
-    }
-
     <nav class="workspace-tabs" aria-label="Farm workspace sections">
       @if (role() === 'OWNER') {
         <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">Overview</button>
         <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
       } @else {
-        <button type="button" [class.active]="activeTab() === 'daily'" (click)="selectTab('daily')">Daily Entry</button>
-        <button type="button" [class.active]="activeTab() === 'chunks'" (click)="selectTab('chunks')">Chunks &amp; Crops</button>
+        <button type="button" [class.active]="activeTab() === 'daily'" (click)="selectTab('daily')">Entry</button>
+        <button type="button" [class.active]="activeTab() === 'chunks'" (click)="selectTab('chunks')">Chunks</button>
         <button type="button" [class.active]="activeTab() === 'fertilizers'" (click)="selectTab('fertilizers')">Fertilizers</button>
         <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
       }
@@ -72,16 +68,21 @@
                     <span class="inactive-label">Inactive</span>
                   }
                 </div>
-                @if (plantationsFor(chunk.id).length) {
-                  @for (plantation of plantationsFor(chunk.id); track plantation.id) {
-                    <div class="plantation-summary">
-                      <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
-                      <span>{{ plantation.plant_count }} plants · Expected {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }} {{ plantation.expected_yield_type | lowercase }}</span>
-                    </div>
+                <div class="chunk-card-content">
+                  @if (plantationsFor(chunk.id).length) {
+                    @for (plantation of plantationsFor(chunk.id); track plantation.id) {
+                      <div class="plantation-summary">
+                        <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
+                        <span class="plantation-detail-pills">
+                          <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
+                          <span class="plantation-pill">{{ plantation.expected_yield_qty }}</span>
+                        </span>
+                      </div>
+                    }
+                  } @else {
+                    <p class="muted">No crops recorded</p>
                   }
-                } @else {
-                  <p class="muted">No crops recorded</p>
-                }
+                </div>
               </article>
             }
           </div>
@@ -109,10 +110,16 @@
               appNormalizeText
               [value]="chunkCodes()"
               (input)="chunkCodes.set(inputValue($event))"
-              placeholder="C1, C2, C3 or C1 to C10"
+              placeholder="C1, C2, C3, ..."
             />
           </label>
-          <button class="workspace-button primary-button" type="submit" [disabled]="busy()">Add Chunks</button>
+          <button
+            class="workspace-button primary-button"
+            type="submit"
+            [disabled]="busy() || !chunkCodes().trim()"
+          >
+            Add Chunks
+          </button>
         </form>
 
         @if (activeChunks().length) {
@@ -123,16 +130,21 @@
                   <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
                   <button class="workspace-button secondary-button" type="button" (click)="openPlantationForm(chunk.id)">+ Add Plantation</button>
                 </div>
-                @if (plantationsFor(chunk.id).length) {
-                  @for (plantation of plantationsFor(chunk.id); track plantation.id) {
-                    <button class="plantation-summary plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
-                      <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
-                      <span>{{ plantation.plant_count }} plants · Expected {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }} {{ plantation.expected_yield_type | lowercase }}</span>
-                    </button>
+                <div class="chunk-card-content">
+                  @if (plantationsFor(chunk.id).length) {
+                    @for (plantation of plantationsFor(chunk.id); track plantation.id) {
+                      <button class="plantation-summary plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
+                        <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
+                        <span class="plantation-detail-pills">
+                          <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
+                          <span class="plantation-pill">{{ plantation.expected_yield_qty }}</span>
+                        </span>
+                      </button>
+                    }
+                  } @else {
+                    <p class="muted">No crops recorded yet</p>
                   }
-                } @else {
-                  <p class="muted">No crops recorded yet</p>
-                }
+                </div>
               </article>
             }
           </div>
@@ -168,7 +180,13 @@
               <option value="bag">bag</option>
             </select>
           </label>
-          <button class="workspace-button primary-button" type="submit" [disabled]="busy()">Add Fertilizer</button>
+          <button
+            class="workspace-button primary-button"
+            type="submit"
+            [disabled]="busy() || !fertilizerName().trim()"
+          >
+            Add Fertilizer
+          </button>
         </form>
 
         @if (fertilizers().length) {

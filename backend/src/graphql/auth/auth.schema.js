@@ -16,5 +16,6 @@ export const authTypeDefs = `
       password: String!
     ): AuthPayload!
     login(emailOrMobile: String!, password: String!): AuthPayload!
+    loginWithGoogle(idToken: String!): AuthPayload!
   }
 `;

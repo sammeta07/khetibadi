@@ -69,6 +69,7 @@ export const env = Object.freeze({
   smtpPass: process.env.SMTP_PASS || null,
   corsOrigins,
   jwtSecret,
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
   nodeEnv: process.env.NODE_ENV ?? 'development',
 });
 

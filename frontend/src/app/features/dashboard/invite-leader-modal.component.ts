@@ -13,7 +13,7 @@ import { DashboardService } from './dashboard.service';
   imports: [ReactiveFormsModule, NormalizeTextDirective, SmartTitleCasePipe, LowerCasePipe],
   template: `
     <div class="modal-backdrop" role="presentation" (click)="close()">
-      <section class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Invite leader" (click)="$event.stopPropagation()">
+      <section class="bottom-sheet invite-sheet" role="dialog" aria-modal="true" aria-label="Invite leader" (click)="$event.stopPropagation()">
         <header>
           <div>
             <p class="eyebrow">Invite Leader</p>
@@ -21,9 +21,15 @@ import { DashboardService } from './dashboard.service';
           </div>
           <button class="modal-close" type="button" aria-label="Close" (click)="close()">×</button>
         </header>
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-stack">
-          <label>Leader email<input formControlName="email" appNormalizeText type="email" placeholder="leader@example.com" /></label>
-          <label>Role<input value="LEADER" disabled /></label>
+        <form [formGroup]="form" (ngSubmit)="submit()" class="invite-form">
+          <label>
+            <span>Leader email</span>
+            <input formControlName="email" appNormalizeText type="email" placeholder="leader@example.com" />
+          </label>
+          <label>
+            <span>Role</span>
+            <input class="role-field" value="LEADER" readonly />
+          </label>
           <button class="button button-primary button-wide" type="submit" [disabled]="busy">Send Invitation</button>
         </form>
         @if (invitations.length) {

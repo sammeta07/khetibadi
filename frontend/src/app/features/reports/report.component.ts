@@ -5,12 +5,17 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { Plot, ReportRow } from '../../shared/models/domain.models';
 import { formatDateForDisplay, formatLocalDate, getMonthStartDate, getTodayDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
-import { groupDailyReportRows, PlantationReportRow } from './report.models';
+import {
+  groupDailyReportRows,
+  groupFertilizerLogsByDate,
+  PlantationReportRow,
+} from './report.models';
 import { ReportService } from './report.service';
 
 @Component({
@@ -29,6 +34,7 @@ import { ReportService } from './report.service';
 export class ReportComponent {
   private readonly reportService = inject(ReportService);
   private readonly authState = inject(AuthStateService);
+  private readonly notifications = inject(NotificationService);
   private readonly smartTitleCasePipe = new SmartTitleCasePipe();
   protected readonly activeFarm = this.authState.activeFarm;
 
@@ -40,11 +46,11 @@ export class ReportComponent {
   protected readonly plots = signal<Plot[]>([]);
   protected readonly rows = signal<ReportRow[]>([]);
   protected readonly groupedRows = computed(() => groupDailyReportRows(this.rows()));
+  protected readonly fertilizerLogGroups = computed(() => groupFertilizerLogsByDate(this.groupedRows()));
   protected readonly plantations = signal<PlantationReportRow[]>([]);
   protected readonly loading = signal(false);
   protected readonly exporting = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly successMessage = signal('');
   protected readonly datePreset = signal<'week' | 'month' | 'year' | 'custom'>('month');
   @ViewChild('fromDateInput') private fromDateInput?: ElementRef<HTMLInputElement>;
   private plotsFarmId = '';
@@ -73,7 +79,6 @@ export class ReportComponent {
     const requestedFarmId = this.authState.activeFarm()?.id ?? '';
     const requestId = ++this.reportRequestId;
     this.errorMessage.set('');
-    this.successMessage.set('');
     if (!requestedFarmId || !fromDate || !toDate || fromDate > toDate) {
       this.errorMessage.set('Choose a valid date range.');
       return;
@@ -164,55 +169,6 @@ export class ReportComponent {
     return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
   }
 
-  protected async exportExcel(): Promise<void> {
-    const rows = this.rows();
-    const plantations = this.plantations();
-    if (!rows.length && !plantations.length) {
-      return;
-    }
-    this.exporting.set(true);
-    this.errorMessage.set('');
-    try {
-      const XLSX = await import('xlsx');
-      const fertilizerData = this.groupedRows().map((row) => ({
-        Date: this.formatDisplayDate(row.entry_date),
-        Chunk: this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase'),
-        'Fertilizers / quantities': this.formatFertilizerDetails(row.fertilizers),
-        'Entered By': row.entered_by
-          .map((name) => this.smartTitleCasePipe.transform(name))
-          .join(', '),
-      }));
-      const plantationData = plantations.map((plantation) => ({
-        Date: this.formatDisplayDate(plantation.planted_date) || 'Not recorded',
-        Chunk: this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase'),
-        Plant: this.smartTitleCasePipe.transform(plantation.plant_name),
-        Category: this.smartTitleCasePipe.transform(plantation.plant_category, 'uppercase'),
-        Count: plantation.plant_count,
-        'Expected output': plantation.expected_yield_type,
-        'Expected quantity': plantation.expected_yield_qty,
-        Unit: plantation.expected_yield_unit,
-      }));
-      const workbook = XLSX.utils.book_new();
-      if (plantationData.length) {
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(plantationData), 'Plantations');
-      }
-      if (fertilizerData.length) {
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(fertilizerData), 'Fertilizers');
-      }
-      const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-      await this.shareOrDownload(
-        new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-        'khetibadi-report.xlsx',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      );
-      this.successMessage.set('Excel report is ready to share.');
-    } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not export the Excel report.');
-    } finally {
-      this.exporting.set(false);
-    }
-  }
-
   protected async exportPdf(): Promise<void> {
     const rows = this.rows();
     const plantations = this.plantations();
@@ -226,50 +182,67 @@ export class ReportComponent {
         import('jspdf'),
         import('jspdf-autotable'),
       ]);
-      const document = new jsPDF({ orientation: 'landscape' });
-      document.setFontSize(16);
-      document.text(`${this.smartTitleCasePipe.transform(this.farmName)} - farm report`, 14, 16);
+      const document = new jsPDF({ orientation: 'portrait' });
+      const margin = 12;
       if (plantations.length) {
+        document.setFontSize(15);
+        document.text(`${this.smartTitleCasePipe.transform(this.farmName)} - farm report`, margin, 16);
         document.setFontSize(11);
-        document.text('Plantation log', 14, 22);
+        document.text('Plantation log', margin, 23);
         autoTable(document, {
-          startY: 26,
-          head: [['Date', 'Chunk', 'Plant', 'Category', 'Count', 'Expected output']],
-          body: plantations.map((plantation) => [
-            this.formatDisplayDate(plantation.planted_date) || 'Not recorded',
-            this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase'),
-            this.smartTitleCasePipe.transform(plantation.plant_name),
-            this.smartTitleCasePipe.transform(plantation.plant_category, 'uppercase'),
-            String(plantation.plant_count),
-            `${plantation.expected_yield_type}: ${plantation.expected_yield_qty} ${plantation.expected_yield_unit}`,
-          ]),
-          styles: { fontSize: 8, cellPadding: 2 },
-          headStyles: { fillColor: [36, 85, 60] },
+          startY: 27,
+          margin: { left: margin, right: margin },
+          head: [['Date / chunk', 'Plantation details']],
+          body: plantations.map((plantation) => {
+            const date = plantation.planted_date
+              ? this.formatDisplayDate(plantation.planted_date)
+              : 'Not recorded';
+            const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
+            const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
+            const category = this.smartTitleCasePipe.transform(plantation.plant_category, 'uppercase');
+            const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type).toLowerCase();
+            return [
+              `${date}\nChunk ${chunk}`,
+              `${plant} (${category})\n${plantation.plant_count} plants\nExpected ${yieldType}: ${this.formatQuantity(plantation.expected_yield_qty)} ${plantation.expected_yield_unit}`,
+            ];
+          }),
+          styles: { fontSize: 10, cellPadding: 3, overflow: 'linebreak', valign: 'middle' },
+          columnStyles: { 0: { cellWidth: 46 } },
+          headStyles: { fillColor: [36, 85, 60], fontSize: 10 },
         });
       }
       if (rows.length) {
         if (plantations.length) {
           document.addPage();
         }
-        document.setFontSize(plantations.length ? 16 : 11);
-        document.text(
-          `${this.smartTitleCasePipe.transform(this.farmName)} - fertilizer report`,
-          14,
-          plantations.length ? 16 : 22,
-        );
+        document.setFontSize(15);
+        document.text(`${this.smartTitleCasePipe.transform(this.farmName)} - farm report`, margin, 16);
+        document.setFontSize(11);
+        document.text('Fertilizer log', margin, 23);
         autoTable(document, {
-          startY: plantations.length ? 23 : 27,
-          head: [['Date', 'Chunk', 'Fertilizers / quantities', 'Entered By']],
-          body: this.groupedRows().map((row) => [
-            this.formatDisplayDate(row.entry_date),
-            this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase'),
-            this.formatFertilizerDetails(row.fertilizers),
-            row.entered_by
+          startY: 27,
+          margin: { left: margin, right: margin },
+          head: [['Date / chunk', 'Fertilizers and entered by']],
+          body: this.groupedRows().map((row) => {
+            const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
+            const fertilizers = row.fertilizers.map((fertilizer) => {
+              if (fertilizer.isNoFertilizer) {
+                return 'No Fertilizer';
+              }
+              const name = this.smartTitleCasePipe.transform(fertilizer.name);
+              return `${name} · ${this.formatQuantity(fertilizer.quantity)} ${fertilizer.unit}`;
+            });
+            const enteredBy = row.entered_by
               .map((name) => this.smartTitleCasePipe.transform(name))
-              .join(', '),
-          ]),
-          styles: { fontSize: 8, cellPadding: 2 },
-          headStyles: { fillColor: [36, 85, 60] },
+              .join(', ');
+            return [
+              `${this.formatDisplayDate(row.entry_date)}\nChunk ${chunk}`,
+              `${fertilizers.join('\n')}\nBy ${enteredBy}`,
+            ];
+          }),
+          styles: { fontSize: 10, cellPadding: 3, overflow: 'linebreak', valign: 'middle' },
+          columnStyles: { 0: { cellWidth: 46 } },
+          headStyles: { fillColor: [36, 85, 60], fontSize: 10 },
         });
       }
       await this.shareOrDownload(
@@ -277,7 +250,7 @@ export class ReportComponent {
         'khetibadi-report.pdf',
         'application/pdf',
       );
-      this.successMessage.set('PDF report is ready to share.');
+      this.notifications.success('PDF report is ready to share.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not export the PDF report.');
     } finally {
@@ -343,15 +316,4 @@ export class ReportComponent {
     return formatLocalDate(date);
   }
 
-  private formatFertilizerDetails(
-    fertilizers: Array<{ name: string; quantity: number; unit: string; isNoFertilizer: boolean }>,
-  ): string {
-    return fertilizers.map((fertilizer) => {
-      if (fertilizer.isNoFertilizer) {
-        return 'No Fertilizer';
-      }
-      const quantity = this.formatQuantity(fertilizer.quantity);
-      return `${this.smartTitleCasePipe.transform(fertilizer.name)} · ${quantity} ${fertilizer.unit}`;
-    }).join('; ');
-  }
 }

@@ -12,11 +12,36 @@ import { resolvers, typeDefs } from './graphql/index.js';
 export async function createServer() {
   requireJwtConfig();
   const app = Fastify({ logger: true });
+  try {
+    await pool.query('ALTER TABLE users ALTER COLUMN mobile DROP NOT NULL');
+  } catch (error) {
+    app.log.error({ err: error }, 'Failed to make users.mobile nullable.');
+    throw error;
+  }
+  try {
+    await pool.query('ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL');
+  } catch (error) {
+    app.log.error({ err: error }, 'Failed to make users.password_hash nullable.');
+    throw error;
+  }
+
+  const allowedOrigins = new Set([
+    ...env.corsOrigins,
+    'capacitor://localhost',
+    'https://localhost',
+    'http://localhost',
+    'http://localhost:4200',
+  ]);
 
   await app.register(cors, {
-    origin: env.corsOrigins,
+    // origin: (origin, callback) => {
+    //   const isLanOrigin = /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(?::\d+)?$/.test(origin ?? '');
+    //   callback(null, !origin || allowedOrigins.has(origin) || isLanOrigin);
+    // },
     credentials: true,
+    origin: true,
   });
+  app.get('/health', async () => ({ status: 'ok' }));
   await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
   await app.register(mercurius, {
     schema: typeDefs,

@@ -1,0 +1,206 @@
+import { Injectable, signal } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
+import { AccessControl, NativeBiometric } from '@capgo/capacitor-native-biometric';
+import { AppUser } from '../../shared/models/domain.models';
+import { isAppUser } from './auth-state.service';
+
+const CREDENTIAL_SERVER = 'com.khetibadi.app';
+const BIOMETRIC_ENABLED_KEY = 'khetibadi-biometric-login-enabled';
+const BIOMETRIC_DISABLED_KEY = 'biometric_disabled';
+const SESSION_EXPIRED_MESSAGE = 'Session expired, please sign in again';
+
+interface BiometricSession {
+  token: string;
+  user: AppUser;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+export function isJwtExpired(token: string, now = Date.now()): boolean {
+  const encodedPayload = token.split('.')[1];
+  if (!encodedPayload) {
+    return true;
+  }
+
+  try {
+    const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as unknown;
+    return !isRecord(payload) || typeof payload['exp'] !== 'number' || payload['exp'] * 1000 <= now;
+  } catch {
+    return true;
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class BiometricAuthService {
+  private readonly availableState = signal(false);
+  private readonly enabledState = signal(localStorage.getItem(BIOMETRIC_ENABLED_KEY) === 'true');
+  private readonly savedSessionState = signal(false);
+  private availabilityCheck?: Promise<void>;
+
+  readonly available = this.availableState.asReadonly();
+  readonly enabled = this.enabledState.asReadonly();
+  readonly hasSavedSession = this.savedSessionState.asReadonly();
+
+  async refreshAvailability(): Promise<void> {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+      this.availableState.set(false);
+      this.savedSessionState.set(false);
+      this.enabledState.set(false);
+      return;
+    }
+
+    const pending = this.availabilityCheck ?? (this.availabilityCheck = this.loadAvailability());
+    try {
+      await pending;
+    } finally {
+      if (this.availabilityCheck === pending) {
+        this.availabilityCheck = undefined;
+      }
+    }
+  }
+
+  async enableForSession(token: string, user: AppUser): Promise<void> {
+    await this.refreshAvailability();
+    if (!this.available()) {
+      throw new Error('Fingerprint authentication is not available on this device.');
+    }
+    await this.saveCredentials(token, user);
+  }
+
+  async saveSessionIfEnabled(token: string, user: AppUser): Promise<void> {
+    await this.refreshAvailability();
+    if (!this.available() || this.isExplicitlyDisabled()) {
+      return;
+    }
+    await this.saveCredentials(token, user);
+  }
+
+  async disable(): Promise<void> {
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+        await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
+      }
+    } finally {
+      localStorage.setItem(BIOMETRIC_DISABLED_KEY, 'true');
+      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+      this.enabledState.set(false);
+      this.savedSessionState.set(false);
+    }
+  }
+
+  async unlockSession(): Promise<BiometricSession> {
+    await this.refreshAvailability();
+    if (!this.available() || !this.hasSavedSession()) {
+      throw new Error('Fingerprint sign-in is not set up on this device.');
+    }
+
+    let credentials: { username: string; password: string };
+    try {
+      credentials = await NativeBiometric.getSecureCredentials({
+        server: CREDENTIAL_SERVER,
+        title: 'Fingerprint Sign In',
+        subtitle: 'Unlock KhetiBadi',
+        description: 'Authenticate to restore your saved session.',
+        negativeButtonText: 'Cancel',
+      });
+    } catch (error) {
+      if (this.hasErrorCode(error, 21)) {
+        await this.clearSavedSession();
+        throw new Error('Fingerprint sign-in is no longer available. Sign in and enable it again.');
+      }
+      throw error;
+    }
+
+    let session: unknown;
+    try {
+      session = JSON.parse(credentials.password) as unknown;
+    } catch {
+      await this.clearSavedSession();
+      throw new Error('Saved fingerprint session is invalid. Please sign in again.');
+    }
+    if (
+      !isRecord(session) ||
+      typeof session['token'] !== 'string' ||
+      !isAppUser(session['user'])
+    ) {
+      await this.clearSavedSession();
+      throw new Error('Saved fingerprint session is invalid. Please sign in again.');
+    }
+
+    const restored = { token: session['token'], user: session['user'] };
+    if (isJwtExpired(restored.token)) {
+      try {
+        await this.clearSavedSession();
+      } catch (error) {
+        console.error('Could not clear the expired fingerprint session.', error);
+      }
+      throw new Error(SESSION_EXPIRED_MESSAGE);
+    }
+    return restored;
+  }
+
+  private async saveCredentials(token: string, user: AppUser): Promise<void> {
+    await NativeBiometric.setCredentials({
+      username: user.email ?? user.id,
+      password: JSON.stringify({ token, user } satisfies BiometricSession),
+      server: CREDENTIAL_SERVER,
+      accessControl: AccessControl.BIOMETRY_ANY,
+      title: 'Enable Fingerprint Login',
+      negativeButtonText: 'Cancel',
+    });
+    localStorage.removeItem(BIOMETRIC_DISABLED_KEY);
+    this.setEnabled(true);
+    this.savedSessionState.set(true);
+  }
+
+  private async clearSavedSession(): Promise<void> {
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+        await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
+      }
+    } finally {
+      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+      this.enabledState.set(false);
+      this.savedSessionState.set(false);
+    }
+  }
+
+  private async loadAvailability(): Promise<void> {
+    const result = await NativeBiometric.isAvailable({ useFallback: false });
+    this.availableState.set(result.isAvailable);
+    if (!result.isAvailable) {
+      this.enabledState.set(false);
+      this.savedSessionState.set(false);
+      return;
+    }
+
+    if (this.isExplicitlyDisabled()) {
+      this.enabledState.set(false);
+      this.savedSessionState.set(false);
+      return;
+    }
+
+    this.setEnabled(true);
+    const credentials = await NativeBiometric.isCredentialsSaved({ server: CREDENTIAL_SERVER });
+    this.savedSessionState.set(credentials.isSaved);
+  }
+
+  private setEnabled(enabled: boolean): void {
+    if (enabled) {
+      localStorage.setItem(BIOMETRIC_ENABLED_KEY, 'true');
+    } else {
+      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+    }
+    this.enabledState.set(enabled);
+  }
+
+  private isExplicitlyDisabled(): boolean {
+    return localStorage.getItem(BIOMETRIC_DISABLED_KEY) === 'true';
+  }
+
+  private hasErrorCode(error: unknown, code: number): boolean {
+    return isRecord(error) && Number(error['code']) === code;
+  }
+}

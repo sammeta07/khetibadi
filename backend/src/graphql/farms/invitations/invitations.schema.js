@@ -27,7 +27,7 @@ export const invitationTypeDefs = `
     location: String
     owner_name: String!
     owner_email: String
-    owner_mobile: String!
+    owner_mobile: String
     invited_by_name: String!
     invitee_email: String!
     role: InvitationRole!

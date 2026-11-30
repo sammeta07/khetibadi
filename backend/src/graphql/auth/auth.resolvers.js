@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { SignJWT } from 'jose';
+import { OAuth2Client } from 'google-auth-library';
 import { requireAuth } from '../../authorization/guards.js';
 import { pool } from '../../config/db.js';
 import { env } from '../../config/env.js';
@@ -8,9 +9,11 @@ import { fail } from '../shared/errors.js';
 import { normalizeEmail, normalizeMobile, requiredText } from '../shared/validation.js';
 import { normalizeLower } from '../../utils/sanitize.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { normalizeGoogleProfile } from './google-profile.js';
 
 const tokenIssuer = 'khetibadi-api';
 const tokenAudience = 'khetibadi-client';
+const googleOAuthClient = new OAuth2Client();
 
 function normalizedEmail(value) {
   const email = normalizeEmail(value);
@@ -93,6 +96,72 @@ export const authResolvers = {
         : false;
       if (!passwordMatches) {
         throw fail('Email/mobile or password is incorrect.', 'UNAUTHENTICATED');
+      }
+      return authPayload(user);
+    },
+
+    loginWithGoogle: async (_, { idToken }) => {
+      if (!env.googleClientId) {
+        throw new GraphQLError('Google sign-in is not configured on this server.', {
+          extensions: { code: 'INTERNAL_SERVER_ERROR' },
+        });
+      }
+      if (typeof idToken !== 'string' || !idToken.trim()) {
+        throw fail('A Google sign-in token is required.');
+      }
+
+      let payload;
+      try {
+        const ticket = await googleOAuthClient.verifyIdToken({
+          idToken: idToken.trim(),
+          audience: env.googleClientId,
+        });
+        payload = ticket.getPayload();
+      } catch (error) {
+        console.warn(
+          'Google ID token verification failed.',
+          error instanceof Error ? error.message : 'Unknown verification error.',
+        );
+        throw fail('Google sign-in could not be verified. Please try again.', 'UNAUTHENTICATED');
+      }
+      if (!payload) {
+        throw fail('Google sign-in did not provide a valid account.', 'UNAUTHENTICATED');
+      }
+
+      const profile = normalizeGoogleProfile(payload);
+      let inserted;
+      try {
+        inserted = await pool.query(
+          `INSERT INTO users (name, email, mobile, password_hash)
+           VALUES ($1, $2, NULL, NULL)
+           ON CONFLICT DO NOTHING
+           RETURNING id, name, email, mobile, is_active`,
+          [profile.name, profile.email],
+        );
+      } catch (error) {
+        console.error('Failed to insert Google-authenticated user.', {
+          code: error?.code,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
+      let user = inserted.rows[0];
+      if (!user) {
+        const existing = await pool.query(
+          `SELECT id, name, email, mobile, is_active
+           FROM users
+           WHERE LOWER(TRIM(email)) = $1`,
+          [profile.email],
+        );
+        user = existing.rows[0];
+      }
+      if (!user) {
+        throw new GraphQLError('Could not create or load your Google account.', {
+          extensions: { code: 'INTERNAL_SERVER_ERROR' },
+        });
+      }
+      if (!user.is_active) {
+        throw fail('This account is inactive. Contact your farm administrator.', 'FORBIDDEN');
       }
       return authPayload(user);
     },

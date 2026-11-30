@@ -2,7 +2,7 @@ export const userTypeDefs = `
   type User {
     id: ID!
     name: String!
-    mobile: String!
+    mobile: String
     email: String
   }
 
@@ -24,7 +24,7 @@ export const userTypeDefs = `
   type LoginUser {
     id: ID!
     name: String!
-    mobile: String!
+    mobile: String
     email: String
     ownedFarms: [FarmSummary!]!
     managedFarms: [FarmSummary!]!

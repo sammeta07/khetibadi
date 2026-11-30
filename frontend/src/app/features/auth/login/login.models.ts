@@ -12,3 +12,7 @@ export interface LoginResponse {
 export interface RegisterAccountResponse {
   registerAccount: AuthPayload;
 }
+
+export interface GoogleLoginResponse {
+  loginWithGoogle: AuthPayload;
+}

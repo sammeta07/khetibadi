@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
@@ -35,6 +36,7 @@ interface FertilizerControl {
 export class DailyEntryComponent {
   private readonly entryService = inject(DailyEntryService);
   private readonly authState = inject(AuthStateService);
+  private readonly notifications = inject(NotificationService);
   private masterRequestId = 0;
   protected readonly farm = this.authState.activeFarm;
   protected readonly canEdit = computed(() => {
@@ -56,7 +58,6 @@ export class DailyEntryComponent {
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly successMessage = signal('');
   private readonly formRevision = signal(0);
   protected readonly canSave = computed(() => {
     this.formRevision();
@@ -80,7 +81,6 @@ export class DailyEntryComponent {
 
   protected async save(): Promise<void> {
     this.errorMessage.set('');
-    this.successMessage.set('');
     const farm = this.authState.activeFarm();
     const user = this.authState.user();
     if (!this.canEdit()) {
@@ -140,7 +140,7 @@ export class DailyEntryComponent {
         control.unit.reset(control.fertilizer.default_unit);
       }
       this.formRevision.update((revision) => revision + 1);
-      this.successMessage.set('Entry saved. Select another chunk or fertilizer combination for this date.');
+      this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this entry.');
     } finally {
@@ -156,6 +156,20 @@ export class DailyEntryComponent {
     const plots = this.plots();
     const selections = this.plotSelection();
     return plots.length > 0 && plots.every((plot) => selections[plot.id]?.value);
+  }
+
+  protected saveHint(): string {
+    const selections = this.plotSelection();
+    const hasSelectedChunk = this.plots().some((plot) => selections[plot.id]?.value);
+    if (!hasSelectedChunk) {
+      return 'Select at least one chunk.';
+    }
+
+    const selectedFertilizers = this.fertilizerControls().filter((control) => control.selected.value);
+    if (!selectedFertilizers.length) {
+      return 'Select a fertilizer and enter a quantity above 0.';
+    }
+    return 'Enter a quantity above 0 for each selected fertilizer.';
   }
 
   protected toggleAllChunks(): void {

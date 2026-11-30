@@ -30,7 +30,7 @@ describe('AuthStateService', () => {
     expect(restored.activeFarmId()).toBe(farm.id);
   });
 
-  it('remembers the user and token in local storage when requested', () => {
+  it('stores the auth session only in session storage', () => {
     const user: AppUser = {
       id: '3',
       name: 'Owner',
@@ -42,42 +42,51 @@ describe('AuthStateService', () => {
       farmMemberships: [],
     };
     const state = new AuthStateService();
-    state.setAccessToken('remembered-token', true);
-    state.setUser(user, true);
+    state.setAccessToken('session-token');
+    state.setUser(user);
+    state.setActiveFarmId('7');
 
     const restored = new AuthStateService();
 
-    expect(localStorage.getItem('khetibadi-access-token')).toBe('remembered-token');
-    expect(sessionStorage.getItem('khetibadi-access-token')).toBeNull();
+    expect(localStorage.getItem('khetibadi-access-token')).toBeNull();
+    expect(localStorage.getItem('khetibadi-user')).toBeNull();
+    expect(localStorage.getItem('khetibadi-active-farm')).toBeNull();
+    expect(sessionStorage.getItem('khetibadi-access-token')).toBe('session-token');
     expect(restored.user()).toEqual(user);
-    expect(restored.accessToken).toBe('remembered-token');
-    expect(restored.rememberMe).toBe(true);
+    expect(restored.accessToken).toBe('session-token');
+    expect(restored.activeFarmId()).toBe('7');
   });
 
-  it('keeps the remembered login after sign-out and clears it when the preference is removed', () => {
-    const state = new AuthStateService();
-    state.rememberLogin('vipin@example.com');
-    state.setAccessToken('remembered-token', true);
-    state.setUser({
-      id: '3',
-      name: 'Owner',
-      mobile: '+919876543210',
-      email: null,
+  it('restores Google-authenticated users without a mobile number', () => {
+    const user: AppUser = {
+      id: '9',
+      name: 'Google User',
+      mobile: null,
+      email: 'google@example.com',
       ownedFarms: [],
       managedFarms: [],
       workerFarms: [],
       farmMemberships: [],
-    }, true);
-    state.clear();
+    };
+    const state = new AuthStateService();
+    state.setAccessToken('google-token');
+    state.setUser(user);
 
+    expect(new AuthStateService().user()).toEqual(user);
+  });
+
+  it('clears legacy remember-me values instead of restoring a persistent login', () => {
+    localStorage.setItem('khetibadi-remember-me', 'true');
+    localStorage.setItem('khetibadi-remembered-login', 'vipin@example.com');
+    localStorage.setItem('khetibadi-access-token', 'legacy-token');
+    localStorage.setItem('khetibadi-user', JSON.stringify({ id: '3' }));
     const restored = new AuthStateService();
-    expect(restored.user()).toBeNull();
-    expect(restored.rememberedLogin).toBe('vipin@example.com');
-    expect(restored.rememberMe).toBe(true);
 
-    restored.clearRememberedLogin();
-    expect(restored.rememberedLogin).toBe('');
-    expect(restored.rememberMe).toBe(false);
+    expect(restored.user()).toBeNull();
+    expect(localStorage.getItem('khetibadi-remember-me')).toBeNull();
+    expect(localStorage.getItem('khetibadi-remembered-login')).toBeNull();
+    expect(localStorage.getItem('khetibadi-access-token')).toBeNull();
+    expect(localStorage.getItem('khetibadi-user')).toBeNull();
   });
 
   it('removes persisted user and farm state when signing out', () => {
@@ -97,6 +106,6 @@ describe('AuthStateService', () => {
 
     expect(sessionStorage.getItem('khetibadi-user')).toBeNull();
     expect(sessionStorage.getItem('khetibadi-access-token')).toBeNull();
-    expect(localStorage.getItem('khetibadi-active-farm')).toBeNull();
+    expect(sessionStorage.getItem('khetibadi-active-farm')).toBeNull();
   });
 });

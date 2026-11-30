@@ -1,6 +1,9 @@
 <div class="dashboard-page">
   <header class="dashboard-header">
-    <h1>Welcome, {{ authState.user()?.name | smartTitleCase }}</h1>
+    <div class="welcome-copy">
+      <span class="welcome-label">Welcome,</span>
+      <h1>{{ authState.user()?.name | smartTitleCase }}</h1>
+    </div>
     <button class="button button-primary add-farm-button" type="button" (click)="openAddFarm()">
       + Add Farm
     </button>
@@ -21,7 +24,7 @@
       [attr.aria-pressed]="activeTab === 'managed'"
       (click)="selectTab('managed')"
     >
-      Managed Farms <span class="tab-count">{{ managedFarms.length }}</span>
+      Managed <span class="tab-count">{{ managedFarms.length }}</span>
     </button>
     <button
       type="button"
@@ -29,7 +32,7 @@
       [attr.aria-pressed]="activeTab === 'invitations'"
       (click)="selectTab('invitations')"
     >
-      Invitations
+      Invites
       @if (pendingInvitations.length) {
         <span class="tab-count invitation-count">{{ pendingInvitations.length }}</span>
       }
@@ -49,13 +52,10 @@
                 <span class="role-badge">OWNER</span>
               </div>
               <div class="farm-card-meta">
-                <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
-                <span>·</span>
-                <span>{{ formatArea(farm.total_area) }}</span>
-                <span>·</span>
-                <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
-                <span>·</span>
-                <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+                <span class="farm-meta-pill">{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
               </div>
               <div class="farm-card-actions">
                 <button class="button button-secondary" type="button" (click)="openInviteModal(farm)">
@@ -88,13 +88,10 @@
                 <span class="role-badge">LEADER</span>
               </div>
               <div class="farm-card-meta">
-                <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
-                <span>·</span>
-                <span>{{ formatArea(farm.total_area) }}</span>
-                <span>·</span>
-                <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
-                <span>·</span>
-                <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+                <span class="farm-meta-pill">{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
               </div>
               <div class="farm-card-actions">
                 <button class="button button-primary" type="button" (click)="openFarm(farm)">
@@ -125,7 +122,12 @@
                 <div class="invitation-meta">
                   <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
                   <span>·</span>
-                  <span>{{ invitation.owner_name | smartTitleCase }} ({{ invitation.owner_mobile }})</span>
+                  <span>
+                    {{ invitation.owner_name | smartTitleCase }}
+                    @if (invitation.owner_mobile) {
+                      ({{ invitation.owner_mobile }})
+                    }
+                  </span>
                 </div>
               </div>
               <div class="invitation-actions">

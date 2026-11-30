@@ -13,7 +13,7 @@ export interface FarmOption extends Farm {
 export interface AppUser {
   id: string;
   name: string;
-  mobile: string;
+  mobile: string | null;
   email: string | null;
   ownedFarms: Farm[];
   managedFarms: Farm[];
@@ -62,7 +62,7 @@ export interface FarmInvitation {
   location: string | null;
   owner_name: string;
   owner_email: string | null;
-  owner_mobile: string;
+  owner_mobile: string | null;
   invited_by_name: string;
   invitee_email: string;
   role: 'LEADER' | 'WORKER';

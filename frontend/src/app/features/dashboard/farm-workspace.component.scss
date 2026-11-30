@@ -102,6 +102,10 @@
   color: #24553c;
 }
 
+.workspace-tabs button {
+  white-space: nowrap;
+}
+
 .workspace-panel {
   display: flex;
   flex: 1 1 0%;
@@ -125,11 +129,6 @@
 .error-message {
   background: #fce8e7;
   color: #a52d2d;
-}
-
-.success-message {
-  background: #e8f2e9;
-  color: #24553c;
 }
 
 .summary-grid {
@@ -191,9 +190,13 @@
 
 .chunk-card {
   min-width: 0;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid #e3e9e3;
   border-radius: 0.7rem;
-  padding: 0.55rem 0.65rem;
+  padding: 0.1rem 0.45rem;
 }
 
 .chunk-card h3 {
@@ -208,20 +211,62 @@
 }
 
 .chunk-card-heading {
-  margin-bottom: 0.35rem;
+  flex: 0 0 auto;
+  margin-bottom: 0.05rem;
+}
+
+.chunk-card-heading .workspace-button {
+  min-height: 26px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.66rem;
+}
+
+.chunk-card-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .plantation-summary {
-  display: grid;
-  gap: 0.12rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
   border-top: 1px solid #edf1ed;
-  padding: 0.4rem 0 0.15rem;
+  padding: 0.1rem 0 0.05rem;
   color: #4c5c50;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
 }
 
 .plantation-summary strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #24553c;
+}
+
+.plantation-detail-pills {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
+
+.plantation-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+  background: #edf6ed;
+  color: #42684b;
+  font-size: 0.66rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .plantation-edit {
@@ -237,7 +282,7 @@
 }
 
 .muted {
-  margin: 0.3rem 0 0;
+  margin: 0.15rem 0 0;
   color: #78837a;
   font-size: 0.72rem;
 }
@@ -264,7 +309,7 @@
 .plantation-form input,
 .plantation-form select {
   width: 100%;
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid #d5dfd5;
   border-radius: 0.5rem;
   padding: 0.35rem 0.55rem;
@@ -322,7 +367,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid transparent;
   border-radius: 0.5rem;
   padding: 0.35rem 0.65rem;
@@ -339,7 +384,7 @@
 }
 
 .primary-button {
-  background: #2e7d32;
+  background: var(--action-green);
   color: #fff;
 }
 
@@ -370,12 +415,13 @@
 }
 
 .fertilizer-master-row {
-  min-height: 38px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
   border-bottom: 1px solid #edf1ed;
+  padding: 10px 12px;
   color: #294631;
   font-size: 0.78rem;
 }
@@ -439,6 +485,10 @@
     padding: 0.55rem;
   }
 
+  .quick-add-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   .fertilizer-form {
     grid-template-columns: minmax(0, 1fr) minmax(82px, 0.55fr);
   }
@@ -449,5 +499,17 @@
 
   .plantation-form {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-tabs {
+    gap: 0;
+  }
+
+  .workspace-tabs button {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 13px;
   }
 }

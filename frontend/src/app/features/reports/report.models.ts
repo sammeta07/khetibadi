@@ -1,4 +1,5 @@
 import { Plot, ReportRow } from '../../shared/models/domain.models';
+import { formatDateForDisplay } from '../../shared/utils/local-date.util';
 
 export interface PlantationReportRow {
   id: string;
@@ -38,6 +39,15 @@ export interface GroupedDailyReportRow {
     isNoFertilizer: boolean;
   }>;
   entered_by: string[];
+}
+
+export interface FertilizerLogDateGroup {
+  dateLabel: string;
+  entries: Array<{
+    chunkName: string;
+    enteredBy: string[];
+    fertilizers: GroupedDailyReportRow['fertilizers'];
+  }>;
 }
 
 interface MutableGroupedDailyReportRow {
@@ -94,4 +104,29 @@ export function groupDailyReportRows(rows: ReportRow[]): GroupedDailyReportRow[]
     fertilizers: [...group.fertilizers.values()],
     entered_by: [...group.entered_by.values()],
   }));
+}
+
+export function groupFertilizerLogsByDate(rows: GroupedDailyReportRow[]): FertilizerLogDateGroup[] {
+  const groups = new Map<string, { sortDate: string; entries: FertilizerLogDateGroup['entries'] }>();
+
+  for (const row of rows) {
+    const dateLabel = formatDateForDisplay(row.entry_date) ?? row.entry_date;
+    let group = groups.get(dateLabel);
+    if (!group) {
+      group = { sortDate: row.entry_date, entries: [] };
+      groups.set(dateLabel, group);
+    }
+    group.entries.push({
+      chunkName: row.chunk_code,
+      enteredBy: row.entered_by,
+      fertilizers: row.fertilizers,
+    });
+    if (row.entry_date > group.sortDate) {
+      group.sortDate = row.entry_date;
+    }
+  }
+
+  return [...groups.entries()]
+    .sort(([, first], [, second]) => second.sortDate.localeCompare(first.sortDate))
+    .map(([dateLabel, group]) => ({ dateLabel, entries: group.entries }));
 }

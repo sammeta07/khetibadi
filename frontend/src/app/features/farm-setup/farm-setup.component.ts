@@ -205,6 +205,9 @@ export class FarmSetupComponent implements OnInit {
     try {
       await this.setupService.setWorkerActive(this.farm.id, worker.id, isActive);
       await this.loadMasterData();
+      if (!isActive) {
+        this.successMessage = 'Worker access removed.';
+      }
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not update worker access.';
     }
@@ -218,6 +221,7 @@ export class FarmSetupComponent implements OnInit {
     try {
       await this.setupService.setPlotActive(this.farm.id, plotId, isActive);
       await this.loadMasterData();
+      this.successMessage = isActive ? 'Chunk activated.' : 'Chunk deactivated.';
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not update plot access.';
     }
@@ -231,6 +235,7 @@ export class FarmSetupComponent implements OnInit {
     try {
       await this.setupService.setFertilizerActive(this.farm.id, fertilizerId, isActive);
       await this.loadMasterData();
+      this.successMessage = isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.';
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not update fertilizer access.';
     }

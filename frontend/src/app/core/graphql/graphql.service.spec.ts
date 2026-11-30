@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { apiErrorInterceptor } from '../interceptors/api-error.interceptor';
 import { authHeaderInterceptor } from '../interceptors/auth-header.interceptor';
 import { graphqlEndpointInterceptor } from '../interceptors/graphql-endpoint.interceptor';
+import { NotificationService } from '../notifications/notification.service';
 import { GraphqlService } from './graphql.service';
 
 describe('GraphqlService', () => {
@@ -50,6 +51,19 @@ describe('GraphqlService', () => {
     request.flush({ data: { status: 'ok' } });
 
     await expect(response).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('leaves mutation success feedback to the calling screen', async () => {
+    const notifications = TestBed.inject(NotificationService);
+    const success = vi.spyOn(notifications, 'success');
+    const response = service.request<{ setFertilizerActive: boolean }>(
+      'mutation { setFertilizerActive }',
+    );
+    const request = httpTesting.expectOne('http://localhost:4000/graphql');
+    request.flush({ data: { setFertilizerActive: true } });
+
+    await expect(response).resolves.toEqual({ setFertilizerActive: true });
+    expect(success).not.toHaveBeenCalled();
   });
 
   it('sends a saved Bearer token with GraphQL requests', async () => {

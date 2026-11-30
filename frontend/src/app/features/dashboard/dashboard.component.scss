@@ -26,14 +26,31 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding: 12px 16px;
   margin-bottom: 0.4rem;
 }
 
+.welcome-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.welcome-label {
+  display: block;
+  margin-bottom: 2px;
+  color: #52796f;
+  font-size: 13px;
+}
+
 .dashboard-header h1 {
+  overflow: hidden;
   margin: 0;
   color: #173a2a;
-  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+  font-size: 20px;
+  font-weight: 700;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard-page .button {
@@ -109,6 +126,14 @@
   background: #fff;
   padding: 12px 14px;
   box-shadow: 0 0.35rem 1rem rgba(32, 54, 38, 0.045);
+}
+
+.dashboard-section:has(> app-empty-state) {
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
 }
 
 .invitation-section {
@@ -202,6 +227,22 @@
   line-height: 1.35;
 }
 
+.farm-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 22px;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  background: #f1f6f1;
+  color: #53665a;
+  font-size: 0.69rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .farm-card-actions,
 .invitation-actions {
   display: flex;
@@ -244,8 +285,19 @@
 
 @media (max-width: 480px) {
   .dashboard-tabs button {
-    padding-right: 0.55rem;
-    padding-left: 0.55rem;
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .farm-card-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+
+  .farm-card-actions .button {
+    width: 100%;
   }
 
   .invitation-card {
