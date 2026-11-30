@@ -36,7 +36,9 @@
     </button>
   </nav>
 
-  @if (activeTab === 'owned') {
+  @if (loading()) {
+    <app-skeleton-loader variant="dashboard" />
+  } @else if (activeTab === 'owned') {
     <section class="dashboard-section farm-tab-panel">
       @if (ownedFarms.length) {
         <div class="farm-grid">
@@ -67,11 +69,12 @@
           }
         </div>
       } @else {
-        <div class="empty-state-fill">
-          <p class="empty-title">No owned farms yet</p>
-          <p class="empty-subtitle">Create a farm first, then invite a field leader to manage daily entries.</p>
-          <button class="button button-primary" type="button" (click)="openAddFarm()">+ Add Farm</button>
-        </div>
+        <app-empty-state
+          title="No owned farms yet"
+          subtitle="Create a farm first, then invite a field leader to manage daily entries."
+          actionLabel="+ Add Farm"
+          (action)="openAddFarm()"
+        />
       }
     </section>
   } @else if (activeTab === 'managed') {
@@ -102,10 +105,10 @@
           }
         </div>
       } @else {
-        <div class="empty-state-fill">
-          <p class="empty-title">No managed farms assigned yet</p>
-          <p class="empty-subtitle">Accept a farm invitation to manage chunks, crops, and fertilizer logs here.</p>
-        </div>
+        <app-empty-state
+          title="No managed farms assigned yet"
+          subtitle="Accept a farm invitation to manage chunks, crops, and fertilizer logs here."
+        />
       }
     </section>
   } @else {
@@ -137,10 +140,10 @@
           }
         </div>
       } @else {
-        <div class="empty-state-fill">
-          <p class="empty-title">No pending invitations</p>
-          <p class="empty-subtitle">New leader invitations from farm owners will appear here.</p>
-        </div>
+        <app-empty-state
+          title="No pending invitations"
+          subtitle="New leader invitations from farm owners will appear here."
+        />
       }
     </section>
   }

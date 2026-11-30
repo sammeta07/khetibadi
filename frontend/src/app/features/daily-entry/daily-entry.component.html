@@ -1,9 +1,10 @@
 <section class="panel daily-entry-panel">
   @if (!canEdit()) {
-    <div class="empty-state-fill">
-      <h3>Leader access required</h3>
-      <p>Only a Leader assigned to this farm can record daily entries.</p>
-    </div>
+    <app-empty-state
+      title="Leader access required"
+      subtitle="Only a Leader assigned to this farm can record daily entries."
+      badge="Access"
+    />
   } @else {
     @if (errorMessage()) {
       <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
@@ -13,32 +14,12 @@
     }
 
     @if (loading()) {
-      <div class="skeleton-entry" aria-busy="true" aria-label="Loading chunks and fertilizers">
-        <div class="skeleton skeleton-date"></div>
-        <div class="entry-selection-grid">
-          <div class="skeleton-col">
-            <div class="skeleton skeleton-heading"></div>
-            <div class="skeleton-chips">
-              <div class="skeleton skeleton-chip"></div>
-              <div class="skeleton skeleton-chip"></div>
-              <div class="skeleton skeleton-chip"></div>
-              <div class="skeleton skeleton-chip"></div>
-            </div>
-          </div>
-          <div class="skeleton-col">
-            <div class="skeleton skeleton-heading"></div>
-            <div class="skeleton skeleton-row"></div>
-            <div class="skeleton skeleton-row"></div>
-            <div class="skeleton skeleton-row"></div>
-          </div>
-        </div>
-        <div class="skeleton skeleton-btn"></div>
-      </div>
+      <app-skeleton-loader variant="daily" />
     } @else if (!plots().length) {
-      <div class="empty-state-fill">
-        <h3>No chunks are configured</h3>
-        <p>Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage.</p>
-      </div>
+      <app-empty-state
+        title="No chunks are configured"
+        subtitle="Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage."
+      />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
         <label class="compact-label">
@@ -117,9 +98,11 @@
                 }
               </div>
             } @else {
-              <div class="empty-state-fill empty-state-compact">
-                <p>No fertilizers added yet. Add them in the Fertilizers tab.</p>
-              </div>
+              <app-empty-state
+                title="No fertilizers added yet"
+                subtitle="Add them in the Fertilizers tab."
+                [compact]="true"
+              />
             }
           </fieldset>
         </div>

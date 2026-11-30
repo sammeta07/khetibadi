@@ -1,8 +1,10 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
 import { InviteLeaderModalComponent } from './invite-leader-modal.component';
@@ -16,7 +18,13 @@ interface FarmCardStats {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [AddFarmModalComponent, InviteLeaderModalComponent, SmartTitleCasePipe],
+  imports: [
+    AddFarmModalComponent,
+    EmptyStateComponent,
+    InviteLeaderModalComponent,
+    SkeletonLoaderComponent,
+    SmartTitleCasePipe,
+  ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -32,6 +40,7 @@ export class DashboardComponent implements OnInit {
   protected addFarmOpen = false;
   protected inviteFarm: Farm | null = null;
   protected activeTab: 'owned' | 'managed' | 'invitations' = 'owned';
+  protected readonly loading = signal(true);
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
@@ -70,6 +79,8 @@ export class DashboardComponent implements OnInit {
     } catch (error) {
       console.error('Could not load dashboard data.', error);
       this.notifications.error(error instanceof Error ? error.message : 'Could not load dashboard.');
+    } finally {
+      this.loading.set(false);
     }
   }
 

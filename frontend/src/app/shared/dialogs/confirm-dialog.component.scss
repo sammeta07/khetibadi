@@ -4,12 +4,17 @@
   inset: 0;
   display: grid;
   place-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem;
   background: rgba(17, 31, 21, 0.48);
 }
 
 .confirm-dialog {
   width: min(100%, 28rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 1rem;
   padding: 1.4rem;
   background: white;

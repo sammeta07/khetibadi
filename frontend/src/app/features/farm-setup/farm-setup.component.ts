@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { AppUser, Farm, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
@@ -16,11 +17,13 @@ import { FarmSetupService } from './farm-setup.service';
   imports: [
     ReactiveFormsModule,
     ConfirmDialogComponent,
+    EmptyStateComponent,
     DigitsOnlyDirective,
     NormalizeTextDirective,
     SmartTitleCasePipe,
   ],
   templateUrl: './farm-setup.component.html',
+  styleUrl: './farm-setup.component.scss',
 })
 export class FarmSetupComponent implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;

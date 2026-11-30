@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { Fertilizer, Plot } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
@@ -19,7 +21,14 @@ interface FertilizerControl {
 @Component({
   selector: 'app-daily-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DigitsOnlyDirective, SmartTitleCasePipe],
+  imports: [
+    CommonModule,
+    DigitsOnlyDirective,
+    EmptyStateComponent,
+    ReactiveFormsModule,
+    SkeletonLoaderComponent,
+    SmartTitleCasePipe,
+  ],
   templateUrl: './daily-entry.component.html',
   styleUrl: './daily-entry.component.scss',
 })

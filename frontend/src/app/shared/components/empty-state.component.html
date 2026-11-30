@@ -1,0 +1,12 @@
+<div class="empty-state-fill">
+  @if (badge) {
+    <span class="empty-badge">{{ badge }}</span>
+  }
+  <p class="empty-title">{{ title }}</p>
+  @if (subtitle) {
+    <p class="empty-subtitle">{{ subtitle }}</p>
+  }
+  @if (actionLabel) {
+    <button class="empty-action" type="button" (click)="action.emit()">{{ actionLabel }}</button>
+  }
+</div>

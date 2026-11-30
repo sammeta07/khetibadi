@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { Fertilizer } from '../../shared/models/domain.models';
@@ -24,8 +26,10 @@ type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
   standalone: true,
   imports: [
     CommonModule,
+    EmptyStateComponent,
     ReactiveFormsModule,
     RouterLink,
+    SkeletonLoaderComponent,
     DailyEntryComponent,
     ReportComponent,
     DigitsOnlyDirective,
@@ -37,6 +41,7 @@ type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
 })
 export class FarmWorkspaceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly authState = inject(AuthStateService);
   private readonly workspaceService = inject(FarmWorkspaceService);
 
@@ -103,6 +108,10 @@ export class FarmWorkspaceComponent implements OnInit {
 
   protected selectTab(tab: WorkspaceTab): void {
     this.activeTab.set(tab);
+  }
+
+  protected navigateToDashboard(): void {
+    void this.router.navigate(['/dashboard']);
   }
 
   protected plantationsFor(chunkId: string): ChunkPlantation[] {

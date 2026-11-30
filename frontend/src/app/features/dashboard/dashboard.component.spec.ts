@@ -58,6 +58,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await fixture.componentInstance['loadDashboard']();
     fixture.detectChanges();
 
     const nativeElement = fixture.nativeElement as HTMLElement;

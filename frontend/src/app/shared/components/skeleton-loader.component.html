@@ -1,0 +1,86 @@
+<div class="skeleton-layout" aria-hidden="true">
+  @switch (variant) {
+    @case ('dashboard') {
+      <div class="loading-card-grid">
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+      </div>
+    }
+    @case ('workspace') {
+      <div class="loading-heading">
+        <div class="loading-title-group">
+          <div class="skeleton-block title"></div>
+          <div class="skeleton-block subtitle"></div>
+        </div>
+        <div class="skeleton-block button"></div>
+      </div>
+      <div class="loading-tabs">
+        <div class="skeleton-block tab"></div>
+        <div class="skeleton-block tab"></div>
+        <div class="skeleton-block tab"></div>
+        <div class="skeleton-block tab"></div>
+      </div>
+      <div class="loading-card-grid workspace-cards">
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+      </div>
+    }
+    @case ('daily') {
+      <div class="skeleton-block date"></div>
+      <div class="loading-selection-grid">
+        <div class="loading-selection-panel">
+          <div class="skeleton-block heading"></div>
+          <div class="loading-chip-grid">
+            <div class="skeleton-block chip"></div>
+            <div class="skeleton-block chip"></div>
+            <div class="skeleton-block chip"></div>
+            <div class="skeleton-block chip"></div>
+          </div>
+        </div>
+        <div class="loading-selection-panel">
+          <div class="skeleton-block heading"></div>
+          <div class="skeleton-block row"></div>
+          <div class="skeleton-block row"></div>
+          <div class="skeleton-block row"></div>
+        </div>
+      </div>
+      <div class="skeleton-block save-button"></div>
+    }
+    @case ('chunks') {
+      <div class="loading-form">
+        <div class="skeleton-block input"></div>
+        <div class="skeleton-block button"></div>
+      </div>
+      <div class="loading-card-grid">
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+        <div class="skeleton-block card"></div>
+      </div>
+    }
+    @case ('fertilizers') {
+      <div class="loading-form">
+        <div class="skeleton-block input"></div>
+        <div class="skeleton-block input"></div>
+        <div class="skeleton-block button"></div>
+      </div>
+      <div class="loading-list">
+        <div class="skeleton-block row"></div>
+        <div class="skeleton-block row"></div>
+        <div class="skeleton-block row"></div>
+        <div class="skeleton-block row"></div>
+      </div>
+    }
+    @case ('report') {
+      <div class="loading-table">
+        <div class="skeleton-block table-heading"></div>
+        <div class="skeleton-block table-row"></div>
+        <div class="skeleton-block table-row"></div>
+        <div class="skeleton-block table-row"></div>
+        <div class="skeleton-block table-row"></div>
+      </div>
+    }
+  }
+</div>

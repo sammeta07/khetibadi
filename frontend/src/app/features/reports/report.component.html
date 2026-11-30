@@ -112,14 +112,7 @@
   </div>
 
   @if (loading()) {
-    <div class="skeleton-report" aria-busy="true" aria-label="Loading report">
-      <div class="skeleton skeleton-table-head"></div>
-      <div class="skeleton skeleton-table-row"></div>
-      <div class="skeleton skeleton-table-row"></div>
-      <div class="skeleton skeleton-table-row"></div>
-      <div class="skeleton skeleton-table-row"></div>
-      <div class="skeleton skeleton-table-row"></div>
-    </div>
+    <app-skeleton-loader variant="report" />
   } @else if (rows().length || plantations().length) {
     <div class="report-logs-split" [class.dual-logs]="plantations().length && groupedRows().length">
       @if (plantations().length) {
@@ -191,9 +184,9 @@
       }
     </div>
   } @else {
-    <div class="empty-state-fill">
-      <h3>No activity for this period</h3>
-      <p>Try another date range or record a daily entry.</p>
-    </div>
+    <app-empty-state
+      title="No activity for this period"
+      subtitle="Try another date range or record a daily entry."
+    />
   }
 </section>

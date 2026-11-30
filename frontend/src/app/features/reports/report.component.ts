@@ -5,6 +5,8 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { Plot, ReportRow } from '../../shared/models/domain.models';
 import { formatDateForDisplay, formatLocalDate, getMonthStartDate, getTodayDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
@@ -14,7 +16,13 @@ import { ReportService } from './report.service';
 @Component({
   selector: 'app-report',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, SmartTitleCasePipe],
+  imports: [
+    CommonModule,
+    EmptyStateComponent,
+    ReactiveFormsModule,
+    SkeletonLoaderComponent,
+    SmartTitleCasePipe,
+  ],
   templateUrl: './report.component.html',
   styleUrl: './report.component.scss',
 })

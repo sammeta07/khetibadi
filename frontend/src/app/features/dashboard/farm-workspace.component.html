@@ -1,42 +1,25 @@
 @if (loading()) {
-  <section class="workspace skeleton-workspace" aria-busy="true" aria-label="Loading farm workspace">
-    <div class="workspace-heading">
-      <div class="workspace-farm-info">
-        <div class="skeleton skeleton-title"></div>
-        <div class="skeleton skeleton-subtitle"></div>
-      </div>
-      <div class="skeleton skeleton-pill"></div>
-    </div>
-    <div class="workspace-tabs">
-      <div class="skeleton skeleton-tab"></div>
-      <div class="skeleton skeleton-tab"></div>
-      <div class="skeleton skeleton-tab"></div>
-      <div class="skeleton skeleton-tab"></div>
-    </div>
-    <div class="workspace-panel">
-      <div class="skeleton-grid">
-        <div class="skeleton skeleton-card"></div>
-        <div class="skeleton skeleton-card"></div>
-        <div class="skeleton skeleton-card"></div>
-        <div class="skeleton skeleton-card"></div>
-      </div>
-    </div>
-  </section>
+  <app-skeleton-loader variant="workspace" />
 } @else if (errorMessage() && !farm()) {
   <section class="workspace-panel">
-    <div class="empty-state-fill workspace-error" role="alert">
-      <p class="empty-title">Unable to load farm</p>
-      <p class="empty-subtitle">{{ errorMessage() }}</p>
-      <a class="workspace-button secondary-button" routerLink="/dashboard">← Back to Dashboard</a>
-    </div>
+    <app-empty-state
+      class="workspace-error"
+      title="Unable to load farm"
+      [subtitle]="errorMessage()"
+      badge="Error"
+      actionLabel="Back to Dashboard"
+      (action)="navigateToDashboard()"
+    />
   </section>
 } @else if (role() === 'WORKER') {
   <section class="workspace-panel">
-    <div class="empty-state-fill">
-      <p class="empty-title">Restricted Access</p>
-      <p class="empty-subtitle">This workspace is available to farm owners and leaders. Contact the farm owner for access.</p>
-      <a class="workspace-button secondary-button" routerLink="/dashboard">← Back to Dashboard</a>
-    </div>
+    <app-empty-state
+      title="Restricted Access"
+      subtitle="This workspace is available to farm owners and leaders. Contact the farm owner for access."
+      badge="Access"
+      actionLabel="Back to Dashboard"
+      (action)="navigateToDashboard()"
+    />
   </section>
 } @else if (farm(); as activeFarm) {
   <section class="workspace">
@@ -103,10 +86,11 @@
             }
           </div>
         } @else {
-          <div class="empty-state-fill">
-            <p class="empty-title">No chunks configured</p>
-            <p class="empty-subtitle">Ask a farm leader to set up chunks and crops for this farm.</p>
-          </div>
+          <app-empty-state
+            title="No chunks configured"
+            subtitle="Ask a farm leader to set up chunks and crops for this farm."
+            [compact]="true"
+          />
         }
       </section>
     }
@@ -153,10 +137,11 @@
             }
           </div>
         } @else {
-          <div class="empty-state-fill">
-            <p class="empty-title">No chunks added yet</p>
-            <p class="empty-subtitle">Enter chunk codes above (e.g. C1, C2 or C1 to C10) to start recording crops.</p>
-          </div>
+          <app-empty-state
+            title="No chunks added yet"
+            subtitle="Enter chunk codes above (e.g. C1, C2 or C1 to C10) to start recording crops."
+            [compact]="true"
+          />
         }
       </section>
     }
@@ -203,10 +188,11 @@
             }
           </div>
         } @else {
-          <div class="empty-state-fill">
-            <p class="empty-title">No fertilizers added yet</p>
-            <p class="empty-subtitle">Add your farm's fertilizers above so they appear in Daily Entry.</p>
-          </div>
+          <app-empty-state
+            title="No fertilizers added yet"
+            subtitle="Add your farm's fertilizers above so they appear in Daily Entry."
+            [compact]="true"
+          />
         }
       </section>
     }

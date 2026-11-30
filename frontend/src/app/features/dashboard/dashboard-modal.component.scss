@@ -5,6 +5,8 @@
   display: grid;
   align-items: end;
   justify-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem;
   background: rgba(23, 58, 42, 0.38);
 }
@@ -13,6 +15,7 @@
   width: min(100%, 600px);
   max-height: 88dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 1.25rem 1.25rem 0.5rem 0.5rem;
   background: #fff;
   padding: 1.25rem;
