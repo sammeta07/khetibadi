@@ -39,6 +39,7 @@ export const invitationTypeDefs = `
 
   extend type Query {
     myFarmInvitations: [FarmInvitation!]!
+    myPendingInvitations: [FarmInvitation!]!
     farmInvitations(farmId: ID!): [FarmInvitation!]!
   }
 
@@ -46,7 +47,7 @@ export const invitationTypeDefs = `
     inviteFarmMember(farmId: ID!, email: String!, role: InvitationRole!): FarmInvitation!
     respondToFarmInvitation(
       invitationId: ID!
-      token: String!
+      token: String
       accept: Boolean!
     ): FarmInvitation!
     revokeFarmInvitation(invitationId: ID!): Boolean!

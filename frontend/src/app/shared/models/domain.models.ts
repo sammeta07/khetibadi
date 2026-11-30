@@ -55,13 +55,29 @@ export interface FarmMasterData {
   workers: FarmWorker[];
 }
 
+export interface FarmInvitation {
+  id: string;
+  farm_id: string;
+  farm_name: string;
+  location: string | null;
+  owner_name: string;
+  owner_email: string | null;
+  owner_mobile: string;
+  invited_by_name: string;
+  invitee_email: string;
+  role: 'LEADER' | 'WORKER';
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  created_at: string;
+  responded_at: string | null;
+  token: string | null;
+}
+
 export interface ReportRow {
   id: string;
   entry_date: string;
-  plot_code: string;
+  chunk_code: string;
   fertilizer_name: string | null;
   quantity: number;
   unit: string;
-  notes: string | null;
   entered_by: string;
 }

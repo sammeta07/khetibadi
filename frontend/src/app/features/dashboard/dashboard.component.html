@@ -1,34 +1,149 @@
-<section class="panel dashboard-home">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Your farms</p>
-      <h2>Farm dashboard</h2>
-      @if (user(); as currentUser) {
-        <p class="muted">Welcome, {{ currentUser.name }}.</p>
+<div class="dashboard-page">
+  <header class="dashboard-header">
+    <h1>Welcome, {{ authState.user()?.name | smartTitleCase }}</h1>
+    <button class="button button-primary add-farm-button" type="button" (click)="openAddFarm()">
+      + Add Farm
+    </button>
+  </header>
+
+  <nav class="dashboard-tabs" aria-label="Dashboard sections">
+    <button
+      type="button"
+      [class.active]="activeTab === 'owned'"
+      [attr.aria-pressed]="activeTab === 'owned'"
+      (click)="selectTab('owned')"
+    >
+      My Farms <span class="tab-count">{{ ownedFarms.length }}</span>
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab === 'managed'"
+      [attr.aria-pressed]="activeTab === 'managed'"
+      (click)="selectTab('managed')"
+    >
+      Managed Farms <span class="tab-count">{{ managedFarms.length }}</span>
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab === 'invitations'"
+      [attr.aria-pressed]="activeTab === 'invitations'"
+      (click)="selectTab('invitations')"
+    >
+      Invitations
+      @if (pendingInvitations.length) {
+        <span class="tab-count invitation-count">{{ pendingInvitations.length }}</span>
       }
-    </div>
-    <button class="button button-primary" type="button" (click)="addFarm()">Add a farm</button>
-  </div>
-  <div class="farm-cards">
-    @for (farm of overview.farms; track farm.id) {
-      <button
-        class="farm-card"
-        type="button"
-        [class.active]="farm.id === activeFarm()?.id"
-        (click)="selectFarm(farm.id)"
-      >
-        <span class="role-badge">{{ farm.role }}</span>
-        <strong>{{ farm.farm_name }}</strong>
-        <span>{{ farm.location || 'Location not set' }}</span>
-      </button>
-    }
-  </div>
-  @if (activeFarm(); as farm) {
-    <div class="dashboard-actions">
-      <button class="button button-secondary" type="button" (click)="openEntries(farm.id)">
-        Record fertilizer use
-      </button>
-      <a class="button button-secondary" routerLink="/reports">View reports</a>
-    </div>
+    </button>
+  </nav>
+
+  @if (activeTab === 'owned') {
+    <section class="dashboard-section farm-tab-panel">
+      <div class="section-heading">
+        <h2>My Farms <span class="section-count">{{ ownedFarms.length }}</span></h2>
+      </div>
+      @if (ownedFarms.length) {
+        <div class="farm-grid">
+          @for (farm of ownedFarms; track farm.id) {
+            <article class="farm-card">
+              <div class="farm-card-heading">
+                <h3>{{ farm.farm_name | smartTitleCase }}</h3>
+                <span class="role-badge">OWNER</span>
+              </div>
+              <div class="farm-card-meta">
+                <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span>{{ formatArea(farm.total_area) }}</span>
+                <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+              </div>
+              <div class="farm-card-actions">
+                <button class="button button-secondary" type="button" (click)="openInviteModal(farm)">
+                  Invite Leader
+                </button>
+                <button class="button button-primary" type="button" (click)="openFarm(farm)">
+                  Open Farm
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-inline">
+          <span>No owned farms yet</span>
+          <button class="button button-secondary" type="button" (click)="openAddFarm()">+ Add Farm</button>
+        </div>
+      }
+    </section>
+  } @else if (activeTab === 'managed') {
+    <section class="dashboard-section farm-tab-panel">
+      <div class="section-heading">
+        <h2>Managed Farms <span class="section-count">{{ managedFarms.length }}</span></h2>
+      </div>
+      @if (managedFarms.length) {
+        <div class="farm-grid">
+          @for (farm of managedFarms; track farm.id) {
+            <article class="farm-card">
+              <div class="farm-card-heading">
+                <h3>{{ farm.farm_name | smartTitleCase }}</h3>
+                <span class="role-badge">LEADER</span>
+              </div>
+              <div class="farm-card-meta">
+                <span>{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+                <span>{{ formatArea(farm.total_area) }}</span>
+                <span>{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span>{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+              </div>
+              <div class="farm-card-actions">
+                <button class="button button-primary" type="button" (click)="openFarm(farm)">
+                  Open Farm
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-inline">No managed farms assigned yet</div>
+      }
+    </section>
+  } @else {
+    <section class="dashboard-section invitation-section">
+      <div class="section-heading">
+        <h2>Pending Invitations <span class="section-count">{{ pendingInvitations.length }}</span></h2>
+      </div>
+      @if (pendingInvitations.length) {
+        <div class="invitation-list">
+          @for (invitation of pendingInvitations; track invitation.id) {
+            <article class="invitation-card">
+              <div class="invitation-info">
+                <div class="invitation-title">
+                  <h3>{{ invitation.farm_name | smartTitleCase }}</h3>
+                  <span class="role-badge">LEADER</span>
+                </div>
+                <div class="invitation-meta">
+                  <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
+                  <span>{{ invitation.owner_name | smartTitleCase }} · {{ invitation.owner_mobile }}</span>
+                </div>
+              </div>
+              <div class="invitation-actions">
+                <button class="button button-primary" type="button" (click)="respondToInvitation(invitation, true)">
+                  Accept
+                </button>
+                <button class="button button-secondary" type="button" (click)="respondToInvitation(invitation, false)">
+                  Reject
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <p class="empty-inline">No pending invitations</p>
+      }
+    </section>
   }
-</section>
+</div>
+
+@if (addFarmOpen) {
+  <app-add-farm-modal (closed)="closeAddFarm($event)" />
+}
+@if (inviteFarm) {
+  <app-invite-leader-modal [farm]="inviteFarm" (closed)="closeInviteModal()" />
+}

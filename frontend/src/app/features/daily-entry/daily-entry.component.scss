@@ -1,0 +1,209 @@
+:host {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.daily-entry-panel {
+  min-height: 0;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.daily-entry-panel > .empty-state {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.entry-form {
+  min-height: 0;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 10px;
+}
+
+.entry-form > .compact-label,
+.entry-form > .button-wide {
+  flex: 0 0 auto;
+}
+
+.entry-selection-grid .choice-group {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.entry-selection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: stretch;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 8px;
+}
+
+.entry-selection-grid .choice-heading {
+  min-height: 2rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.select-all-toggle {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #34704d;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.entry-selection-grid .plot-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+}
+
+.entry-selection-grid .plot-toggle {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  gap: 0.2rem;
+  border-radius: 0.55rem;
+  padding: 0 6px;
+  font-size: 0.76rem;
+}
+
+.entry-selection-grid .plot-toggle input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.entry-selection-grid .fertilizer-list {
+  align-content: start;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+}
+
+.entry-selection-grid .fertilizer-row {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  border-radius: 0.6rem;
+  padding: 8px;
+}
+
+.entry-selection-grid .fertilizer-select {
+  min-width: 0;
+  gap: 4px;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+
+.entry-selection-grid .fertilizer-select input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.entry-selection-grid .fertilizer-select span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry-selection-grid .quantity-control {
+  width: auto;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.entry-selection-grid .quantity-control input {
+  box-sizing: border-box;
+  flex: 0 0 64px;
+  width: 64px;
+  min-width: 0;
+  padding: 0.4rem;
+  font-size: 0.72rem;
+}
+
+.entry-date-trigger {
+  position: relative;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.65rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.entry-date-trigger:focus-within {
+  outline: 2px solid rgba(46, 125, 50, 0.25);
+  outline-offset: 1px;
+}
+
+.entry-date-trigger input[type='date'] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.calendar-mark {
+  color: #34704d;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.quantity-control select {
+  box-sizing: border-box;
+  flex: 0 0 3rem;
+  width: 3rem;
+  min-width: 3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: #fff;
+  padding: 0.35rem 0.25rem;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.68rem;
+}

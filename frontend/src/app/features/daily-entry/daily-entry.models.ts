@@ -1,11 +1,27 @@
-import { FarmMasterData } from '../../shared/models/domain.models';
+import {
+  Farm,
+  FarmMasterData,
+  Fertilizer,
+  Plot,
+} from '../../shared/models/domain.models';
 
 export interface FarmMasterResponse {
-  getFarmMasterData: FarmMasterData;
+  getFarmMasterData: {
+    farm: Farm;
+    chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
+    fertilizers: Fertilizer[];
+    members: Array<{
+      user_id: string;
+      name: string;
+      email: string | null;
+      role: 'OWNER' | 'LEADER' | 'WORKER';
+      is_active: boolean;
+    }>;
+  };
 }
 
 export interface DailyEntryItem {
-  fertilizer_id: string;
+  fertilizerId: string;
   quantity: number;
   unit: string;
 }
@@ -13,11 +29,10 @@ export interface DailyEntryItem {
 export interface SaveDailyEntriesInput {
   farmId: string;
   entryDate: string;
-  plotIds: string[];
+  chunkIds: string[];
   items: DailyEntryItem[];
-  notes: string | null;
 }
 
 export interface SaveDailyEntriesResponse {
-  saveDailyEntries: boolean;
+  saveDailyFertilizerEntries: boolean;
 }

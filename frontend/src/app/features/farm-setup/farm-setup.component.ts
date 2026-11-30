@@ -3,14 +3,23 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
+import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
+import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { AppUser, Farm, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
+import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { FertilizerDraft } from './farm-setup.models';
 import { FarmSetupService } from './farm-setup.service';
 
 @Component({
   selector: 'app-farm-setup',
   standalone: true,
-  imports: [ReactiveFormsModule, ConfirmDialogComponent],
+  imports: [
+    ReactiveFormsModule,
+    ConfirmDialogComponent,
+    DigitsOnlyDirective,
+    NormalizeTextDirective,
+    SmartTitleCasePipe,
+  ],
   templateUrl: './farm-setup.component.html',
 })
 export class FarmSetupComponent implements OnInit {
@@ -38,8 +47,10 @@ export class FarmSetupComponent implements OnInit {
   protected masterData: FarmMasterData | null = null;
   protected addedFertilizers: FertilizerDraft[] = [];
   protected plotCodes = '';
-  protected rangeStart = '';
-  protected rangeEnd = '';
+  protected rangeStartPrefix = '';
+  protected rangeStartNumber = '';
+  protected rangeEndPrefix = '';
+  protected rangeEndNumber = '';
   protected errorMessage = '';
   protected successMessage = '';
   protected busy = false;
@@ -142,8 +153,10 @@ export class FarmSetupComponent implements OnInit {
     try {
       await this.setupService.setupFarmMasters(this.farm.id, plots, this.addedFertilizers);
       this.plotCodes = '';
-      this.rangeStart = '';
-      this.rangeEnd = '';
+      this.rangeStartPrefix = '';
+      this.rangeStartNumber = '';
+      this.rangeEndPrefix = '';
+      this.rangeEndNumber = '';
       this.addedFertilizers = [];
       await this.loadMasterData();
       this.successMessage = 'Farm master data saved.';
@@ -249,27 +262,38 @@ export class FarmSetupComponent implements OnInit {
 
   private buildPlotCodes(): string[] | null {
     const raw = this.plotCodes.trim();
-    const start = this.rangeStart.trim();
-    const end = this.rangeEnd.trim();
-    if (start || end) {
-      const first = /^([A-Za-z]+)(\d+)$/.exec(start);
-      const last = /^([A-Za-z]+)(\d+)$/.exec(end);
-      if (!first || !last || first[1].toUpperCase() !== last[1].toUpperCase()) {
+    const startPrefix = this.rangeStartPrefix.trim().replace(/\s+/g, '');
+    const startNumber = this.rangeStartNumber.trim();
+    const endPrefix = this.rangeEndPrefix.trim().replace(/\s+/g, '');
+    const endNumber = this.rangeEndNumber.trim();
+    if (startPrefix || startNumber || endPrefix || endNumber) {
+      if (
+        !/^[A-Za-z]+$/.test(startPrefix) ||
+        !/^\d+$/.test(startNumber) ||
+        !/^[A-Za-z]+$/.test(endPrefix) ||
+        !/^\d+$/.test(endNumber) ||
+        startPrefix.toLowerCase() !== endPrefix.toLowerCase()
+      ) {
         this.errorMessage = 'Use a matching range such as C1 to C10.';
         return null;
       }
-      const firstNumber = Number(first[2]);
-      const lastNumber = Number(last[2]);
+      const firstNumber = Number(startNumber);
+      const lastNumber = Number(endNumber);
       if (lastNumber < firstNumber || lastNumber - firstNumber > 199) {
         this.errorMessage = 'The range must be ascending and contain no more than 200 plots.';
         return null;
       }
-      const width = Math.max(first[2].length, last[2].length);
+      const width = Math.max(startNumber.length, endNumber.length);
       return Array.from({ length: lastNumber - firstNumber + 1 }, (_, index) =>
-        `${first[1].toUpperCase()}${String(firstNumber + index).padStart(width, '0')}`,
+        `${startPrefix.toUpperCase()}${String(firstNumber + index).padStart(width, '0')}`,
       );
     }
-    return [...new Set(raw.split(',').map((code) => code.trim().toUpperCase()).filter(Boolean))];
+    const codes = [...new Set(raw.split(',').map((code) => code.trim()).filter(Boolean))];
+    if (codes.some((code) => !/^[A-Za-z]+\d+$/.test(code))) {
+      this.errorMessage = 'Use chunk codes such as C1, C2, C3.';
+      return null;
+    }
+    return codes.map((code) => code.toUpperCase());
   }
 
   private patchUser(user: AppUser): void {

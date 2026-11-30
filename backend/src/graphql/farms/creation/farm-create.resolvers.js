@@ -3,15 +3,17 @@ import { requireAuth, requireFarmOwner } from '../../../authorization/guards.js'
 import { withTransaction } from '../../shared/transaction.js';
 import { fail } from '../../shared/errors.js';
 import { positiveId, requiredText } from '../../shared/validation.js';
+import { normalizeLower } from '../../../utils/sanitize.js';
 
 export const farmCreateResolvers = {
   Mutation: {
     createFarm: async (_, { farmName, location, totalArea }, context) => {
       const owner = requireAuth(context);
-      const normalizedName = requiredText(farmName, 'Farm name', 150);
-      const farmLocation = location == null || location.trim() === ''
+      const normalizedName = requiredText(normalizeLower(farmName), 'Farm name', 150);
+      const normalizedLocation = normalizeLower(location);
+      const farmLocation = normalizedLocation == null || normalizedLocation === ''
         ? null
-        : requiredText(location, 'Location', 150);
+        : requiredText(normalizedLocation, 'Location', 150);
       if (
         totalArea != null &&
         (!Number.isFinite(totalArea) || totalArea < 0 || totalArea > 9999999999.99)
@@ -41,12 +43,13 @@ export const farmCreateResolvers = {
     updateFarm: async (_, args, context) => {
       const id = positiveId(args.farmId, 'Farm ID');
       requireFarmOwner(context, id);
-      const farmName = requiredText(args.farmName, 'Farm name', 150);
+      const farmName = requiredText(normalizeLower(args.farmName), 'Farm name', 150);
       const hasLocation = Object.prototype.hasOwnProperty.call(args, 'location');
       const hasTotalArea = Object.prototype.hasOwnProperty.call(args, 'totalArea');
-      const location = !hasLocation || args.location == null || args.location.trim() === ''
+      const normalizedLocation = normalizeLower(args.location);
+      const location = !hasLocation || normalizedLocation == null || normalizedLocation === ''
         ? null
-        : requiredText(args.location, 'Location', 150);
+        : requiredText(normalizedLocation, 'Location', 150);
       const totalArea = hasTotalArea ? args.totalArea : null;
       if (
         totalArea != null &&

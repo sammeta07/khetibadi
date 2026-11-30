@@ -12,14 +12,9 @@ test('stores a bcrypt hash and verifies only the matching password', async () =>
   assert.equal(await verifyPassword('wrong-password', hash), false);
 });
 
-test('rejects passwords outside bcrypt-safe length requirements', async () => {
-  await assert.rejects(
-    hashPassword('short'),
-    (error) => error.extensions.code === 'BAD_USER_INPUT',
-  );
-  await assert.rejects(
-    hashPassword('x'.repeat(73)),
-    (error) => error.extensions.code === 'BAD_USER_INPUT',
-  );
-  assert.equal(await verifyPassword('x'.repeat(73), '$2b$12$invalid'), false);
+test('accepts short, empty, and very long passwords', async () => {
+  for (const password of ['', 'a', 'x'.repeat(73), 'पासवर्ड 🔐']) {
+    const hash = await hashPassword(password);
+    assert.equal(await verifyPassword(password, hash), true);
+  }
 });

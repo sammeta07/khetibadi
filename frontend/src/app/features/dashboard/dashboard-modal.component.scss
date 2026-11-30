@@ -1,0 +1,70 @@
+.modal-backdrop {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 1rem;
+  background: rgba(23, 58, 42, 0.38);
+}
+
+.bottom-sheet {
+  width: min(100%, 600px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 1.25rem 1.25rem 0.5rem 0.5rem;
+  background: #fff;
+  padding: 1.25rem;
+  box-shadow: 0 -1rem 3rem rgba(23, 58, 42, 0.22);
+}
+
+.bottom-sheet header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.bottom-sheet h2,
+.bottom-sheet h3 {
+  margin: 0;
+  color: #173a2a;
+}
+
+.modal-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #f3f8f2;
+  color: #68756c;
+  font-size: 1.4rem;
+}
+
+.invitation-list {
+  margin-top: 1.25rem;
+  border-top: 1px solid #e3e9e3;
+  padding-top: 1rem;
+}
+
+.invitation-row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #edf1ed;
+  padding: 0.55rem 0;
+}
+
+.invitation-row div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.invitation-row span {
+  color: #68756c;
+  font-size: 0.75rem;
+}

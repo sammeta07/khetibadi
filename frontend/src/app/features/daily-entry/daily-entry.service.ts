@@ -16,14 +16,32 @@ export class DailyEntryService {
       `query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location }
-          plots { id farm_id plot_code is_active }
+          chunks { id farm_id chunk_code is_active }
           fertilizers { id farm_id name default_unit is_active }
-          workers { id name mobile is_active }
+          members { user_id name email role is_active }
         }
       }`,
       { farmId },
     );
-    return result.getFarmMasterData;
+    const masterData = result.getFarmMasterData;
+    return {
+      farm: masterData.farm,
+      plots: masterData.chunks.map((chunk) => ({
+        id: chunk.id,
+        farm_id: chunk.farm_id,
+        plot_code: chunk.chunk_code,
+        is_active: chunk.is_active,
+      })),
+      fertilizers: masterData.fertilizers,
+      workers: masterData.members
+        .filter((member) => member.role !== 'OWNER')
+        .map((member) => ({
+          id: member.user_id,
+          name: member.name,
+          mobile: member.email ?? '',
+          is_active: member.is_active,
+        })),
+    };
   }
 
   async saveDailyEntries(input: SaveDailyEntriesInput): Promise<boolean> {
@@ -31,20 +49,18 @@ export class DailyEntryService {
       `mutation(
         $farmId: ID!,
         $entryDate: String!,
-        $plotIds: [ID!]!,
-        $items: [EntryItemInput!]!,
-        $notes: String
+        $chunkIds: [ID!]!,
+        $items: [EntryItemInput!]!
       ) {
-        saveDailyEntries(
+        saveDailyFertilizerEntries(
           farmId: $farmId,
           entryDate: $entryDate,
-          plotIds: $plotIds,
-          items: $items,
-          notes: $notes
+          chunkIds: $chunkIds,
+          items: $items
         )
       }`,
       input,
     );
-    return result.saveDailyEntries;
+    return result.saveDailyFertilizerEntries;
   }
 }

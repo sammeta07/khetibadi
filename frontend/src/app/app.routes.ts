@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard, managedFarmGuard, ownerGuard, signedInGuard } from './core/guards/app.guards';
+import { guestGuard, signedInGuard } from './core/guards/app.guards';
 
 export const appRoutes: Routes = [
   {
@@ -8,24 +8,19 @@ export const appRoutes: Routes = [
     loadComponent: () =>
       import('./features/auth/login/login.component').then((module) => module.LoginComponent),
   },
-  {
-    path: 'owner/register',
-    loadComponent: () =>
-      import('./features/farm-setup/farm-setup.component').then((module) => module.FarmSetupComponent),
-    data: { mode: 'register' },
-  },
-  {
-    path: 'owner/manage',
-    canActivate: [signedInGuard, ownerGuard, managedFarmGuard],
-    loadComponent: () =>
-      import('./features/farm-setup/farm-setup.component').then((module) => module.FarmSetupComponent),
-    data: { mode: 'manage' },
-  },
+  { path: 'owner/register', redirectTo: 'dashboard' },
+  { path: 'owner/manage', redirectTo: 'dashboard' },
   {
     path: 'dashboard',
-    canActivate: [signedInGuard, ownerGuard],
+    canActivate: [signedInGuard],
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((module) => module.DashboardComponent),
+  },
+  {
+    path: 'farms/:farmId',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./features/dashboard/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
   },
   {
     path: 'entries',

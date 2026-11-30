@@ -6,7 +6,6 @@ export const reportTypeDefs = `
     fertilizer_name: String
     quantity: Float!
     unit: String!
-    notes: String
     entered_by: String!
   }
 

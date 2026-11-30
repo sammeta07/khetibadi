@@ -8,43 +8,41 @@
         <span class="brand-mark brand-mark-small">KB</span>
         <span>KhetiBadi</span>
       </a>
-      @if (authState.farms().length > 1) {
-        <label class="farm-picker">
-          Active farm
-          <select [value]="authState.activeFarm()?.id ?? ''" (change)="selectFarm($event)">
-            @for (farm of authState.farms(); track farm.id) {
-              <option [value]="farm.id">{{ farm.farm_name }} · {{ farm.role }}</option>
-            }
-          </select>
-        </label>
-      }
-      <button class="user-chip" type="button" (click)="signOut()" aria-label="Sign out">
+      <div class="user-area">
         <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
-        <span class="user-chip-name">{{ user.name }}</span>
-        <span class="sign-out">Sign out</span>
-      </button>
+        <span class="user-chip-name">{{ user.name | smartTitleCase }}</span>
+        <div class="user-actions">
+          <button class="user-chip" type="button" (click)="signOut()" aria-label="Sign out">
+            <span class="sign-out">Sign out</span>
+          </button>
+          @if (isFarmRoute) {
+            @if (authState.activeFarm(); as farm) {
+              <span class="role-badge topbar-role">{{ farm.role }}</span>
+            }
+          }
+        </div>
+      </div>
     </header>
 
-    <main class="dashboard">
+    <main class="dashboard" [class.farm-dashboard]="isFarmRoute">
       @if (authState.activeFarm(); as farm) {
-        <section class="welcome-row">
-          <div>
-            <p class="eyebrow">{{ farm.role | farmRoleLabel }}</p>
-            <h1>{{ farm.farm_name }}</h1>
-          </div>
-        </section>
-        <nav class="tabs" aria-label="Main navigation">
-          @if (authState.isOwner()) {
-            <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
+        @if (!isDashboardRoute) {
+          @if (!isFarmRoute) {
+            <section class="welcome-row">
+              <div>
+                <p class="eyebrow">{{ farm.role | farmRoleLabel }}</p>
+                <h1>{{ farm.farm_name | smartTitleCase }}</h1>
+              </div>
+            </section>
           }
-          <a routerLink="/entries" routerLinkActive="active">Daily entry</a>
-          <a routerLink="/reports" routerLinkActive="active">Reports</a>
-          @if (farm.role === 'Owner') {
-            <a routerLink="/owner/manage" routerLinkActive="active">Manage farm</a>
+          @if (!isFarmRoute) {
+            <nav class="tabs" aria-label="Main navigation">
+              <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
+              <a routerLink="/entries" routerLinkActive="active">Daily entry</a>
+              <a routerLink="/reports" routerLinkActive="active">Reports</a>
+            </nav>
           }
-        </nav>
-      } @else {
-        <div class="empty-state">Finish farm registration to continue.</div>
+        }
       }
       <router-outlet />
     </main>
@@ -52,3 +50,4 @@
 } @else {
   <router-outlet />
 }
+<app-toast-notifications />

@@ -20,15 +20,15 @@
     <form class="form-stack" [formGroup]="farmForm" (ngSubmit)="registerFarm()">
       <label>
         Farm name
-        <input formControlName="farmName" maxlength="150" placeholder="e.g. Sharma Ji Ka Khet" />
+        <input formControlName="farmName" appNormalizeText maxlength="150" placeholder="e.g. Sharma Ji Ka Khet" />
       </label>
       <label>
         Location <span class="optional-label">optional</span>
-        <input formControlName="location" maxlength="150" />
+        <input formControlName="location" appNormalizeText maxlength="150" />
       </label>
       <label>
         Total area <span class="optional-label">optional</span>
-        <input formControlName="totalArea" type="number" min="0" step="0.01" placeholder="Acres or bigha" />
+        <input formControlName="totalArea" appDigitsOnly type="number" min="0" step="1" placeholder="Acres or bigha" />
       </label>
       <button class="button button-primary" type="submit" [disabled]="busy">
         {{ busy ? 'Registering…' : 'Register farm' }}
@@ -37,8 +37,8 @@
   } @else {
     <div class="setup-step">
       <p class="muted">
-        <strong>{{ farm.farm_name }}</strong>
-        @if (farm.location) { · {{ farm.location }} }
+        <strong>{{ farm.farm_name | smartTitleCase }}</strong>
+        @if (farm.location) { · {{ farm.location | smartTitleCase }} }
       </p>
 
       <section class="setup-section">
@@ -52,23 +52,29 @@
         <div class="form-stack">
           <label>
             Plot codes, comma-separated
-            <input [value]="plotCodes" (input)="plotCodes = $any($event.target).value" placeholder="C1, C2, C3" />
+            <input appNormalizeText [value]="plotCodes" (input)="plotCodes = $any($event.target).value" placeholder="C1, C2, C3" />
           </label>
           <div class="range-form">
             <label>
               Range from
-              <input [value]="rangeStart" (input)="rangeStart = $any($event.target).value" placeholder="C1" />
+              <span class="chunk-range-inputs">
+                <input appNormalizeText [value]="rangeStartPrefix" (input)="rangeStartPrefix = $any($event.target).value" placeholder="C" aria-label="Starting chunk prefix" />
+                <input appDigitsOnly [value]="rangeStartNumber" (input)="rangeStartNumber = $any($event.target).value" placeholder="1" aria-label="Starting chunk number" />
+              </span>
             </label>
             <label>
               To
-              <input [value]="rangeEnd" (input)="rangeEnd = $any($event.target).value" placeholder="C10" />
+              <span class="chunk-range-inputs">
+                <input appNormalizeText [value]="rangeEndPrefix" (input)="rangeEndPrefix = $any($event.target).value" placeholder="C" aria-label="Ending chunk prefix" />
+                <input appDigitsOnly [value]="rangeEndNumber" (input)="rangeEndNumber = $any($event.target).value" placeholder="10" aria-label="Ending chunk number" />
+              </span>
             </label>
           </div>
 
           <div class="tag-list">
             @for (plot of masterData?.plots ?? []; track plot.id) {
               <span class="data-tag" [class.inactive-tag]="!plot.is_active">
-                {{ plot.plot_code }}
+                {{ plot.plot_code | smartTitleCase:'uppercase' }}
                 <button
                   type="button"
                   class="master-toggle"
@@ -79,7 +85,7 @@
           </div>
 
           <form class="inline-form" [formGroup]="fertilizerForm" (ngSubmit)="addFertilizer()">
-            <input formControlName="name" placeholder="Fertilizer name" maxlength="100" />
+            <input formControlName="name" appNormalizeText placeholder="Fertilizer name" maxlength="100" />
             <select formControlName="defaultUnit" aria-label="Fertilizer unit">
               <option value="kg">kg</option>
               <option value="liter">liter</option>
@@ -90,7 +96,7 @@
           <div class="tag-list">
             @for (fertilizer of masterData?.fertilizers ?? []; track fertilizer.id) {
               <span class="data-tag" [class.inactive-tag]="!fertilizer.is_active">
-                {{ fertilizer.name }} <small>{{ fertilizer.default_unit }}</small>
+                {{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small>
                 <button
                   type="button"
                   class="master-toggle"
@@ -100,7 +106,7 @@
             }
             @for (fertilizer of addedFertilizers; track $index) {
               <span class="data-tag pending-tag">
-                {{ fertilizer.name }} <small>{{ fertilizer.default_unit }}</small>
+                {{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small>
                 <button type="button" class="tag-remove" (click)="removeFertilizer($index)" aria-label="Remove fertilizer">×</button>
               </span>
             }
@@ -119,20 +125,20 @@
           </div>
         </div>
         <form class="inline-form worker-add-form" [formGroup]="workerForm" (ngSubmit)="addWorker()">
-          <input formControlName="email" type="email" placeholder="Worker email" maxlength="150" />
+          <input formControlName="email" appNormalizeText type="email" placeholder="Worker email" maxlength="150" />
           <button class="button button-secondary" type="submit" [disabled]="busy">Send invitation</button>
         </form>
         <p class="field-hint">The worker receives an in-app invitation at this registered email address.</p>
         <div class="worker-list">
           @for (worker of activeWorkers; track worker.id) {
             <div class="worker-row">
-              <div><strong>{{ worker.name }}</strong><span>{{ worker.mobile }}</span></div>
+              <div><strong>{{ worker.name | smartTitleCase }}</strong><span>{{ worker.mobile }}</span></div>
               <button class="status-button" type="button" (click)="requestWorkerRemoval(worker)">Active · remove</button>
             </div>
           }
           @for (worker of inactiveWorkers; track worker.id) {
             <div class="worker-row">
-              <div><strong>{{ worker.name }}</strong><span>{{ worker.mobile }}</span></div>
+              <div><strong>{{ worker.name | smartTitleCase }}</strong><span>{{ worker.mobile }}</span></div>
               <button class="status-button status-inactive" type="button" (click)="setWorkerActive(worker, true)">Paused · restore</button>
             </div>
           }

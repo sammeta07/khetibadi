@@ -45,6 +45,15 @@ export function requireFarmLeaderOrOwner(context, farmId) {
   return user;
 }
 
+export function requireFarmLeader(context, farmId) {
+  const user = requireAuth(context);
+  const id = farmIdNumber(farmId);
+  if (!context.leaderFarmIds.has(id)) {
+    throw forbidden();
+  }
+  return user;
+}
+
 export function requireFarmMember(context, farmId) {
   const user = requireAuth(context);
   const id = farmIdNumber(farmId);

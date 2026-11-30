@@ -24,6 +24,7 @@ export const plantationTypeDefs = `
     expected_yield_unit: String!
     planted_date: String
     created_by: ID!
+    chunk_code: String!
   }
 
   input ChunkPlantationInput {

@@ -1,17 +1,18 @@
-import { requireFarmLeaderOrOwner } from '../../../authorization/guards.js';
+import { requireFarmLeader } from '../../../authorization/guards.js';
 import { pool } from '../../../config/db.js';
 import { withTransaction } from '../../shared/transaction.js';
 import { fail } from '../../shared/errors.js';
 import { positiveId, requiredText } from '../../shared/validation.js';
+import { normalizeLower, normalizeText } from '../../../utils/sanitize.js';
 import { insertFarmFertilizers } from './fertilizers.resolvers.js';
 
 export const plotsResolvers = {
   Mutation: {
     setupFarmMasters: async (_, { farmId, chunkCodes, fertilizers }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeaderOrOwner(context, id);
+      const user = requireFarmLeader(context, id);
       const normalizedChunks = [
-        ...new Set(chunkCodes.map((code) => requiredText(code, 'Chunk code', 50).toUpperCase())),
+        ...new Set(chunkCodes.map((code) => requiredText(normalizeLower(code), 'Chunk code', 50))),
       ];
 
       await withTransaction(async (client) => {
@@ -31,8 +32,8 @@ export const plotsResolvers = {
 
     addChunk: async (_, { farmId, chunkCode, areaSize, notes }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeaderOrOwner(context, id);
-      const code = requiredText(chunkCode, 'Chunk code', 50).toUpperCase();
+      const user = requireFarmLeader(context, id);
+      const code = requiredText(normalizeLower(chunkCode), 'Chunk code', 50);
       if (
         areaSize != null &&
         (!Number.isFinite(areaSize) || areaSize < 0 || areaSize > 9999999999.99)
@@ -41,7 +42,7 @@ export const plotsResolvers = {
       }
       const normalizedNotes = notes == null || notes.trim() === ''
         ? null
-        : requiredText(notes, 'Notes', 1000);
+        : requiredText(normalizeText(notes), 'Notes', 1000);
       const result = await pool.query(
         `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by)
          VALUES ($1, $2, $3, $4, $5)
@@ -58,7 +59,7 @@ export const plotsResolvers = {
     setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const chunk = positiveId(chunkId, 'Chunk ID');
-      requireFarmLeaderOrOwner(context, id);
+      requireFarmLeader(context, id);
       const result = await pool.query(
         'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
         [id, chunk, isActive],

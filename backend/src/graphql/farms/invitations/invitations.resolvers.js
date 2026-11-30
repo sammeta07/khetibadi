@@ -8,7 +8,9 @@ import {
 import { withTransaction } from '../../shared/transaction.js';
 import { fail } from '../../shared/errors.js';
 import { normalizeEmail, positiveId } from '../../shared/validation.js';
+import { normalizeLower } from '../../../utils/sanitize.js';
 import { createInvitationToken, invitationTokenMatches } from './invitation-token.js';
+import { sendFarmInvitationEmail } from '../../../config/mailer.js';
 
 const invitationSelect = `
   SELECT i.id, i.farm_id, f.farm_name, f.location,
@@ -35,21 +37,25 @@ async function loadInvitation(id) {
   return result.rows[0] ?? null;
 }
 
+async function loadMyPendingInvitations(context) {
+  const user = requireAuth(context);
+  if (!user.email) {
+    return [];
+  }
+  const result = await pool.query(
+    `${invitationSelect}
+     WHERE LOWER(TRIM(i.invitee_email)) = LOWER(TRIM($1))
+       AND i.status = 'PENDING'
+     ORDER BY i.created_at DESC, i.id DESC`,
+    [user.email],
+  );
+  return result.rows;
+}
+
 export const invitationResolvers = {
   Query: {
-    myFarmInvitations: async (_, __, context) => {
-      const user = requireAuth(context);
-      if (!user.email) {
-        return [];
-      }
-      const result = await pool.query(
-        `${invitationSelect}
-         WHERE LOWER(i.invitee_email) = LOWER($1) AND i.status = 'PENDING'
-         ORDER BY i.created_at DESC, i.id DESC`,
-        [user.email],
-      );
-      return result.rows;
-    },
+    myFarmInvitations: async (_, __, context) => loadMyPendingInvitations(context),
+    myPendingInvitations: async (_, __, context) => loadMyPendingInvitations(context),
 
     farmInvitations: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
@@ -69,7 +75,7 @@ export const invitationResolvers = {
       const id = positiveId(farmId, 'Farm ID');
       const inviter = requireAuth(context);
       assertCanInvite(context, id, role);
-      const inviteeEmail = normalizeEmail(email);
+      const inviteeEmail = normalizeEmail(normalizeLower(email));
       if (!inviteeEmail) {
         throw fail('Invitee email is required.');
       }
@@ -105,7 +111,28 @@ export const invitationResolvers = {
         }
         throw error;
       }
-      return { ...(await loadInvitation(invitationId)), token };
+      const invitation = await loadInvitation(invitationId);
+      try {
+        await sendFarmInvitationEmail({
+          invitationId,
+          inviteeEmail,
+          token,
+          farmName: invitation.farm_name,
+          location: invitation.location,
+          ownerName: invitation.owner_name,
+          role,
+        });
+      } catch (error) {
+        console.error('Could not send farm invitation email.', error);
+        await pool.query(
+          `UPDATE farm_invitations
+           SET status = 'CANCELLED', responded_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND status = 'PENDING'`,
+          [invitationId],
+        );
+        throw fail('Invitation email could not be sent. Please try again.', 'INTERNAL_SERVER_ERROR');
+      }
+      return { ...invitation, token };
     },
 
     respondToFarmInvitation: async (_, { invitationId, token, accept }, context) => {
@@ -121,15 +148,16 @@ export const invitationResolvers = {
            FROM farm_invitations i
            JOIN farms f ON f.id = i.farm_id
            WHERE i.id = $1
+             AND LOWER(TRIM(i.invitee_email)) = LOWER(TRIM($2))
            FOR UPDATE OF i`,
-          [id],
+          [id, user.email],
         );
         const invitation = result.rows[0];
         if (
           !invitation ||
           invitation.status !== 'PENDING' ||
-          invitation.invitee_email.toLowerCase() !== user.email.toLowerCase() ||
-          !invitationTokenMatches(token, invitation.token)
+          invitation.invitee_email.trim().toLowerCase() !== user.email.trim().toLowerCase() ||
+          (token != null && !invitationTokenMatches(token, invitation.token))
         ) {
           throw fail('Pending invitation was not found for this account.', 'NOT_FOUND');
         }

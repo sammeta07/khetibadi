@@ -1,0 +1,52 @@
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  min-height: 44px;
+  padding-right: 3.25rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #68756c;
+}
+
+.password-toggle:hover {
+  background: #f3f8f2;
+  color: #24553c;
+}
+
+.password-toggle svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.remember-me {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 500;
+}
+
+.remember-me input[type='checkbox'] {
+  flex: 0 0 auto;
+  accent-color: #34704d;
+}

@@ -2,11 +2,13 @@ import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
 import { FarmRoleLabelPipe } from './shared/pipes/farm-role-label.pipe';
+import { SmartTitleCasePipe } from './shared/pipes/smart-title-case.pipe';
+import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FarmRoleLabelPipe, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [FarmRoleLabelPipe, SmartTitleCasePipe, RouterLink, RouterLinkActive, RouterOutlet, ToastNotificationsComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   encapsulation: ViewEncapsulation.None,
@@ -20,10 +22,11 @@ export class App {
     void this.router.navigate(['/login']);
   }
 
-  protected selectFarm(event: Event): void {
-    this.authState.setActiveFarmId((event.target as HTMLSelectElement).value);
-    if (this.router.url.startsWith('/owner/manage')) {
-      void this.router.navigate(['/dashboard']);
-    }
+  protected get isDashboardRoute(): boolean {
+    return this.router.url.startsWith('/dashboard');
+  }
+
+  protected get isFarmRoute(): boolean {
+    return this.router.url.startsWith('/farms/');
   }
 }

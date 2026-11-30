@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { loadCurrentUser } from '../users/user.resolvers.js';
 import { fail } from '../shared/errors.js';
 import { normalizeEmail, normalizeMobile, requiredText } from '../shared/validation.js';
+import { normalizeLower } from '../../utils/sanitize.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const tokenIssuer = 'khetibadi-api';
@@ -49,8 +50,8 @@ export const authResolvers = {
   },
   Mutation: {
     registerAccount: async (_, { name, email, mobile, password }) => {
-      const displayName = requiredText(name, 'Name', 100);
-      const accountEmail = normalizedEmail(email);
+      const displayName = requiredText(normalizeLower(name), 'Name', 100);
+      const accountEmail = normalizedEmail(normalizeLower(email));
       const accountMobile = normalizeMobile(mobile);
       const passwordHash = await hashPassword(password);
 
@@ -72,8 +73,8 @@ export const authResolvers = {
     },
 
     login: async (_, { emailOrMobile, password }) => {
-      const identifier = typeof emailOrMobile === 'string' ? emailOrMobile.trim() : '';
-      if (!identifier || typeof password !== 'string' || password.length === 0) {
+      const identifier = typeof emailOrMobile === 'string' ? normalizeLower(emailOrMobile) : '';
+      if (!identifier || typeof password !== 'string') {
         throw fail('Email/mobile and password are required.');
       }
       const isEmail = identifier.includes('@');

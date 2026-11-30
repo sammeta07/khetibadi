@@ -1,18 +1,19 @@
 import { pool } from '../../config/db.js';
 import {
-  requireFarmLeaderOrOwner,
+  requireFarmLeader,
   requireFarmMember,
 } from '../../authorization/guards.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
+import { normalizeLower } from '../../utils/sanitize.js';
 
 const yieldUnits = new Set(['kg', 'quintal', 'pieces', 'crates']);
 
 function validatePlantationInput(input) {
-  const plantName = requiredText(input.plantName, 'Plant name', 100);
+  const plantName = requiredText(normalizeLower(input.plantName), 'Plant name', 100);
   const plantCount = Number(input.plantCount);
   const expectedYieldQty = Number(input.expectedYieldQty);
-  const expectedYieldUnit = requiredText(input.expectedYieldUnit, 'Expected yield unit', 20).toLowerCase();
+  const expectedYieldUnit = requiredText(normalizeLower(input.expectedYieldUnit), 'Expected yield unit', 20);
   const plantedDate = input.plantedDate == null || input.plantedDate.trim() === ''
     ? null
     : input.plantedDate;
@@ -48,12 +49,13 @@ function validatePlantationInput(input) {
 
 async function loadPlantation(client, farmId, plantationId) {
   const result = await client.query(
-    `SELECT id, chunk_id, farm_id, plant_name, plant_category, plant_count,
+    `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
             expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
             expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
-            created_by
-     FROM chunk_plantations
-     WHERE farm_id = $1 AND id = $2`,
+            cp.created_by, p.chunk_code
+     FROM chunk_plantations cp
+     JOIN plots p ON p.id = cp.chunk_id
+     WHERE cp.farm_id = $1 AND cp.id = $2`,
     [farmId, plantationId],
   );
   return result.rows[0] ?? null;
@@ -75,13 +77,14 @@ export const plantationResolvers = {
         }
       }
       const result = await pool.query(
-        `SELECT id, chunk_id, farm_id, plant_name, plant_category, plant_count,
+        `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
                 expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
                 expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
-                created_by
-         FROM chunk_plantations
-         WHERE farm_id = $1 AND ($2::int IS NULL OR chunk_id = $2)
-         ORDER BY chunk_id, id`,
+                cp.created_by, p.chunk_code
+         FROM chunk_plantations cp
+         JOIN plots p ON p.id = cp.chunk_id
+         WHERE cp.farm_id = $1 AND ($2::int IS NULL OR cp.chunk_id = $2)
+         ORDER BY cp.chunk_id, cp.id`,
         [id, selectedChunk],
       );
       return result.rows;
@@ -91,7 +94,7 @@ export const plantationResolvers = {
   Mutation: {
     addChunkPlantation: async (_, { farmId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeaderOrOwner(context, id);
+      const user = requireFarmLeader(context, id);
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
         'SELECT id FROM plots WHERE id = $1 AND farm_id = $2 AND is_active = TRUE',
@@ -125,7 +128,7 @@ export const plantationResolvers = {
 
     updateChunkPlantation: async (_, { farmId, plantationId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeaderOrOwner(context, id);
+      requireFarmLeader(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
@@ -163,7 +166,7 @@ export const plantationResolvers = {
 
     deleteChunkPlantation: async (_, { farmId, plantationId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeaderOrOwner(context, id);
+      requireFarmLeader(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const deleted = await pool.query(
         'DELETE FROM chunk_plantations WHERE farm_id = $1 AND id = $2',

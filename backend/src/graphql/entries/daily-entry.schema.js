@@ -11,7 +11,6 @@ export const dailyEntryTypeDefs = `
       entryDate: String!
       chunkIds: [ID!]!
       items: [EntryItemInput!]!
-      notes: String
     ): Boolean!
 
     updateDailyFertilizerEntry(
@@ -22,7 +21,6 @@ export const dailyEntryTypeDefs = `
       entryDate: String!
       quantity: Float!
       unit: String
-      notes: String
     ): Boolean!
 
     deleteDailyFertilizerEntry(farmId: ID!, entryId: ID!): Boolean!

@@ -32,6 +32,7 @@
           <input
             formControlName="emailOrMobile"
             appAutofocus
+            appNormalizeText
             type="text"
             autocomplete="username"
             placeholder="you@example.com or +919876543210"
@@ -39,16 +40,34 @@
         </label>
         <label>
           Password
-          <input
-            formControlName="password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Enter your password"
-          />
+          <span class="password-field">
+            <input
+              formControlName="password"
+              [type]="showLoginPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+            />
+            <button
+              class="password-toggle"
+              type="button"
+              [attr.aria-label]="showLoginPassword ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showLoginPassword"
+              (click)="showLoginPassword = !showLoginPassword"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                @if (showLoginPassword) {
+                  <path d="m3 3 18 18" />
+                }
+              </svg>
+            </button>
+          </span>
         </label>
-        @if (form.controls.password.touched && form.controls.password.invalid) {
-          <p class="field-error">Password must be at least 10 characters.</p>
-        }
+        <label class="remember-me">
+          <input formControlName="rememberMe" type="checkbox" (change)="rememberMeChanged($event)" />
+          <span>Remember me</span>
+        </label>
         <button class="button button-primary button-wide" type="submit" [disabled]="busy">
           {{ busy ? 'Signing in…' : 'Sign in' }}
         </button>
@@ -60,29 +79,72 @@
       <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
         <label>
           Full name
-          <input formControlName="name" appAutofocus autocomplete="name" maxlength="100" />
+          <input formControlName="name" appAutofocus appNormalizeText autocomplete="name" maxlength="100" />
         </label>
         <label>
           Email
-          <input formControlName="email" type="email" autocomplete="email" maxlength="150" />
+          <input formControlName="email" appNormalizeText type="email" autocomplete="email" maxlength="150" />
         </label>
         <label>
           Mobile number
           <input
             formControlName="mobile"
+            appDigitsOnly
             type="tel"
             autocomplete="tel"
-            placeholder="+919876543210"
+            placeholder="9770479974"
           />
-          <span class="field-hint">Include the country code, for example +91 for India.</span>
+          <span class="field-hint">Enter 10 digits, or include the country code without a + sign.</span>
         </label>
         <label>
           Password
-          <input formControlName="password" type="password" autocomplete="new-password" />
+          <span class="password-field">
+            <input
+              formControlName="password"
+              [type]="showRegisterPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+            />
+            <button
+              class="password-toggle"
+              type="button"
+              [attr.aria-label]="showRegisterPassword ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showRegisterPassword"
+              (click)="showRegisterPassword = !showRegisterPassword"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                @if (showRegisterPassword) {
+                  <path d="m3 3 18 18" />
+                }
+              </svg>
+            </button>
+          </span>
         </label>
         <label>
           Confirm password
-          <input formControlName="confirmPassword" type="password" autocomplete="new-password" />
+          <span class="password-field">
+            <input
+              formControlName="confirmPassword"
+              [type]="showConfirmPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+            />
+            <button
+              class="password-toggle"
+              type="button"
+              [attr.aria-label]="showConfirmPassword ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showConfirmPassword"
+              (click)="showConfirmPassword = !showConfirmPassword"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                @if (showConfirmPassword) {
+                  <path d="m3 3 18 18" />
+                }
+              </svg>
+            </button>
+          </span>
         </label>
         <button class="button button-primary button-wide" type="submit" [disabled]="busy">
           {{ busy ? 'Creating account…' : 'Create account' }}

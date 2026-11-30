@@ -1,0 +1,325 @@
+import { CommonModule } from '@angular/common';
+import { Component, computed, OnInit, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthStateService } from '../../core/auth/auth-state.service';
+import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
+import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
+import { Fertilizer } from '../../shared/models/domain.models';
+import { formatDateForDisplay } from '../../shared/utils/local-date.util';
+import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
+import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
+import { ReportComponent } from '../reports/report.component';
+import {
+  ChunkPlantation,
+  FarmWorkspaceService,
+  PlantationInput,
+} from './farm-workspace.service';
+
+type WorkspaceRole = 'OWNER' | 'LEADER' | 'WORKER';
+type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
+
+@Component({
+  selector: 'app-farm-workspace',
+  standalone: true,
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    DailyEntryComponent,
+    ReportComponent,
+    DigitsOnlyDirective,
+    NormalizeTextDirective,
+    SmartTitleCasePipe,
+  ],
+  templateUrl: './farm-workspace.component.html',
+  styleUrl: './farm-workspace.component.scss',
+})
+export class FarmWorkspaceComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly authState = inject(AuthStateService);
+  private readonly workspaceService = inject(FarmWorkspaceService);
+
+  protected readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
+  protected readonly role = signal<WorkspaceRole | null>(null);
+  protected readonly activeTab = signal<WorkspaceTab>('daily');
+  protected readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
+  protected readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
+  protected readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
+  protected readonly plantations = signal<ChunkPlantation[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly errorMessage = signal('');
+  protected readonly successMessage = signal('');
+  protected readonly chunkCodes = signal('');
+  protected readonly fertilizerName = signal('');
+  protected readonly fertilizerUnit = signal('kg');
+  protected readonly plantationChunkId = signal('');
+  protected readonly editingPlantation = signal<ChunkPlantation | null>(null);
+  protected readonly activeChunks = computed(() => this.chunks().filter((chunk) => chunk.is_active));
+  protected readonly activeLeaderCount = computed(() =>
+    this.members().filter((member) => member.role === 'LEADER' && member.is_active).length,
+  );
+  protected readonly totalPlants = computed(() =>
+    this.plantations().reduce((total, plantation) => total + plantation.plant_count, 0),
+  );
+  protected readonly expectedYieldSummary = computed(() => {
+    const totals = new Map<string, number>();
+    for (const plantation of this.plantations()) {
+      const key = plantation.expected_yield_unit;
+      totals.set(key, (totals.get(key) ?? 0) + plantation.expected_yield_qty);
+    }
+    if (totals.size === 0) {
+      return 'Not set';
+    }
+    return [...totals].map(([unit, amount]) => `${new Intl.NumberFormat().format(amount)} ${unit}`).join(' · ');
+  });
+  protected readonly selectedChunkCode = computed(() =>
+    this.chunks().find((chunk) => chunk.id === this.plantationChunkId())?.plot_code ?? '',
+  );
+
+  protected readonly plantationForm = new FormGroup({
+    plantName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    plantCategory: new FormControl<'TREE' | 'PLANT' | 'CROP'>('TREE', { nonNullable: true }),
+    plantCount: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    expectedYieldType: new FormControl<'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER'>('FRUIT', { nonNullable: true }),
+    expectedYieldQty: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    expectedYieldUnit: new FormControl('kg', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
+    plantedDate: new FormControl('', { nonNullable: true }),
+  });
+
+  private farmId = '';
+
+  async ngOnInit(): Promise<void> {
+    this.farmId = this.route.snapshot.paramMap.get('farmId') ?? '';
+    if (!this.farmId) {
+      this.loading.set(false);
+      this.errorMessage.set('Farm was not specified.');
+      return;
+    }
+    this.authState.setActiveFarmId(this.farmId);
+    await this.loadWorkspace();
+  }
+
+  protected selectTab(tab: WorkspaceTab): void {
+    this.activeTab.set(tab);
+  }
+
+  protected plantationsFor(chunkId: string): ChunkPlantation[] {
+    return this.plantations().filter((plantation) => plantation.chunk_id === chunkId);
+  }
+
+  protected inputValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  protected formatPlantedDate(value: string): string {
+    return formatDateForDisplay(value) ?? 'Select date';
+  }
+
+  protected async addChunks(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    this.clearMessages();
+    const chunkCodes = this.parseChunkCodes(this.chunkCodes());
+    if (!chunkCodes) {
+      return;
+    }
+    this.busy.set(true);
+    try {
+      await this.workspaceService.addChunks(this.farmId, chunkCodes);
+      this.chunkCodes.set('');
+      await this.loadWorkspace();
+      this.successMessage.set(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not add chunks.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected openPlantationForm(chunkId: string, plantation?: ChunkPlantation): void {
+    this.clearMessages();
+    this.plantationChunkId.set(chunkId);
+    this.editingPlantation.set(plantation ?? null);
+    this.plantationForm.reset({
+      plantName: plantation?.plant_name ?? '',
+      plantCategory: plantation?.plant_category ?? 'TREE',
+      plantCount: plantation?.plant_count ?? 0,
+      expectedYieldType: plantation?.expected_yield_type ?? 'FRUIT',
+      expectedYieldQty: plantation?.expected_yield_qty ?? 0,
+      expectedYieldUnit: plantation?.expected_yield_unit ?? 'kg',
+      plantedDate: plantation?.planted_date ?? '',
+    });
+  }
+
+  protected closePlantationForm(): void {
+    this.plantationChunkId.set('');
+    this.editingPlantation.set(null);
+    this.plantationForm.reset({
+      plantName: '',
+      plantCategory: 'TREE',
+      plantCount: 0,
+      expectedYieldType: 'FRUIT',
+      expectedYieldQty: 0,
+      expectedYieldUnit: 'kg',
+      plantedDate: '',
+    });
+  }
+
+  protected async savePlantation(): Promise<void> {
+    this.clearMessages();
+    if (!this.plantationChunkId() || this.plantationForm.invalid) {
+      this.plantationForm.markAllAsTouched();
+      return;
+    }
+    const value = this.plantationForm.getRawValue();
+    const input: PlantationInput = {
+      chunkId: this.plantationChunkId(),
+      plantName: value.plantName.trim(),
+      plantCategory: value.plantCategory,
+      plantCount: value.plantCount,
+      expectedYieldType: value.expectedYieldType,
+      expectedYieldQty: value.expectedYieldQty,
+      expectedYieldUnit: value.expectedYieldUnit.trim(),
+      plantedDate: value.plantedDate || null,
+    };
+    this.busy.set(true);
+    try {
+      const editingPlantation = this.editingPlantation();
+      if (editingPlantation) {
+        await this.workspaceService.updatePlantation(this.farmId, editingPlantation.id, input);
+      } else {
+        await this.workspaceService.addPlantation(this.farmId, input);
+      }
+      this.closePlantationForm();
+      await this.loadWorkspace();
+      this.successMessage.set('Plantation saved.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this plantation.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async addFertilizer(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    this.clearMessages();
+    const name = this.fertilizerName().trim();
+    if (!name) {
+      this.errorMessage.set('Enter a fertilizer name.');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      await this.workspaceService.addFertilizer(this.farmId, name, this.fertilizerUnit());
+      this.fertilizerName.set('');
+      await this.loadWorkspace();
+      this.successMessage.set('Fertilizer added.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not add this fertilizer.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async setFertilizerActive(
+    fertilizer: Fertilizer,
+    isActive: boolean,
+  ): Promise<void> {
+    this.clearMessages();
+    this.busy.set(true);
+    try {
+      await this.workspaceService.setFertilizerActive(this.farmId, fertilizer.id, isActive);
+      await this.loadWorkspace();
+      this.successMessage.set(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this fertilizer.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async loadWorkspace(): Promise<void> {
+    const firstLoad = this.role() === null;
+    this.loading.set(true);
+    this.errorMessage.set('');
+    try {
+      const [masterData, plantations] = await Promise.all([
+        this.workspaceService.getMasterData(this.farmId),
+        this.workspaceService.getPlantations(this.farmId),
+      ]);
+      const currentUserId = this.authState.user()?.id;
+      const currentUserRoles = masterData.members
+        .filter((member) => member.user_id === currentUserId && member.is_active)
+        .map((member) => member.role);
+      if (!currentUserRoles.length) {
+        this.farm.set(null);
+        this.role.set(null);
+        this.errorMessage.set('You do not have access to this farm workspace.');
+        return;
+      }
+      this.farm.set(masterData.farm);
+      this.chunks.set(masterData.chunks);
+      this.fertilizers.set(masterData.fertilizers);
+      this.members.set(masterData.members);
+      this.plantations.set(plantations);
+      const role = currentUserRoles.includes('LEADER')
+        ? 'LEADER'
+        : currentUserRoles.includes('OWNER')
+          ? 'OWNER'
+          : 'WORKER';
+      this.role.set(role);
+      if (firstLoad) {
+        this.activeTab.set(role === 'OWNER' ? 'overview' : role === 'LEADER' ? 'daily' : 'overview');
+      }
+    } catch (error) {
+      this.farm.set(null);
+      this.role.set(null);
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not load this farm workspace.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private parseChunkCodes(raw: string): string[] | null {
+    const input = raw.trim().toUpperCase();
+    if (!input) {
+      this.errorMessage.set('Enter one or more chunk codes.');
+      return null;
+    }
+    const range = /^([A-Z]+)(\d+)\s+TO\s+([A-Z]+)(\d+)$/.exec(input);
+    let codes: string[];
+    if (range) {
+      if (range[1] !== range[3]) {
+        this.errorMessage.set('Chunk range prefixes must match, such as C1 to C10.');
+        return null;
+      }
+      const start = Number(range[2]);
+      const end = Number(range[4]);
+      if (end < start || end - start >= 200) {
+        this.errorMessage.set('Use an ascending chunk range of no more than 200 chunks.');
+        return null;
+      }
+      const width = Math.max(range[2].length, range[4].length);
+      codes = Array.from({ length: end - start + 1 }, (_, index) =>
+        `${range[1]}${String(start + index).padStart(width, '0')}`,
+      );
+    } else {
+      codes = [...new Set(input.split(',').map((code) => code.trim()).filter(Boolean))];
+      if (codes.some((code) => !/^[A-Z]+\d+$/.test(code))) {
+        this.errorMessage.set('Use chunk codes like C1, C2 or a range like C1 to C10.');
+        return null;
+      }
+    }
+    if (codes.length > 200) {
+      this.errorMessage.set('Add no more than 200 chunks at a time.');
+      return null;
+    }
+    return codes;
+  }
+
+  private clearMessages(): void {
+    this.errorMessage.set('');
+    this.successMessage.set('');
+  }
+}

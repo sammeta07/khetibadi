@@ -1,16 +1,25 @@
 import { requiredText } from '../../shared/validation.js';
 import { pool } from '../../../config/db.js';
-import { requireFarmLeaderOrOwner } from '../../../authorization/guards.js';
+import { requireFarmLeader } from '../../../authorization/guards.js';
 import { fail } from '../../shared/errors.js';
 import { positiveId } from '../../shared/validation.js';
+import { normalizeLower } from '../../../utils/sanitize.js';
 
 export async function insertFarmFertilizers(client, farmId, fertilizers) {
-  const normalized = fertilizers.map((fertilizer) => ({
-    name: requiredText(fertilizer.name, 'Fertilizer name', 100),
-    unit: fertilizer.default_unit == null || fertilizer.default_unit.trim() === ''
-      ? 'kg'
-      : requiredText(fertilizer.default_unit, 'Fertilizer unit', 20),
-  }));
+  const normalized = [
+    ...new Map(fertilizers.map((fertilizer) => {
+      const name = requiredText(normalizeLower(fertilizer.name), 'Fertilizer name', 100);
+      return [
+        name,
+        {
+          name,
+          unit: fertilizer.default_unit == null || normalizeLower(fertilizer.default_unit) === ''
+            ? 'kg'
+            : requiredText(normalizeLower(fertilizer.default_unit), 'Fertilizer unit', 20),
+        },
+      ];
+    })).values(),
+  ];
   if (normalized.length === 0) {
     return;
   }
@@ -31,11 +40,11 @@ export const fertilizerResolvers = {
   Mutation: {
     addFertilizer: async (_, { farmId, name, defaultUnit }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeaderOrOwner(context, id);
-      const fertilizerName = requiredText(name, 'Fertilizer name', 100);
-      const unit = defaultUnit == null || defaultUnit.trim() === ''
+      requireFarmLeader(context, id);
+      const fertilizerName = requiredText(normalizeLower(name), 'Fertilizer name', 100);
+      const unit = defaultUnit == null || normalizeLower(defaultUnit) === ''
         ? 'kg'
-        : requiredText(defaultUnit, 'Fertilizer unit', 20);
+        : requiredText(normalizeLower(defaultUnit), 'Fertilizer unit', 20);
       const result = await pool.query(
         `INSERT INTO fertilizers (farm_id, name, default_unit)
          VALUES ($1, $2, $3)
@@ -50,7 +59,7 @@ export const fertilizerResolvers = {
     setFertilizerActive: async (_, { farmId, fertilizerId, isActive }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const fertilizer = positiveId(fertilizerId, 'Fertilizer ID');
-      requireFarmLeaderOrOwner(context, id);
+      requireFarmLeader(context, id);
       const result = await pool.query(
         'UPDATE fertilizers SET is_active = $3 WHERE farm_id = $1 AND id = $2',
         [id, fertilizer, isActive],

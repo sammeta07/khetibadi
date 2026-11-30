@@ -23,19 +23,22 @@ export const reportResolvers = {
       }
       const [plantations, dailyEntries] = await Promise.all([
         pool.query(
-          `SELECT id, chunk_id, farm_id, plant_name, plant_category, plant_count,
-                  expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
-                  expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
-                  created_by
-           FROM chunk_plantations
-           WHERE farm_id = $1 AND ($2::int IS NULL OR chunk_id = $2)
-           ORDER BY chunk_id, id`,
-          [id, selectedChunkId],
+          `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
+                  cp.expected_yield_type, cp.expected_yield_qty::float8 AS expected_yield_qty,
+                  cp.expected_yield_unit, TO_CHAR(cp.planted_date, 'YYYY-MM-DD') AS planted_date,
+                  cp.created_by, p.chunk_code
+           FROM chunk_plantations cp
+           JOIN plots p ON p.id = cp.chunk_id
+           WHERE cp.farm_id = $1
+             AND (cp.planted_date IS NULL OR cp.planted_date BETWEEN $2 AND $3)
+             AND ($4::int IS NULL OR cp.chunk_id = $4)
+           ORDER BY cp.chunk_id, cp.id`,
+          [id, fromDate, toDate, selectedChunkId],
         ),
         pool.query(
           `SELECT d.id, TO_CHAR(d.entry_date, 'YYYY-MM-DD') AS entry_date,
                   p.chunk_code, f.name AS fertilizer_name, d.quantity, d.unit,
-                  d.notes, u.name AS entered_by
+                  u.name AS entered_by
            FROM daily_fertilizer_entries d
            JOIN plots p ON p.id = d.chunk_id
            LEFT JOIN fertilizers f ON f.id = d.fertilizer_id

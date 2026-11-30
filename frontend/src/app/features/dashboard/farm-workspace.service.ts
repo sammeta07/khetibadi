@@ -1,0 +1,143 @@
+import { Injectable, inject } from '@angular/core';
+import { GraphqlService } from '../../core/graphql/graphql.service';
+import { Farm, Fertilizer, Plot } from '../../shared/models/domain.models';
+
+export interface ChunkPlantation {
+  id: string;
+  chunk_id: string;
+  farm_id: string;
+  plant_name: string;
+  plant_category: 'TREE' | 'PLANT' | 'CROP';
+  plant_count: number;
+  expected_yield_type: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expected_yield_qty: number;
+  expected_yield_unit: string;
+  planted_date: string | null;
+  created_by: string;
+}
+
+export interface WorkspaceMasterData {
+  farm: Farm;
+  chunks: Plot[];
+  fertilizers: Fertilizer[];
+  members: Array<{
+    user_id: string;
+    name: string;
+    role: 'OWNER' | 'LEADER' | 'WORKER';
+    is_active: boolean;
+  }>;
+}
+
+export interface PlantationInput {
+  chunkId: string;
+  plantName: string;
+  plantCategory: 'TREE' | 'PLANT' | 'CROP';
+  plantCount: number;
+  expectedYieldType: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expectedYieldQty: number;
+  expectedYieldUnit: string;
+  plantedDate: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class FarmWorkspaceService {
+  private readonly graphql = inject(GraphqlService);
+
+  async getMasterData(farmId: string): Promise<WorkspaceMasterData> {
+    const result = await this.graphql.request<{
+      getFarmMasterData: {
+        farm: Farm;
+        chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
+        fertilizers: Fertilizer[];
+        members: WorkspaceMasterData['members'];
+      };
+    }>(`
+      query($farmId: ID!) {
+        getFarmMasterData(farmId: $farmId) {
+          farm { id farm_name location total_area }
+          chunks { id farm_id chunk_code is_active }
+          fertilizers { id farm_id name default_unit is_active }
+          members { user_id name role is_active }
+        }
+      }
+    `, { farmId });
+    const masterData = result.getFarmMasterData;
+    return {
+      farm: masterData.farm,
+      chunks: masterData.chunks.map((chunk) => ({
+        id: chunk.id,
+        farm_id: chunk.farm_id,
+        plot_code: chunk.chunk_code,
+        is_active: chunk.is_active,
+      })),
+      fertilizers: masterData.fertilizers,
+      members: masterData.members,
+    };
+  }
+
+  async getPlantations(farmId: string): Promise<ChunkPlantation[]> {
+    const result = await this.graphql.request<{ getChunkPlantations: ChunkPlantation[] }>(`
+      query($farmId: ID!) {
+        getChunkPlantations(farmId: $farmId) {
+          id chunk_id farm_id plant_name plant_category plant_count
+          expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
+        }
+      }
+    `, { farmId });
+    return result.getChunkPlantations;
+  }
+
+  async addChunks(farmId: string, chunkCodes: string[]): Promise<void> {
+    await this.graphql.request<{ setupFarmMasters: boolean }>(`
+      mutation($farmId: ID!, $chunkCodes: [String!]!) {
+        setupFarmMasters(farmId: $farmId, chunkCodes: $chunkCodes, fertilizers: [])
+      }
+    `, { farmId, chunkCodes });
+  }
+
+  async addPlantation(farmId: string, input: PlantationInput): Promise<void> {
+    await this.graphql.request<{ addChunkPlantation: ChunkPlantation }>(`
+      mutation($farmId: ID!, $input: ChunkPlantationInput!) {
+        addChunkPlantation(farmId: $farmId, input: $input) {
+          id
+        }
+      }
+    `, { farmId, input });
+  }
+
+  async updatePlantation(
+    farmId: string,
+    plantationId: string,
+    input: PlantationInput,
+  ): Promise<void> {
+    await this.graphql.request<{ updateChunkPlantation: ChunkPlantation }>(`
+      mutation($farmId: ID!, $plantationId: ID!, $input: ChunkPlantationInput!) {
+        updateChunkPlantation(farmId: $farmId, plantationId: $plantationId, input: $input) {
+          id
+        }
+      }
+    `, { farmId, plantationId, input });
+  }
+
+  async addFertilizer(farmId: string, name: string, defaultUnit: string): Promise<void> {
+    await this.graphql.request<{ addFertilizer: Fertilizer }>(`
+      mutation($farmId: ID!, $name: String!, $defaultUnit: String) {
+        addFertilizer(farmId: $farmId, name: $name, defaultUnit: $defaultUnit) {
+          id
+        }
+      }
+    `, { farmId, name, defaultUnit });
+  }
+
+  async setFertilizerActive(
+    farmId: string,
+    fertilizerId: string,
+    isActive: boolean,
+  ): Promise<void> {
+    await this.graphql.request<{ setFertilizerActive: boolean }>(`
+      mutation($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
+        setFertilizerActive(farmId: $farmId, fertilizerId: $fertilizerId, isActive: $isActive)
+      }
+    `, { farmId, fertilizerId, isActive });
+  }
+}

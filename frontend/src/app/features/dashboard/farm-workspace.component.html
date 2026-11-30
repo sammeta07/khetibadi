@@ -1,0 +1,229 @@
+@if (loading()) {
+  <section class="workspace-state">Loading farm workspace…</section>
+} @else if (errorMessage() && !farm()) {
+  <section class="workspace-state workspace-error" role="alert">{{ errorMessage() }}</section>
+} @else if (role() === 'WORKER') {
+  <section class="workspace-state">
+    This workspace is available to farm owners and leaders. Contact the farm owner for access.
+  </section>
+} @else if (farm(); as activeFarm) {
+  <section class="workspace">
+    <header class="workspace-heading">
+      <div class="workspace-farm-info">
+        <h1>{{ activeFarm.farm_name | smartTitleCase }}</h1>
+        <p>{{ activeFarm.location ? (activeFarm.location | smartTitleCase) : 'Location not set' }}</p>
+      </div>
+      <a class="dashboard-nav-link" routerLink="/dashboard">
+        <span aria-hidden="true">←</span>
+        <span>Dashboard</span>
+      </a>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="workspace-message error-message" role="alert">{{ errorMessage() }}</div>
+    }
+    @if (successMessage()) {
+      <div class="workspace-message success-message" role="status">{{ successMessage() }}</div>
+    }
+
+    <nav class="workspace-tabs" aria-label="Farm workspace sections">
+      @if (role() === 'OWNER') {
+        <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">Overview</button>
+        <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
+      } @else {
+        <button type="button" [class.active]="activeTab() === 'daily'" (click)="selectTab('daily')">Daily Entry</button>
+        <button type="button" [class.active]="activeTab() === 'chunks'" (click)="selectTab('chunks')">Chunks &amp; Crops</button>
+        <button type="button" [class.active]="activeTab() === 'fertilizers'" (click)="selectTab('fertilizers')">Fertilizers</button>
+        <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
+      }
+    </nav>
+
+    @if (role() === 'OWNER' && activeTab() === 'overview') {
+      <section class="workspace-panel overview-panel">
+        <div class="summary-grid">
+          <article class="summary-card"><span>Total Chunks</span><strong>{{ chunks().length }}</strong></article>
+          <article class="summary-card"><span>Total Trees / Plants</span><strong>{{ totalPlants() }}</strong></article>
+          <article class="summary-card"><span>Expected Yield</span><strong>{{ expectedYieldSummary() }}</strong></article>
+          <article class="summary-card"><span>Active Leaders</span><strong>{{ activeLeaderCount() }}</strong></article>
+        </div>
+        <h2>Chunks &amp; Crops</h2>
+        @if (chunks().length) {
+          <div class="chunk-grid">
+            @for (chunk of chunks(); track chunk.id) {
+              <article class="chunk-card">
+                <div class="chunk-card-heading">
+                  <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
+                  @if (!chunk.is_active) {
+                    <span class="inactive-label">Inactive</span>
+                  }
+                </div>
+                @if (plantationsFor(chunk.id).length) {
+                  @for (plantation of plantationsFor(chunk.id); track plantation.id) {
+                    <div class="plantation-summary">
+                      <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
+                      <span>{{ plantation.plant_count }} plants · Expected {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }} {{ plantation.expected_yield_type | lowercase }}</span>
+                    </div>
+                  }
+                } @else {
+                  <p class="muted">No crops recorded</p>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="compact-empty">No chunks have been configured.</p>
+        }
+      </section>
+    }
+
+    @if (role() === 'LEADER' && activeTab() === 'daily') {
+      <app-daily-entry />
+    }
+
+    @if (role() === 'LEADER' && activeTab() === 'chunks') {
+      <section class="workspace-panel chunks-panel">
+        <h2>Chunks &amp; Crops</h2>
+        <form class="quick-add-form" (submit)="addChunks($event)">
+          <label>
+            Add chunks
+            <input
+              type="text"
+              appNormalizeText
+              [value]="chunkCodes()"
+              (input)="chunkCodes.set(inputValue($event))"
+              placeholder="C1, C2, C3 or C1 to C10"
+            />
+          </label>
+          <button class="workspace-button primary-button" type="submit" [disabled]="busy()">Add Chunks</button>
+        </form>
+
+        @if (activeChunks().length) {
+          <div class="chunk-grid">
+            @for (chunk of activeChunks(); track chunk.id) {
+              <article class="chunk-card">
+                <div class="chunk-card-heading">
+                  <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
+                  <button class="workspace-button secondary-button" type="button" (click)="openPlantationForm(chunk.id)">+ Add Plantation</button>
+                </div>
+                @if (plantationsFor(chunk.id).length) {
+                  @for (plantation of plantationsFor(chunk.id); track plantation.id) {
+                    <button class="plantation-summary plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
+                      <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
+                      <span>{{ plantation.plant_count }} plants · Expected {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }} {{ plantation.expected_yield_type | lowercase }}</span>
+                    </button>
+                  }
+                } @else {
+                  <p class="muted">No crops recorded yet</p>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="compact-empty">Add your first chunk to start recording crops.</p>
+        }
+      </section>
+    }
+
+    @if (role() === 'LEADER' && activeTab() === 'fertilizers') {
+      <section class="workspace-panel fertilizers-panel">
+        <div class="panel-heading">
+          <h2>Farm Fertilizers</h2>
+        </div>
+        <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
+          <label>
+            Name
+            <input
+              appNormalizeText
+              type="text"
+              [value]="fertilizerName()"
+              (input)="fertilizerName.set(inputValue($event))"
+              placeholder="e.g. Potassium"
+              required
+            />
+          </label>
+          <label>
+            Default unit
+            <select [value]="fertilizerUnit()" (change)="fertilizerUnit.set(inputValue($event))">
+              <option value="kg">kg</option>
+              <option value="liter">liter</option>
+              <option value="bag">bag</option>
+            </select>
+          </label>
+          <button class="workspace-button primary-button" type="submit" [disabled]="busy()">Add Fertilizer</button>
+        </form>
+        <div class="fertilizer-list">
+          @for (fertilizer of fertilizers(); track fertilizer.id) {
+            <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
+              <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
+              <button
+                class="workspace-button secondary-button"
+                type="button"
+                (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
+                [disabled]="busy()"
+              >
+                {{ fertilizer.is_active ? 'Deactivate' : 'Activate' }}
+              </button>
+            </div>
+          } @empty {
+            <p class="compact-empty">No fertilizers added yet.</p>
+          }
+        </div>
+      </section>
+    }
+
+    @if (activeTab() === 'reports') {
+      <app-report />
+    }
+  </section>
+}
+
+@if (plantationChunkId()) {
+  <div class="plantation-backdrop" (click)="closePlantationForm()">
+    <section
+      class="plantation-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="plantation-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="panel-heading">
+        <h2 id="plantation-title">{{ editingPlantation() ? 'Edit Plantation' : 'Add Plantation' }} · {{ selectedChunkCode() | smartTitleCase:'uppercase' }}</h2>
+        <button class="workspace-button secondary-button" type="button" (click)="closePlantationForm()">Close</button>
+      </div>
+      <form class="plantation-form" [formGroup]="plantationForm" (ngSubmit)="savePlantation()">
+        <label>Plant / Tree Name<input formControlName="plantName" appNormalizeText required /></label>
+        <label>Category
+          <select formControlName="plantCategory">
+            <option value="TREE">Tree</option>
+            <option value="PLANT">Plant</option>
+            <option value="CROP">Crop</option>
+          </select>
+        </label>
+        <label>Count<input formControlName="plantCount" appDigitsOnly type="number" min="0" step="1" required /></label>
+        <label>Output
+          <select formControlName="expectedYieldType">
+            <option value="FRUIT">Fruit</option>
+            <option value="FLOWER">Flower</option>
+            <option value="VEGETABLE">Vegetable</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </label>
+        <label>Expected quantity<input formControlName="expectedYieldQty" appDigitsOnly type="number" min="0" step="1" required /></label>
+        <label>Unit<input formControlName="expectedYieldUnit" appNormalizeText placeholder="kg, pieces, crates" required /></label>
+        <label>Planted date
+          <span class="plantation-date-trigger">
+            <span>{{ formatPlantedDate(plantationForm.controls.plantedDate.value) }}</span>
+            <span class="calendar-mark" aria-hidden="true">▦</span>
+            <input formControlName="plantedDate" type="date" aria-label="Planted date" />
+          </span>
+        </label>
+        <div class="dialog-actions">
+          <button class="workspace-button secondary-button" type="button" (click)="closePlantationForm()">Cancel</button>
+          <button class="workspace-button primary-button" type="submit" [disabled]="busy() || plantationForm.invalid">
+            {{ busy() ? 'Saving…' : (editingPlantation() ? 'Save Changes' : 'Save Plantation') }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

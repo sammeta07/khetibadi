@@ -5,7 +5,7 @@ import { DailyEntryService } from './daily-entry.service';
 import { DailyEntryComponent } from './daily-entry.component';
 
 describe('DailyEntryComponent', () => {
-  it('saves a no-fertilizer entry and resets the selected plot', async () => {
+  it('requires a chunk and positive fertilizer quantity, then resets after saving', async () => {
     const masterData: FarmMasterData = {
       farm: { id: '1', owner_id: '2', farm_name: 'North Farm', location: null },
       plots: [{ id: '12', farm_id: '1', plot_code: 'C1', is_active: true }],
@@ -17,13 +17,13 @@ describe('DailyEntryComponent', () => {
     const entryService = { getFarmMasterData, saveDailyEntries };
     const user: AppUser = {
       id: '2',
-      name: 'Owner',
+      name: 'Leader',
       mobile: '+919876543210',
       email: null,
-      ownedFarms: [masterData.farm],
-      managedFarms: [],
+      ownedFarms: [],
+      managedFarms: [masterData.farm],
       workerFarms: [],
-      farmMemberships: [{ role: 'OWNER', farm: masterData.farm }],
+      farmMemberships: [{ role: 'LEADER', farm: masterData.farm }],
     };
     const authState = new AuthStateService();
     authState.setUser(user);
@@ -43,20 +43,44 @@ describe('DailyEntryComponent', () => {
     fixture.detectChanges();
 
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
-    fixture.componentInstance['plotSelection']['12'].setValue(true);
+    expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.entry-selection-grid fieldset')).toHaveLength(2);
+    fixture.componentInstance['toggleAllChunks']();
+    expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(true);
+    fixture.componentInstance['toggleAllChunks']();
+    expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
     await fixture.componentInstance['save']();
     expect(saveDailyEntries).not.toHaveBeenCalled();
 
-    fixture.componentInstance['noFertilizerApplied'].setValue(true);
+    fixture.componentInstance['plotSelection']()['12'].setValue(true);
+    fixture.componentInstance['refreshFormState']();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
+    await fixture.componentInstance['save']();
+    expect(saveDailyEntries).not.toHaveBeenCalled();
+
+    const fertilizerControl = fixture.componentInstance['fertilizerControls']()[0];
+    fertilizerControl.selected.setValue(true);
+    fertilizerControl.quantity.setValue('0');
+    fixture.componentInstance['refreshFormState']();
+    expect(fixture.componentInstance['canSave']()).toBe(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
+    fertilizerControl.quantity.setValue('5');
+    fixture.componentInstance['refreshFormState']();
+    expect(fixture.componentInstance['canSave']()).toBe(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
     await fixture.componentInstance['save']();
 
     expect(saveDailyEntries).toHaveBeenCalledTimes(1);
     expect(saveDailyEntries.mock.calls[0][0]).toEqual(expect.objectContaining({
       farmId: '1',
-      plotIds: ['12'],
-      items: [],
+      chunkIds: ['12'],
+      items: [{ fertilizerId: '21', quantity: 5, unit: 'kg' }],
     }));
-    expect(fixture.componentInstance['plotSelection']['12'].value).toBe(false);
-    expect(fixture.componentInstance['noFertilizerApplied'].value).toBe(false);
+    expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
+    expect(fertilizerControl.selected.value).toBe(false);
+    expect(fertilizerControl.quantity.value).toBe('');
   });
 });

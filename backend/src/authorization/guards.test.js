@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   requireAuth,
   requireFarmAccess,
+  requireFarmLeader,
   requireFarmLeaderOrOwner,
   requireFarmMember,
   requireFarmOwner,
@@ -33,7 +34,7 @@ test('only owners can change farm ownership settings', () => {
   );
 });
 
-test('leaders and owners manage farms while all active members access them', () => {
+test('farm managers are distinct from leaders while all active members retain read access', () => {
   const context = {
     user,
     ownedFarmIds: new Set([11]),
@@ -48,8 +49,17 @@ test('leaders and owners manage farms while all active members access them', () 
 
   assert.equal(requireFarmLeaderOrOwner(context, '11'), user);
   assert.equal(requireFarmLeaderOrOwner(context, '12'), user);
+  assert.equal(requireFarmLeader(context, '12'), user);
+  assert.throws(
+    () => requireFarmLeader(context, '11'),
+    (error) => error.extensions.code === 'FORBIDDEN',
+  );
   assert.throws(
     () => requireFarmLeaderOrOwner(context, '13'),
+    (error) => error.extensions.code === 'FORBIDDEN',
+  );
+  assert.throws(
+    () => requireFarmLeader(context, '13'),
     (error) => error.extensions.code === 'FORBIDDEN',
   );
   assert.equal(requireFarmMember(context, '13'), user);

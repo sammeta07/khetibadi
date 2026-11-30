@@ -36,7 +36,16 @@ const databaseUrl = parseUrl(
   'DATABASE_URL',
   ['postgres:', 'postgresql:'],
 );
+const appBaseUrl = parseUrl(
+  process.env.APP_BASE_URL?.trim() || 'http://localhost:4200',
+  'APP_BASE_URL',
+  ['http:', 'https:'],
+).toString().replace(/\/+$/, '');
 const caCertPath = resolve(backendRoot, required('DATABASE_CA_CERT_PATH'));
+const smtpPort = Number(process.env.SMTP_PORT ?? 587);
+if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+  throw new Error('SMTP_PORT must be an integer between 1 and 65535.');
+}
 const corsOrigins = (process.env.CORS_ORIGINS ??
   'http://localhost,http://localhost:4200,http://localhost:4300,http://127.0.0.1:4200,http://127.0.0.1:4300,https://localhost,capacitor://localhost')
   .split(',')
@@ -53,6 +62,11 @@ export const env = Object.freeze({
   port: portValue,
   databaseUrl,
   databaseCaCertPath: caCertPath,
+  appBaseUrl,
+  smtpHost: process.env.SMTP_HOST?.trim() || null,
+  smtpPort,
+  smtpUser: process.env.SMTP_USER?.trim() || null,
+  smtpPass: process.env.SMTP_PASS || null,
   corsOrigins,
   jwtSecret,
   nodeEnv: process.env.NODE_ENV ?? 'development',

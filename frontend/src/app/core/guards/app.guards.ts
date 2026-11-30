@@ -5,19 +5,13 @@ import { AuthStateService } from '../auth/auth-state.service';
 export const signedInGuard: CanActivateFn = () => {
   const auth = inject(AuthStateService);
   const router = inject(Router);
-  if (!auth.user()) {
-    return router.createUrlTree(['/login']);
-  }
-  if (auth.farms().length === 0) {
-    return router.createUrlTree(['/owner/register']);
-  }
-  return true;
+  return auth.user() ? true : router.createUrlTree(['/login']);
 };
 
 export const ownerGuard: CanActivateFn = () => {
   const auth = inject(AuthStateService);
   const router = inject(Router);
-  return auth.isOwner() ? true : router.createUrlTree(['/entries']);
+  return auth.isOwner() ? true : router.createUrlTree(['/dashboard']);
 };
 
 export const managedFarmGuard: CanActivateFn = () => {
@@ -28,17 +22,11 @@ export const managedFarmGuard: CanActivateFn = () => {
     : router.createUrlTree(['/dashboard']);
 };
 
-export const guestGuard: CanActivateFn = () => {
+export const guestGuard: CanActivateFn = (route) => {
   const auth = inject(AuthStateService);
   const router = inject(Router);
   if (!auth.user()) {
     return true;
   }
-  return router.createUrlTree([
-    auth.farms().length === 0
-      ? '/owner/register'
-      : auth.isOwner()
-        ? '/dashboard'
-        : '/entries',
-  ]);
+  return router.createUrlTree(['/dashboard'], { queryParams: route.queryParams });
 };

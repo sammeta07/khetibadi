@@ -1,11 +1,97 @@
 import { Plot, ReportRow } from '../../shared/models/domain.models';
 
+export interface PlantationReportRow {
+  id: string;
+  chunk_id: string;
+  farm_id: string;
+  plant_name: string;
+  plant_category: 'TREE' | 'PLANT' | 'CROP';
+  plant_count: number;
+  expected_yield_type: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expected_yield_qty: number;
+  expected_yield_unit: string;
+  planted_date: string | null;
+  created_by: string;
+  chunk_code: string;
+}
+
 export interface ReportPlotsResponse {
   getFarmMasterData: {
-    plots: Plot[];
+    chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
   };
 }
 
 export interface FarmReportResponse {
-  getFarmReport: ReportRow[];
+  getFarmReport: {
+    plantations: PlantationReportRow[];
+    dailyEntries: ReportRow[];
+  };
+}
+
+export interface GroupedDailyReportRow {
+  entry_date: string;
+  chunk_code: string;
+  fertilizers: Array<{
+    name: string;
+    quantity: number;
+    unit: string;
+    isNoFertilizer: boolean;
+  }>;
+  entered_by: string[];
+}
+
+interface MutableGroupedDailyReportRow {
+  entry_date: string;
+  chunk_code: string;
+  fertilizers: Map<string, GroupedDailyReportRow['fertilizers'][number]>;
+  entered_by: Map<string, string>;
+}
+
+export function groupDailyReportRows(rows: ReportRow[]): GroupedDailyReportRow[] {
+  const groups = new Map<string, MutableGroupedDailyReportRow>();
+
+  for (const row of rows) {
+    const chunkCode = row.chunk_code.trim().replace(/\s+/g, ' ');
+    const groupKey = `${row.entry_date}\u0000${chunkCode.toLowerCase()}`;
+    let group = groups.get(groupKey);
+    if (!group) {
+      group = {
+        entry_date: row.entry_date,
+        chunk_code: chunkCode,
+        fertilizers: new Map(),
+        entered_by: new Map(),
+      };
+      groups.set(groupKey, group);
+    }
+
+    const fertilizerName = row.fertilizer_name?.trim().replace(/\s+/g, ' ');
+    const hasFertilizer = Boolean(fertilizerName);
+    const name = fertilizerName || 'No Fertilizer';
+    const unit = row.unit.trim() || 'kg';
+    const fertilizerKey = `${hasFertilizer ? name.toLowerCase() : ''}\u0000${unit.toLowerCase()}`;
+    const fertilizer = group.fertilizers.get(fertilizerKey);
+    if (fertilizer) {
+      fertilizer.quantity += Number(row.quantity);
+    } else {
+      group.fertilizers.set(fertilizerKey, {
+        name,
+        quantity: Number(row.quantity),
+        unit,
+        isNoFertilizer: !hasFertilizer,
+      });
+    }
+
+    const enteredBy = row.entered_by.trim().replace(/\s+/g, ' ');
+    const enteredByKey = enteredBy.toLowerCase();
+    if (enteredBy && !group.entered_by.has(enteredByKey)) {
+      group.entered_by.set(enteredByKey, enteredBy);
+    }
+  }
+
+  return [...groups.values()].map((group) => ({
+    entry_date: group.entry_date,
+    chunk_code: group.chunk_code,
+    fertilizers: [...group.fertilizers.values()],
+    entered_by: [...group.entered_by.values()],
+  }));
 }

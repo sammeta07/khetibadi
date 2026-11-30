@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { Plot, ReportRow } from '../../shared/models/domain.models';
+import { Plot } from '../../shared/models/domain.models';
 import { FarmReportResponse, ReportPlotsResponse } from './report.models';
 
 @Injectable({ providedIn: 'root' })
@@ -10,26 +10,35 @@ export class ReportService {
   async getFarmPlots(farmId: string): Promise<Plot[]> {
     const result = await this.graphql.request<ReportPlotsResponse>(
       `query($farmId: ID!) {
-        getFarmMasterData(farmId: $farmId) { plots { id farm_id plot_code is_active } }
+        getFarmMasterData(farmId: $farmId) { chunks { id farm_id chunk_code is_active } }
       }`,
       { farmId },
     );
-    return result.getFarmMasterData.plots;
+    return result.getFarmMasterData.chunks.map((chunk) => ({
+      id: chunk.id,
+      farm_id: chunk.farm_id,
+      plot_code: chunk.chunk_code,
+      is_active: chunk.is_active,
+    }));
   }
 
   async getFarmReport(
     farmId: string,
     fromDate: string,
     toDate: string,
-    plotId: string | null,
-  ): Promise<ReportRow[]> {
+    chunkId: string | null,
+  ): Promise<FarmReportResponse['getFarmReport']> {
     const result = await this.graphql.request<FarmReportResponse>(
-      `query($farmId: ID!, $fromDate: String!, $toDate: String!, $plotId: ID) {
-        getFarmReport(farmId: $farmId, fromDate: $fromDate, toDate: $toDate, plotId: $plotId) {
-          id entry_date plot_code fertilizer_name quantity unit notes entered_by
+      `query($farmId: ID!, $fromDate: String!, $toDate: String!, $chunkId: ID) {
+        getFarmReport(farmId: $farmId, fromDate: $fromDate, toDate: $toDate, chunkId: $chunkId) {
+          plantations {
+            id chunk_id farm_id plant_name plant_category plant_count
+            expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by chunk_code
+          }
+          dailyEntries { id entry_date chunk_code fertilizer_name quantity unit entered_by }
         }
       }`,
-      { farmId, fromDate, toDate, plotId },
+      { farmId, fromDate, toDate, chunkId },
     );
     return result.getFarmReport;
   }

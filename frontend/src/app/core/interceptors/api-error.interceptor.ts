@@ -1,8 +1,11 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { NotificationService } from '../notifications/notification.service';
 
-export const apiErrorInterceptor: HttpInterceptorFn = (request, next) =>
-  next(request).pipe(
+export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
+  const notifications = inject(NotificationService);
+  return next(request).pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse)) {
         return throwError(() => error);
@@ -16,6 +19,8 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) =>
       const message = error.status === 0
         ? `Cannot reach the API at ${request.url}. Check that the backend is running and CORS allows this app.`
         : `API request failed with status ${error.status}.`;
+      notifications.error(message);
       return throwError(() => new Error(message));
     }),
   );
+};

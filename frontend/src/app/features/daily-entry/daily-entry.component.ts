@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { Fertilizer, Plot } from '../../shared/models/domain.models';
-import { getTodayDate } from '../../shared/utils/local-date.util';
+import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
+import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';
 import { DailyEntryService } from './daily-entry.service';
+import { DailyEntryItem } from './daily-entry.models';
 
 interface FertilizerControl {
   fertilizer: Fertilizer;
@@ -16,30 +19,46 @@ interface FertilizerControl {
 @Component({
   selector: 'app-daily-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, DigitsOnlyDirective, SmartTitleCasePipe],
   templateUrl: './daily-entry.component.html',
+  styleUrl: './daily-entry.component.scss',
 })
 export class DailyEntryComponent {
   private readonly entryService = inject(DailyEntryService);
   private readonly authState = inject(AuthStateService);
   private masterRequestId = 0;
   protected readonly farm = this.authState.activeFarm;
+  protected readonly canEdit = computed(() => {
+    const farmId = this.authState.activeFarm()?.id;
+    return this.authState.user()?.farmMemberships?.some(
+      (membership) => membership.farm.id === farmId && membership.role === 'LEADER',
+    ) ?? false;
+  });
 
   protected readonly entryForm = new FormGroup({
     entryDate: new FormControl(this.today(), {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
   });
-  protected readonly noFertilizerApplied = new FormControl(false, { nonNullable: true });
-  protected plots: Plot[] = [];
-  protected plotSelection: Record<string, FormControl<boolean>> = {};
-  protected fertilizerControls: FertilizerControl[] = [];
-  protected loading = false;
-  protected busy = false;
-  protected errorMessage = '';
-  protected successMessage = '';
+  protected readonly plots = signal<Plot[]>([]);
+  protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
+  protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly errorMessage = signal('');
+  protected readonly successMessage = signal('');
+  private readonly formRevision = signal(0);
+  protected readonly canSave = computed(() => {
+    this.formRevision();
+    const selections = this.plotSelection();
+    const hasSelectedChunk = this.plots().some((plot) => selections[plot.id]?.value);
+    const selectedFertilizers = this.fertilizerControls().filter((control) => control.selected.value);
+    const hasValidFertilizer =
+      selectedFertilizers.length > 0 &&
+      selectedFertilizers.every((control) => this.isPositiveQuantity(control.quantity.value));
+    return hasSelectedChunk && hasValidFertilizer;
+  });
 
   constructor() {
     effect(() => {
@@ -51,104 +70,117 @@ export class DailyEntryComponent {
   }
 
   protected async save(): Promise<void> {
-    this.errorMessage = '';
-    this.successMessage = '';
+    this.errorMessage.set('');
+    this.successMessage.set('');
     const farm = this.authState.activeFarm();
     const user = this.authState.user();
+    if (!this.canEdit()) {
+      this.errorMessage.set('Only a farm Leader can record daily entries.');
+      return;
+    }
     if (this.entryForm.invalid || !farm || !user) {
       this.entryForm.markAllAsTouched();
       return;
     }
-    const plotIds = this.plots
-      .filter((plot) => this.plotSelection[plot.id].value)
+    const selectedChunks = this.plots();
+    const plotSelection = this.plotSelection();
+    const fertilizerControls = this.fertilizerControls();
+    const chunkIds = selectedChunks
+      .filter((plot) => plotSelection[plot.id].value)
       .map((plot) => plot.id);
-    if (plotIds.length === 0) {
-      this.errorMessage = 'Select at least one plot.';
+    if (chunkIds.length === 0) {
+      this.errorMessage.set('Select at least one chunk.');
       return;
     }
 
-    const items: Array<{ fertilizer_id: string; quantity: number; unit: string }> = [];
-    for (const control of this.fertilizerControls) {
+    const items: DailyEntryItem[] = [];
+    for (const control of fertilizerControls) {
       if (!control.selected.value) {
         continue;
       }
       const quantity = control.quantity.value.trim();
-      if (!/^\d+(\.\d{1,2})?$/.test(quantity)) {
-        this.errorMessage = `Enter a quantity for ${control.fertilizer.name} with at most two decimals.`;
+      if (!this.isPositiveQuantity(quantity)) {
+        this.errorMessage.set(`Enter a quantity greater than zero for ${control.fertilizer.name}.`);
         return;
       }
       items.push({
-        fertilizer_id: control.fertilizer.id,
+        fertilizerId: control.fertilizer.id,
         quantity: Number(quantity),
         unit: control.unit.value.trim() || control.fertilizer.default_unit,
       });
     }
-    if (
-      this.fertilizerControls.length > 0 &&
-      items.length === 0 &&
-      !this.noFertilizerApplied.value
-    ) {
-      this.errorMessage = 'Select a fertilizer or mark “No fertilizer applied”.';
+    if (items.length === 0) {
+      this.errorMessage.set('Select at least one fertilizer and enter a quantity greater than zero.');
       return;
     }
 
-    this.busy = true;
+    this.busy.set(true);
     try {
       await this.entryService.saveDailyEntries({
         farmId: farm.id,
         entryDate: this.entryForm.controls.entryDate.value,
-        plotIds,
+        chunkIds,
         items,
-        notes: this.entryForm.controls.notes.value.trim() || null,
       });
-      for (const selection of Object.values(this.plotSelection)) {
+      for (const selection of Object.values(plotSelection)) {
         selection.reset(false);
       }
-      for (const control of this.fertilizerControls) {
+      for (const control of fertilizerControls) {
         control.selected.reset(false);
         control.quantity.reset('');
+        control.unit.reset(control.fertilizer.default_unit);
       }
-      this.noFertilizerApplied.reset(false);
-      this.entryForm.controls.notes.reset('');
-      this.successMessage = items.length
-        ? 'Entry saved. Select another plot or fertilizer combination for this date.'
-        : 'No-fertilizer entry saved.';
+      this.formRevision.update((revision) => revision + 1);
+      this.successMessage.set('Entry saved. Select another chunk or fertilizer combination for this date.');
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not save this entry.';
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this entry.');
     } finally {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
-  protected onNoFertilizerChange(): void {
-    if (this.noFertilizerApplied.value) {
-      for (const control of this.fertilizerControls) {
-        control.selected.reset(false);
-        control.quantity.reset('');
-      }
-    }
+  protected onFertilizerChange(): void {
+    this.formRevision.update((revision) => revision + 1);
   }
 
-  protected onFertilizerChange(control: FertilizerControl): void {
-    if (control.selected.value) {
-      this.noFertilizerApplied.setValue(false);
+  protected allChunksSelected(): boolean {
+    const plots = this.plots();
+    const selections = this.plotSelection();
+    return plots.length > 0 && plots.every((plot) => selections[plot.id]?.value);
+  }
+
+  protected toggleAllChunks(): void {
+    const selected = !this.allChunksSelected();
+    const selections = this.plotSelection();
+    for (const plot of this.plots()) {
+      selections[plot.id]?.setValue(selected);
     }
+    this.refreshFormState();
+  }
+
+  protected refreshFormState(): void {
+    this.formRevision.update((revision) => revision + 1);
+  }
+
+  protected formatEntryDate(value: string): string {
+    return formatDateForDisplay(value) ?? 'Select date';
   }
 
   private async loadMasterData(farmId: string): Promise<void> {
     const requestId = ++this.masterRequestId;
-    this.loading = true;
-    this.errorMessage = '';
+    this.loading.set(true);
+    this.errorMessage.set('');
     try {
       const masterData = await this.entryService.getFarmMasterData(farmId);
       if (requestId !== this.masterRequestId) {
         return;
       }
-      this.plots = masterData.plots.filter((plot) => plot.is_active);
-      this.plotSelection = Object.fromEntries(
-        this.plots.map((plot) => [plot.id, new FormControl(false, { nonNullable: true })]),
-      );
-      this.fertilizerControls = masterData.fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
+      const plots = masterData.plots.filter((plot) => plot.is_active);
+      this.plots.set(plots);
+      this.plotSelection.set(Object.fromEntries(
+        plots.map((plot) => [plot.id, new FormControl(false, { nonNullable: true })]),
+      ));
+      this.fertilizerControls.set(masterData.fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
         fertilizer,
         selected: new FormControl(false, { nonNullable: true }),
         quantity: new FormControl('', {
@@ -156,19 +188,24 @@ export class DailyEntryComponent {
           validators: [Validators.pattern(/^\d+(\.\d{1,2})?$/)],
         }),
         unit: new FormControl(fertilizer.default_unit, { nonNullable: true }),
-      }));
+      })));
+      this.formRevision.update((revision) => revision + 1);
     } catch (error) {
       if (requestId === this.masterRequestId) {
-        this.errorMessage = error instanceof Error ? error.message : 'Could not load farm data.';
+        this.errorMessage.set(error instanceof Error ? error.message : 'Could not load farm data.');
       }
     } finally {
       if (requestId === this.masterRequestId) {
-        this.loading = false;
+        this.loading.set(false);
       }
     }
   }
 
   private today(): string {
     return getTodayDate();
+  }
+
+  private isPositiveQuantity(value: string): boolean {
+    return /^\d+(\.\d{1,2})?$/.test(value.trim()) && Number(value) > 0;
   }
 }

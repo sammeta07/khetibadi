@@ -1,92 +1,108 @@
-<section class="panel">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Daily log</p>
-      <h2>{{ farm()?.farm_name || 'Daily fertilizer entry' }}</h2>
-    </div>
-    <span class="role-badge">Daily entry</span>
-  </div>
-
-  @if (errorMessage) {
-    <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
-  }
-  @if (successMessage) {
-    <div class="notice notice-success" role="status">{{ successMessage }}</div>
-  }
-  @if (loading) {
-    <div class="empty-state">Loading plots and fertilizers…</div>
-  } @else if (!plots.length) {
+<section class="panel daily-entry-panel">
+  @if (!canEdit()) {
     <div class="empty-state compact-empty">
-      <h3>No plots are configured</h3>
-      <p>Ask the farm owner to add plots before recording daily usage.</p>
+      <h3>Leader access required</h3>
+      <p>Only a Leader assigned to this farm can record daily entries.</p>
     </div>
   } @else {
-    <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
-      <label class="compact-label">
-        Entry date
-        <input formControlName="entryDate" type="date" />
-      </label>
-
-      <fieldset class="choice-group">
-        <legend>Select plots</legend>
-        <div class="plot-grid">
-          @for (plot of plots; track plot.id) {
-            <label class="plot-toggle" [class.selected]="plotSelection[plot.id].value">
-              <input type="checkbox" [formControl]="plotSelection[plot.id]" />
-              <span>{{ plot.plot_code }}</span>
-            </label>
-          }
-        </div>
-      </fieldset>
-
-      <fieldset class="choice-group">
-        <legend>Select fertilizers used</legend>
-        <label class="no-fertilizer-choice" [class.selected]="noFertilizerApplied.value">
-          <input
-            type="checkbox"
-            [formControl]="noFertilizerApplied"
-            (change)="onNoFertilizerChange()"
-          />
-          <span>No fertilizer applied to selected plots</span>
+    @if (errorMessage()) {
+      <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
+    }
+    @if (successMessage()) {
+      <div class="notice notice-success" role="status">{{ successMessage() }}</div>
+    }
+    @if (loading()) {
+      <div class="empty-state">Loading chunks and fertilizers…</div>
+    } @else if (!plots().length) {
+      <div class="empty-state compact-empty">
+        <h3>No chunks are configured</h3>
+        <p>Ask a farm leader to add chunks before recording daily usage.</p>
+      </div>
+    } @else {
+      <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
+        <label class="compact-label">
+          Entry date
+          <span class="entry-date-trigger">
+            <span>{{ formatEntryDate(entryForm.controls.entryDate.value) }}</span>
+            <span class="calendar-mark" aria-hidden="true">▦</span>
+            <input formControlName="entryDate" type="date" aria-label="Entry date" />
+          </span>
         </label>
-        @if (fertilizerControls.length) {
-          <div class="fertilizer-list">
-            @for (control of fertilizerControls; track control.fertilizer.id) {
-              <div class="fertilizer-row" [class.selected]="control.selected.value">
-                <label class="fertilizer-select">
-                  <input
-                    type="checkbox"
-                    [formControl]="control.selected"
-                    (change)="onFertilizerChange(control)"
-                  />
-                  <span>{{ control.fertilizer.name }}</span>
-                </label>
-                <div class="quantity-control">
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    [disabled]="!control.selected.value"
-                    [formControl]="control.quantity"
-                    [attr.aria-label]="'Quantity for ' + control.fertilizer.name"
-                    placeholder="0.00"
-                  />
-                  <span class="unit-badge">{{ control.fertilizer.default_unit }}</span>
-                </div>
-              </div>
-            }
-          </div>
-        } @else {
-          <p class="muted">No fertilizers are configured for this farm. This entry will record no fertilizer.</p>
-        }
-      </fieldset>
 
-      <label>
-        Notes <span class="optional-label">optional</span>
-        <textarea formControlName="notes" rows="3" placeholder="Add a note about today's work"></textarea>
-      </label>
-      <button class="button button-primary button-wide" type="submit" [disabled]="busy">
-        {{ busy ? 'Saving…' : 'Save daily entry' }}
-      </button>
-    </form>
+        <div class="entry-selection-grid">
+          <fieldset class="choice-group">
+            <legend class="choice-heading">
+              <span>Select chunks</span>
+              <button
+                class="select-all-toggle"
+                type="button"
+                [attr.aria-pressed]="allChunksSelected()"
+                (click)="toggleAllChunks()"
+              >
+                {{ allChunksSelected() ? 'Clear' : 'All' }}
+              </button>
+            </legend>
+            <div class="plot-grid">
+              @for (plot of plots(); track plot.id) {
+                <label class="plot-toggle" [class.selected]="plotSelection()[plot.id].value">
+                  <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="refreshFormState()" />
+                  <span>{{ plot.plot_code | smartTitleCase:'uppercase' }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset class="choice-group">
+            <legend class="choice-heading">
+              <span>Select fertilizers used</span>
+            </legend>
+            @if (fertilizerControls().length) {
+              <div class="fertilizer-list">
+                @for (control of fertilizerControls(); track control.fertilizer.id) {
+                  <div class="fertilizer-row" [class.selected]="control.selected.value">
+                    <label class="fertilizer-select">
+                      <input
+                        type="checkbox"
+                        [formControl]="control.selected"
+                        (change)="onFertilizerChange()"
+                      />
+                      <span>{{ control.fertilizer.name | smartTitleCase }}</span>
+                    </label>
+                    <div class="quantity-control">
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        appDigitsOnly
+                        [allowDecimal]="true"
+                        [disabled]="!control.selected.value"
+                        [formControl]="control.quantity"
+                        (input)="refreshFormState()"
+                        [attr.aria-label]="'Quantity for ' + control.fertilizer.name"
+                        placeholder="0.00"
+                      />
+                      <select
+                        [formControl]="control.unit"
+                        [disabled]="!control.selected.value"
+                        [attr.aria-label]="'Unit for ' + control.fertilizer.name"
+                      >
+                        <option value="kg">kg</option>
+                        <option value="liter">L</option>
+                        <option value="bag">bag</option>
+                      </select>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="muted">No fertilizers are configured. Add a fertilizer before recording an entry.</p>
+            }
+          </fieldset>
+        </div>
+
+        <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
+          {{ busy() ? 'Saving…' : 'Save Entry' }}
+        </button>
+      </form>
+    }
   }
 </section>

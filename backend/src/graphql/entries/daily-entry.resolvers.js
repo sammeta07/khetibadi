@@ -1,8 +1,9 @@
-import { requireFarmMember } from '../../authorization/guards.js';
+import { requireFarmLeader } from '../../authorization/guards.js';
 import { pool } from '../../config/db.js';
 import { withTransaction } from '../shared/transaction.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
+import { normalizeLower } from '../../utils/sanitize.js';
 
 function validatedQuantity(value) {
   const quantity = Number(value);
@@ -17,21 +18,15 @@ function validatedQuantity(value) {
   return quantity;
 }
 
-function validatedNotes(notes) {
-  return notes == null || notes.trim() === ''
-    ? null
-    : requiredText(notes, 'Notes', 1000);
-}
-
 export const dailyEntryResolvers = {
   Mutation: {
     saveDailyFertilizerEntries: async (
       _,
-      { farmId, entryDate, chunkIds, items, notes },
+      { farmId, entryDate, chunkIds, items },
       context,
     ) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmMember(context, id);
+      const user = requireFarmLeader(context, id);
       if (!isValidDate(entryDate)) {
         throw fail('Enter a valid entry date.');
       }
@@ -46,14 +41,12 @@ export const dailyEntryResolvers = {
           quantity: validatedQuantity(item.quantity),
           unit: item.unit == null || item.unit.trim() === ''
             ? 'kg'
-            : requiredText(item.unit, 'Unit', 20),
+            : requiredText(normalizeLower(item.unit), 'Unit', 20),
         };
       });
       if (new Set(selectedItems.map((item) => item.fertilizerId)).size !== selectedItems.length) {
         throw fail('Each fertilizer can only be entered once per submission.');
       }
-      const entryNotes = validatedNotes(notes);
-
       await withTransaction(async (client) => {
         const chunks = await client.query(
           'SELECT id FROM plots WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])',
@@ -66,10 +59,10 @@ export const dailyEntryResolvers = {
         if (selectedItems.length === 0) {
           await client.query(
             `INSERT INTO daily_fertilizer_entries
-               (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit, notes)
-             SELECT $1, selected.chunk_id, NULL, $2, $3, 0, 'kg', $4
-             FROM unnest($5::int[]) AS selected(chunk_id)`,
-            [id, user.id, entryDate, entryNotes, selectedChunkIds],
+               (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
+             SELECT $1, selected.chunk_id, NULL, $2, $3, 0, 'kg'
+             FROM unnest($4::int[]) AS selected(chunk_id)`,
+            [id, user.id, entryDate, selectedChunkIds],
           );
           return;
         }
@@ -84,17 +77,16 @@ export const dailyEntryResolvers = {
         }
         await client.query(
           `INSERT INTO daily_fertilizer_entries
-             (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit, notes)
+             (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
            SELECT $1, chunk.chunk_id, fertilizer.fertilizer_id, $2, $3,
-                  fertilizer.quantity, fertilizer.unit, $4
-           FROM unnest($5::int[]) AS chunk(chunk_id)
-           CROSS JOIN unnest($6::int[], $7::numeric[], $8::text[])
+                  fertilizer.quantity, fertilizer.unit
+           FROM unnest($4::int[]) AS chunk(chunk_id)
+           CROSS JOIN unnest($5::int[], $6::numeric[], $7::text[])
              AS fertilizer(fertilizer_id, quantity, unit)`,
           [
             id,
             user.id,
             entryDate,
-            entryNotes,
             selectedChunkIds,
             fertilizerIds,
             selectedItems.map((item) => item.quantity),
@@ -107,11 +99,11 @@ export const dailyEntryResolvers = {
 
     updateDailyFertilizerEntry: async (
       _,
-      { farmId, entryId, chunkId, fertilizerId, entryDate, quantity, unit, notes },
+      { farmId, entryId, chunkId, fertilizerId, entryDate, quantity, unit },
       context,
     ) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmMember(context, id);
+      requireFarmLeader(context, id);
       const entry = positiveId(entryId, 'Entry ID');
       const chunk = positiveId(chunkId, 'Chunk ID');
       const fertilizer = fertilizerId == null ? null : positiveId(fertilizerId, 'Fertilizer ID');
@@ -126,9 +118,7 @@ export const dailyEntryResolvers = {
         ? 'kg'
         : unit == null || unit.trim() === ''
           ? 'kg'
-          : requiredText(unit, 'Unit', 20);
-      const entryNotes = validatedNotes(notes);
-
+          : requiredText(normalizeLower(unit), 'Unit', 20);
       await withTransaction(async (client) => {
         const selectedChunk = await client.query(
           'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
@@ -149,9 +139,9 @@ export const dailyEntryResolvers = {
         const updated = await client.query(
           `UPDATE daily_fertilizer_entries
            SET chunk_id = $3, fertilizer_id = $4, entry_date = $5,
-               quantity = $6, unit = $7, notes = $8
+               quantity = $6, unit = $7
            WHERE id = $1 AND farm_id = $2`,
-          [entry, id, chunk, fertilizer, entryDate, amount, normalizedUnit, entryNotes],
+          [entry, id, chunk, fertilizer, entryDate, amount, normalizedUnit],
         );
         if (updated.rowCount === 0) {
           throw fail('Entry was not found for this farm.', 'NOT_FOUND');
@@ -162,7 +152,7 @@ export const dailyEntryResolvers = {
 
     deleteDailyFertilizerEntry: async (_, { farmId, entryId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmMember(context, id);
+      requireFarmLeader(context, id);
       const entry = positiveId(entryId, 'Entry ID');
       const result = await pool.query(
         'DELETE FROM daily_fertilizer_entries WHERE id = $1 AND farm_id = $2',

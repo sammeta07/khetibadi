@@ -4,6 +4,8 @@ import { AppUser, Farm, FarmOption } from '../../shared/models/domain.models';
 const USER_STORAGE_KEY = 'khetibadi-user';
 const FARM_STORAGE_KEY = 'khetibadi-active-farm';
 const TOKEN_STORAGE_KEY = 'khetibadi-access-token';
+const REMEMBER_ME_STORAGE_KEY = 'khetibadi-remember-me';
+const REMEMBERED_LOGIN_KEY = 'khetibadi-remembered-login';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -30,6 +32,7 @@ const isAppUser = (value: unknown): value is AppUser =>
 
 @Injectable({ providedIn: 'root' })
 export class AuthStateService {
+  private rememberUser = localStorage.getItem(REMEMBER_ME_STORAGE_KEY) === 'true';
   private readonly userState = signal(this.restoreUser());
   private readonly activeFarmIdState = signal(localStorage.getItem(FARM_STORAGE_KEY) ?? '');
 
@@ -62,17 +65,38 @@ export class AuthStateService {
   readonly isOwner = computed(() => Boolean(this.userState()?.ownedFarms.length));
   registrationMobile = '';
 
-  setUser(user: AppUser): void {
-    sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  get rememberMe(): boolean {
+    return this.rememberUser;
+  }
+
+  get rememberedLogin(): string {
+    return localStorage.getItem(REMEMBERED_LOGIN_KEY) ?? '';
+  }
+
+  rememberLogin(login: string): void {
+    localStorage.setItem(REMEMBERED_LOGIN_KEY, login);
+    localStorage.setItem(REMEMBER_ME_STORAGE_KEY, 'true');
+    this.rememberUser = true;
+  }
+
+  clearRememberedLogin(): void {
+    localStorage.removeItem(REMEMBERED_LOGIN_KEY);
+    localStorage.removeItem(REMEMBER_ME_STORAGE_KEY);
+    this.rememberUser = false;
+  }
+
+  setUser(user: AppUser, remember = this.rememberUser): void {
+    this.storeAuthValue(USER_STORAGE_KEY, JSON.stringify(user), remember);
     this.userState.set(user);
   }
 
-  setAccessToken(token: string): void {
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+  setAccessToken(token: string, remember = this.rememberUser): void {
+    this.storeAuthValue(TOKEN_STORAGE_KEY, token.trim(), remember);
   }
 
   get accessToken(): string {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? '';
+    const storage = this.rememberUser ? localStorage : sessionStorage;
+    return storage.getItem(TOKEN_STORAGE_KEY) ?? '';
   }
 
   setActiveFarmId(farmId: string): void {
@@ -91,6 +115,8 @@ export class AuthStateService {
   clear(): void {
     sessionStorage.removeItem(USER_STORAGE_KEY);
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(FARM_STORAGE_KEY);
     this.userState.set(null);
     this.activeFarmIdState.set('');
@@ -98,9 +124,11 @@ export class AuthStateService {
   }
 
   private restoreUser(): AppUser | null {
-    const storedUser = sessionStorage.getItem(USER_STORAGE_KEY);
-    if (!storedUser || !sessionStorage.getItem(TOKEN_STORAGE_KEY)) {
-      sessionStorage.removeItem(USER_STORAGE_KEY);
+    const storage = this.rememberUser ? localStorage : sessionStorage;
+    const storedUser = storage.getItem(USER_STORAGE_KEY);
+    if (!storedUser || !storage.getItem(TOKEN_STORAGE_KEY)) {
+      storage.removeItem(USER_STORAGE_KEY);
+      storage.removeItem(TOKEN_STORAGE_KEY);
       return null;
     }
 
@@ -112,9 +140,24 @@ export class AuthStateService {
       throw new Error('Stored account data has an invalid format.');
     } catch (error) {
       console.error('Could not restore the saved account; clearing local account state.', error);
-      sessionStorage.removeItem(USER_STORAGE_KEY);
+      storage.removeItem(USER_STORAGE_KEY);
+      storage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem(FARM_STORAGE_KEY);
       return null;
     }
+  }
+
+  private storeAuthValue(key: string, value: string, remember: boolean): void {
+    const storage = remember ? localStorage : sessionStorage;
+    const otherStorage = remember ? sessionStorage : localStorage;
+    otherStorage.removeItem(USER_STORAGE_KEY);
+    otherStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (remember) {
+      localStorage.setItem(REMEMBER_ME_STORAGE_KEY, 'true');
+    } else {
+      localStorage.removeItem(REMEMBER_ME_STORAGE_KEY);
+    }
+    storage.setItem(key, value);
+    this.rememberUser = remember;
   }
 }
