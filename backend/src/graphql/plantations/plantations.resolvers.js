@@ -1,13 +1,13 @@
 import { pool } from '../../config/db.js';
 import {
-  requireFarmLeader,
+  requireFarmSupervisor,
   requireFarmMember,
 } from '../../authorization/guards.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
 import { normalizeLower } from '../../utils/sanitize.js';
 
-const yieldUnits = new Set(['kg', 'quintal', 'pieces', 'crates']);
+const yieldUnits = new Set(['kg', 'quintal', 'ton', 'litre', 'pieces', 'crates']);
 
 function validatePlantationInput(input) {
   const plantName = requiredText(normalizeLower(input.plantName), 'Plant name', 100);
@@ -30,7 +30,7 @@ function validatePlantationInput(input) {
     throw fail('Expected yield must be non-negative with at most two decimal places.');
   }
   if (!yieldUnits.has(expectedYieldUnit)) {
-    throw fail('Expected yield unit must be kg, quintal, pieces, or crates.');
+    throw fail('Expected yield unit must be kg, quintal, ton, litre, pieces, or crates.');
   }
   if (plantedDate !== null && !isValidDate(plantedDate)) {
     throw fail('Enter a valid planted date.');
@@ -94,7 +94,7 @@ export const plantationResolvers = {
   Mutation: {
     addChunkPlantation: async (_, { farmId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeader(context, id);
+      const user = requireFarmSupervisor(context, id);
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
         'SELECT id FROM plots WHERE id = $1 AND farm_id = $2 AND is_active = TRUE',
@@ -128,7 +128,7 @@ export const plantationResolvers = {
 
     updateChunkPlantation: async (_, { farmId, plantationId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeader(context, id);
+      requireFarmSupervisor(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
@@ -166,7 +166,7 @@ export const plantationResolvers = {
 
     deleteChunkPlantation: async (_, { farmId, plantationId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeader(context, id);
+      requireFarmSupervisor(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const deleted = await pool.query(
         'DELETE FROM chunk_plantations WHERE farm_id = $1 AND id = $2',

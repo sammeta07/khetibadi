@@ -1,7 +1,7 @@
 export const rolesTypeDefs = `
   enum FarmRole {
     OWNER
-    LEADER
+    SUPERVISOR
     WORKER
   }
 

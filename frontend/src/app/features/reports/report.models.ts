@@ -6,9 +6,9 @@ export interface PlantationReportRow {
   chunk_id: string;
   farm_id: string;
   plant_name: string;
-  plant_category: 'TREE' | 'PLANT' | 'CROP';
+  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
   plant_count: number;
-  expected_yield_type: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expected_yield_type: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expected_yield_qty: number;
   expected_yield_unit: string;
   planted_date: string | null;
@@ -34,7 +34,6 @@ export interface GroupedDailyReportRow {
   chunk_code: string;
   fertilizers: Array<{
     name: string;
-    quantity: number;
     unit: string;
     isNoFertilizer: boolean;
   }>;
@@ -79,13 +78,9 @@ export function groupDailyReportRows(rows: ReportRow[]): GroupedDailyReportRow[]
     const name = fertilizerName || 'No Fertilizer';
     const unit = row.unit.trim() || 'kg';
     const fertilizerKey = `${hasFertilizer ? name.toLowerCase() : ''}\u0000${unit.toLowerCase()}`;
-    const fertilizer = group.fertilizers.get(fertilizerKey);
-    if (fertilizer) {
-      fertilizer.quantity += Number(row.quantity);
-    } else {
+    if (!group.fertilizers.has(fertilizerKey)) {
       group.fertilizers.set(fertilizerKey, {
         name,
-        quantity: Number(row.quantity),
         unit,
         isNoFertilizer: !hasFertilizer,
       });

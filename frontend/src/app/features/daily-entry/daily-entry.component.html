@@ -1,8 +1,8 @@
 <section class="panel daily-entry-panel">
   @if (!canEdit()) {
     <app-empty-state
-      title="Leader access required"
-      subtitle="Only a Leader assigned to this farm can record daily entries."
+      title="Supervisor access required"
+      subtitle="Only a Supervisor assigned to this farm can record daily entries."
       badge="Access"
     />
   } @else {
@@ -67,28 +67,6 @@
                       />
                       <span>{{ control.fertilizer.name | smartTitleCase }}</span>
                     </label>
-                    <div class="quantity-control">
-                      <input
-                        type="text"
-                        inputmode="decimal"
-                        appDigitsOnly
-                        [allowDecimal]="true"
-                        [disabled]="!control.selected.value"
-                        [formControl]="control.quantity"
-                        (input)="refreshFormState()"
-                        [attr.aria-label]="'Quantity for ' + control.fertilizer.name"
-                        placeholder="Qty"
-                      />
-                      <select
-                        [formControl]="control.unit"
-                        [disabled]="!control.selected.value"
-                        [attr.aria-label]="'Unit for ' + control.fertilizer.name"
-                      >
-                        <option value="kg">kg</option>
-                        <option value="liter">L</option>
-                        <option value="bag">bag</option>
-                      </select>
-                    </div>
                   </div>
                 }
               </div>
@@ -105,9 +83,6 @@
         <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
           {{ busy() ? 'Saving…' : 'Save Entry' }}
         </button>
-        @if (!busy() && !canSave()) {
-          <p class="entry-save-hint">{{ saveHint() }}</p>
-        }
       </form>
     }
   }

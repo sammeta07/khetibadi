@@ -8,27 +8,27 @@ import { LowerCasePipe } from '@angular/common';
 import { DashboardService } from './dashboard.service';
 
 @Component({
-  selector: 'app-invite-leader-modal',
+  selector: 'app-invite-supervisor-modal',
   standalone: true,
   imports: [ReactiveFormsModule, NormalizeTextDirective, SmartTitleCasePipe, LowerCasePipe],
   template: `
     <div class="modal-backdrop" role="presentation" (click)="close()">
-      <section class="bottom-sheet invite-sheet" role="dialog" aria-modal="true" aria-label="Invite leader" (click)="$event.stopPropagation()">
+      <section class="bottom-sheet invite-sheet" role="dialog" aria-modal="true" aria-label="Invite Supervisor" (click)="$event.stopPropagation()">
         <header>
           <div>
-            <p class="eyebrow">Invite Leader</p>
+            <p class="eyebrow">Invite Supervisor</p>
             <h2>{{ farm?.farm_name | smartTitleCase }}</h2>
           </div>
           <button class="modal-close" type="button" aria-label="Close" (click)="close()">×</button>
         </header>
-        <form [formGroup]="form" (ngSubmit)="submit()" class="invite-form">
+        <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
           <label>
-            <span>Leader email</span>
-            <input formControlName="email" appNormalizeText type="email" placeholder="leader@example.com" />
+            <span>Supervisor email</span>
+            <input formControlName="email" appNormalizeText type="email" placeholder="supervisor@example.com" />
           </label>
           <label>
             <span>Role</span>
-            <input class="role-field" value="LEADER" readonly />
+            <input class="role-field" value="SUPERVISOR" readonly />
           </label>
           <button class="button button-primary button-wide" type="submit" [disabled]="busy">Send Invitation</button>
         </form>
@@ -50,7 +50,7 @@ import { DashboardService } from './dashboard.service';
   `,
   styleUrl: './dashboard-modal.component.scss',
 })
-export class InviteLeaderModalComponent implements OnInit {
+export class InviteSupervisorModalComponent implements OnInit {
   @Input({ required: true }) farm!: Farm;
   @Output() closed = new EventEmitter<void>();
 
@@ -79,8 +79,8 @@ export class InviteLeaderModalComponent implements OnInit {
     }
     this.busy = true;
     try {
-      await this.dashboard.inviteLeader(this.farm.id, this.form.controls.email.value);
-      this.notifications.success('Leader invitation sent.');
+      await this.dashboard.inviteSupervisor(this.farm.id, this.form.controls.email.value);
+      this.notifications.success('Supervisor invitation sent.');
       this.form.reset();
       await this.loadInvitations();
     } catch (error) {

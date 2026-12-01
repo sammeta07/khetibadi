@@ -1,5 +1,6 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -7,12 +8,12 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
-import { InviteLeaderModalComponent } from './invite-leader-modal.component';
+import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 
 interface FarmCardStats {
   chunksCount: number;
-  activeLeaderCount: number;
+  activeSupervisorCount: number;
 }
 
 @Component({
@@ -21,7 +22,7 @@ interface FarmCardStats {
   imports: [
     AddFarmModalComponent,
     EmptyStateComponent,
-    InviteLeaderModalComponent,
+    InviteSupervisorModalComponent,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
   ],
@@ -33,6 +34,7 @@ export class DashboardComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
 
   protected pendingInvitations: FarmInvitation[] = [];
@@ -45,6 +47,19 @@ export class DashboardComponent implements OnInit {
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
   async ngOnInit(): Promise<void> {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const requestedTab = params.get('tab');
+      this.activeTab =
+        requestedTab === 'managed'
+          ? 'managed'
+          : requestedTab === 'invites'
+            ? 'invitations'
+            : 'owned';
+      const canonicalTab = this.activeTab === 'owned' ? 'farms' : this.activeTab === 'invitations' ? 'invites' : 'managed';
+      if (requestedTab !== canonicalTab) {
+        void this.updateTabInUrl(canonicalTab);
+      }
+    });
     await this.loadDashboard();
   }
 
@@ -56,8 +71,9 @@ export class DashboardComponent implements OnInit {
     return this.authState.user()?.managedFarms ?? [];
   }
 
-  protected selectTab(tab: 'owned' | 'managed' | 'invitations'): void {
+  protected async selectTab(tab: 'owned' | 'managed' | 'invitations'): Promise<void> {
     this.activeTab = tab;
+    await this.updateTabInUrl(tab === 'owned' ? 'farms' : tab === 'invitations' ? 'invites' : 'managed');
   }
 
   protected async loadDashboard(): Promise<void> {
@@ -122,7 +138,7 @@ export class DashboardComponent implements OnInit {
       await this.dashboardService.respondToInvitation(invitation.id, accept, token);
       this.pendingInvitations = this.pendingInvitations.filter((item) => item.id !== invitation.id);
       if (accept) {
-        this.activeTab = 'managed';
+        await this.selectTab('managed');
       }
       this.notifications.success(accept ? 'Invitation accepted.' : 'Invitation rejected.');
       if (invitation.id === this.invitationId) {
@@ -137,6 +153,15 @@ export class DashboardComponent implements OnInit {
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not respond to invitation.');
     }
+  }
+
+  private updateTabInUrl(tab: 'farms' | 'managed' | 'invites'): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
 }

@@ -17,7 +17,7 @@ export const ownerGuard: CanActivateFn = () => {
 export const managedFarmGuard: CanActivateFn = () => {
   const auth = inject(AuthStateService);
   const router = inject(Router);
-  return auth.activeFarm()?.role === 'Owner' || auth.activeFarm()?.role === 'Leader'
+  return auth.activeFarm()?.role === 'Owner' || auth.activeFarm()?.role === 'Supervisor'
     ? true
     : router.createUrlTree(['/dashboard']);
 };

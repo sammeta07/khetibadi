@@ -61,7 +61,7 @@ export class FarmSetupService {
           user_id: string;
           name: string;
           email: string | null;
-          role: 'OWNER' | 'LEADER' | 'WORKER';
+          role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
           is_active: boolean;
         }>;
       };

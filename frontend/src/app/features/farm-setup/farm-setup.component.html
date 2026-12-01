@@ -2,7 +2,7 @@
   <header class="setup-header">
     <div>
       <p class="eyebrow">Owner onboarding</p>
-      <h2>{{ farm ? 'Invite farm leader' : 'Register a farm' }}</h2>
+      <h2>{{ farm ? 'Invite farm supervisor' : 'Register a farm' }}</h2>
     </div>
     <span class="role-badge">{{ farm ? 'Step 2 of 2' : 'Step 1 of 2' }}</span>
   </header>
@@ -71,7 +71,7 @@
             formControlName="email"
             appNormalizeText
             type="email"
-            placeholder="Enter leader's registered email"
+            placeholder="Enter supervisor's registered email"
             maxlength="150"
           />
           <button class="button button-secondary" type="submit" [disabled]="busy">
@@ -79,7 +79,7 @@
           </button>
         </form>
         <p class="field-hint">
-          The invited leader will set up chunks, crops, fertilizers, and daily entries once they accept.
+          The invited supervisor will set up chunks, crops, fertilizers, and daily entries once they accept.
         </p>
 
         <div class="worker-list">
@@ -107,7 +107,7 @@
           }
           @if (!masterData?.workers?.length) {
             <app-empty-state
-              title="No leaders invited yet"
+              title="No supervisors invited yet"
               subtitle="Send an invitation above or finish setup and invite later from your dashboard."
               [compact]="true"
             />
@@ -123,9 +123,9 @@
 
       <app-confirm-dialog
         [open]="pendingWorkerRemoval !== null"
-        title="Remove leader from this farm?"
+        title="Remove supervisor from this farm?"
         [message]="pendingWorkerRemoval ? 'Pause access for ' + pendingWorkerRemoval.name + ' on this farm. Previous entries remain in reports.' : ''"
-        confirmLabel="Remove leader"
+        confirmLabel="Remove supervisor"
         (confirmed)="confirmWorkerRemoval()"
         (cancelled)="cancelWorkerRemoval()"
       ></app-confirm-dialog>

@@ -1,10 +1,22 @@
 import { Injectable, inject } from '@angular/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
+import { environment } from '../../../../environments/environment';
 import { GoogleLoginResponse, LoginResponse, RegisterAccountResponse } from './login.models';
 
-const GOOGLE_WEB_CLIENT_ID =
-  '1038046003737-t0oo8iagjf6d39g68k2t1quqoepuefts.apps.googleusercontent.com';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function extractGoogleIdToken(value: unknown): string | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const authentication = isRecord(value['authentication']) ? value['authentication'] : null;
+  const idToken = authentication?.['idToken'] ?? value['idToken'];
+  return typeof idToken === 'string' && idToken.trim() ? idToken : null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class LoginService {
@@ -13,7 +25,7 @@ export class LoginService {
 
   initializeGoogleAuth(): Promise<void> {
     this.googleAuthInitialization ??= SocialLogin.initialize({
-      google: { webClientId: GOOGLE_WEB_CLIENT_ID, mode: 'online' },
+      google: { webClientId: environment.googleClientId, mode: 'online' },
     }).catch((error: unknown) => {
       this.googleAuthInitialization = undefined;
       throw error;
@@ -64,8 +76,11 @@ export class LoginService {
 
   async loginWithGoogle(): Promise<GoogleLoginResponse> {
     await this.initializeGoogleAuth();
-    const result = await SocialLogin.login({ provider: 'google', options: {} });
-    const idToken = 'idToken' in result.result ? result.result.idToken : null;
+    const result = await SocialLogin.login({
+      provider: 'google',
+      options: { scopes: ['profile', 'email'] },
+    });
+    const idToken = extractGoogleIdToken(result.result) ?? extractGoogleIdToken(result);
     if (typeof idToken !== 'string' || !idToken.trim()) {
       throw new Error('Google did not return a sign-in token. Please try again.');
     }

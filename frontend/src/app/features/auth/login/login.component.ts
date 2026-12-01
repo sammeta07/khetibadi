@@ -5,7 +5,6 @@ import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { AutofocusDirective } from '../../../shared/directives/autofocus.directive';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/domain.models';
@@ -14,7 +13,7 @@ import { LoginService } from './login.service';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, AutofocusDirective, DigitsOnlyDirective, NormalizeTextDirective],
+  imports: [ReactiveFormsModule, DigitsOnlyDirective, NormalizeTextDirective],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -152,11 +151,9 @@ export class LoginComponent implements OnInit {
       await this.applyAuthenticatedUser(loginWithGoogle.token, loginWithGoogle.user);
       this.notifications.success('Signed in with Google successfully.');
     } catch (error) {
-      const message =
+      console.error('Google sign-in failed.', error);
+      this.errorMessage =
         error instanceof Error ? error.message : 'Google sign-in failed. Please try again.';
-      this.errorMessage = /cancel|dismiss/i.test(message)
-        ? 'Google sign-in was cancelled.'
-        : message;
     } finally {
       this.isGoogleLoading = false;
     }

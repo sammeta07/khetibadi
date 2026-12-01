@@ -49,8 +49,8 @@ async function loadFarmRoles(userId) {
     ownedFarmIds: new Set(
       [...farmRoles].filter(([, roles]) => roles.has('OWNER')).map(([id]) => id),
     ),
-    leaderFarmIds: new Set(
-      [...farmRoles].filter(([, roles]) => roles.has('LEADER')).map(([id]) => id),
+    supervisorFarmIds: new Set(
+      [...farmRoles].filter(([, roles]) => roles.has('SUPERVISOR')).map(([id]) => id),
     ),
     workerFarmIds: new Set(
       [...farmRoles].filter(([, roles]) => roles.has('WORKER')).map(([id]) => id),
@@ -72,7 +72,7 @@ export function createGraphQLContextFactory({
       identity: null,
       farmRoles: new Map(),
       ownedFarmIds: new Set(),
-      leaderFarmIds: new Set(),
+      supervisorFarmIds: new Set(),
       workerFarmIds: new Set(),
     };
     if (authorization === undefined) {

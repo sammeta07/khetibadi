@@ -15,7 +15,7 @@
   <section class="workspace-panel">
     <app-empty-state
       title="Restricted Access"
-      subtitle="This workspace is available to farm owners and leaders. Contact the farm owner for access."
+      subtitle="This workspace is available to farm owners and supervisors. Contact the farm owner for access."
       badge="Access"
       actionLabel="Back to Dashboard"
       (action)="navigateToDashboard()"
@@ -55,7 +55,7 @@
           <article class="summary-card"><span>Total Chunks</span><strong>{{ chunks().length }}</strong></article>
           <article class="summary-card"><span>Total Trees / Plants</span><strong>{{ totalPlants() }}</strong></article>
           <article class="summary-card"><span>Expected Yield</span><strong>{{ expectedYieldSummary() }}</strong></article>
-          <article class="summary-card"><span>Active Leaders</span><strong>{{ activeLeaderCount() }}</strong></article>
+          <article class="summary-card"><span>Active Supervisors</span><strong>{{ activeSupervisorCount() }}</strong></article>
         </div>
         <h2>Chunks &amp; Crops</h2>
         @if (chunks().length) {
@@ -89,18 +89,18 @@
         } @else {
           <app-empty-state
             title="No chunks configured"
-            subtitle="Ask a farm leader to set up chunks and crops for this farm."
+            subtitle="Ask a farm supervisor to set up chunks and crops for this farm."
             [compact]="true"
           />
         }
       </section>
     }
 
-    @if (role() === 'LEADER' && activeTab() === 'daily') {
+    @if (role() === 'SUPERVISOR' && activeTab() === 'daily') {
       <app-daily-entry />
     }
 
-    @if (role() === 'LEADER' && activeTab() === 'chunks') {
+    @if (role() === 'SUPERVISOR' && activeTab() === 'chunks') {
       <section class="workspace-panel chunks-panel">
         <form class="quick-add-form" (submit)="addChunks($event)">
           <label>
@@ -125,26 +125,40 @@
         @if (activeChunks().length) {
           <div class="chunk-grid">
             @for (chunk of activeChunks(); track chunk.id) {
+              @let chunkPlantations = plantationsFor(chunk.id);
               <article class="chunk-card">
                 <div class="chunk-card-heading">
                   <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                  <button class="workspace-button secondary-button" type="button" (click)="openPlantationForm(chunk.id)">+ Add Plantation</button>
+                  @if (chunkPlantations.length) {
+                    <span class="crop-count-badge">
+                      {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
+                    </span>
+                  }
                 </div>
                 <div class="chunk-card-content">
-                  @if (plantationsFor(chunk.id).length) {
-                    @for (plantation of plantationsFor(chunk.id); track plantation.id) {
-                      <button class="plantation-summary plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
+                  @if (chunkPlantations.length) {
+                    @for (plantation of chunkPlantations; track plantation.id) {
+                      <button class="plantation-entry plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
                         <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
                         <span class="plantation-detail-pills">
                           <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
-                          <span class="plantation-pill">{{ plantation.expected_yield_qty }}</span>
+                          <span class="plantation-pill">
+                            {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
+                          </span>
                         </span>
                       </button>
                     }
                   } @else {
-                    <p class="muted">No crops recorded yet</p>
+                    <p class="chunk-empty">No crops recorded yet</p>
                   }
                 </div>
+                <button
+                  class="workspace-button secondary-button chunk-add-plantation"
+                  type="button"
+                  (click)="openPlantationForm(chunk.id)"
+                >
+                  + Add Plantation
+                </button>
               </article>
             }
           </div>
@@ -158,7 +172,7 @@
       </section>
     }
 
-    @if (role() === 'LEADER' && activeTab() === 'fertilizers') {
+    @if (role() === 'SUPERVISOR' && activeTab() === 'fertilizers') {
       <section class="workspace-panel fertilizers-panel">
         <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
           <label>
@@ -235,32 +249,74 @@
         <button class="workspace-button secondary-button" type="button" (click)="closePlantationForm()">Close</button>
       </div>
       <form class="plantation-form" [formGroup]="plantationForm" (ngSubmit)="savePlantation()">
-        <label>Plant / Tree Name<input formControlName="plantName" appNormalizeText required /></label>
-        <label>Category
-          <select formControlName="plantCategory">
-            <option value="TREE">Tree</option>
-            <option value="PLANT">Plant</option>
-            <option value="CROP">Crop</option>
-          </select>
-        </label>
-        <label>Count<input formControlName="plantCount" appDigitsOnly type="number" min="0" step="1" required /></label>
-        <label>Output
-          <select formControlName="expectedYieldType">
-            <option value="FRUIT">Fruit</option>
-            <option value="FLOWER">Flower</option>
-            <option value="VEGETABLE">Vegetable</option>
-            <option value="OTHER">Other</option>
-          </select>
-        </label>
-        <label>Expected quantity<input formControlName="expectedYieldQty" appDigitsOnly type="number" min="0" step="1" required /></label>
-        <label>Unit<input formControlName="expectedYieldUnit" appNormalizeText placeholder="kg, pieces, crates" required /></label>
-        <label>Planted date
-          <span class="plantation-date-trigger">
-            <span>{{ formatPlantedDate(plantationForm.controls.plantedDate.value) }}</span>
-            <span class="calendar-mark" aria-hidden="true">▦</span>
-            <input formControlName="plantedDate" type="date" aria-label="Planted date" />
-          </span>
-        </label>
+      <div class="plantation-fields">
+        <section class="plantation-group-card">
+          <h3 class="plantation-group-title">PLANTATION DETAILS</h3>
+          <div class="plantation-fields-row plantation-details-row">
+            <label>
+              Category
+              <select formControlName="plantCategory">
+                <option value="TREE">Tree</option>
+                <option value="PLANT">Plant</option>
+                <option value="CROP">Crop</option>
+                <option value="HERB">Herb</option>
+              </select>
+            </label>
+            <label>
+              Plant / Tree Name
+              <input formControlName="plantName" appNormalizeText required />
+            </label>
+          </div>
+          <label>
+            Count
+            <input formControlName="plantCount" appDigitsOnly type="number" min="0" step="1" required />
+          </label>
+        </section>
+
+        <section class="plantation-group-card">
+          <h3 class="plantation-group-title">EXPECTED YIELD</h3>
+          <label>
+            Output
+            <select formControlName="expectedYieldType">
+              <option value="FRUIT">Fruit</option>
+              <option value="GRAIN">Grain</option>
+              <option value="FLOWER">Flower</option>
+              <option value="VEGETABLE">Vegetable</option>
+              <option value="TIMBER">Timber</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+          <div class="plantation-fields-row plantation-yield-row">
+            <label>
+              Expected quantity
+              <input formControlName="expectedYieldQty" appDigitsOnly type="number" min="0" step="1" required />
+            </label>
+            <label>
+              Unit
+              <select formControlName="expectedYieldUnit">
+                <option value="kg">kg</option>
+                <option value="quintal">Quintal</option>
+                <option value="ton">Ton</option>
+                <option value="litre">Litre</option>
+                <option value="pieces">Pieces</option>
+                <option value="crates">Crates</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="plantation-group-card timeline-group">
+          <h3 class="plantation-group-title">TIMELINE</h3>
+          <label>
+            Planted date
+            <span class="plantation-date-trigger">
+              <span>{{ formatPlantedDate(plantationForm.controls.plantedDate.value) }}</span>
+              <span class="calendar-mark" aria-hidden="true">▦</span>
+              <input formControlName="plantedDate" type="date" aria-label="Planted date" />
+            </span>
+          </label>
+        </section>
+      </div>
         <div class="dialog-actions">
           <button class="workspace-button secondary-button" type="button" (click)="closePlantationForm()">Cancel</button>
           <button class="workspace-button primary-button" type="submit" [disabled]="busy() || plantationForm.invalid">

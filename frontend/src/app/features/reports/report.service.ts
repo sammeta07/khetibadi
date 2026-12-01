@@ -35,7 +35,7 @@ export class ReportService {
             id chunk_id farm_id plant_name plant_category plant_count
             expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by chunk_code
           }
-          dailyEntries { id entry_date chunk_code fertilizer_name quantity unit entered_by }
+          dailyEntries { id entry_date chunk_code fertilizer_name unit entered_by }
         }
       }`,
       { farmId, fromDate, toDate, chunkId },

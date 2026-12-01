@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   requireAuth,
   requireFarmAccess,
-  requireFarmLeader,
-  requireFarmLeaderOrOwner,
+  requireFarmSupervisor,
+  requireFarmSupervisorOrOwner,
   requireFarmMember,
   requireFarmOwner,
 } from './guards.js';
@@ -22,9 +22,9 @@ test('only owners can change farm ownership settings', () => {
   const context = {
     user,
     ownedFarmIds: new Set([11]),
-    leaderFarmIds: new Set([12]),
+    supervisorFarmIds: new Set([12]),
     workerFarmIds: new Set(),
-    farmRoles: new Map([[11, new Set(['OWNER'])], [12, new Set(['LEADER'])]]),
+    farmRoles: new Map([[11, new Set(['OWNER'])], [12, new Set(['SUPERVISOR'])]]),
   };
 
   assert.equal(requireFarmOwner(context, '11'), user);
@@ -34,32 +34,32 @@ test('only owners can change farm ownership settings', () => {
   );
 });
 
-test('farm managers are distinct from leaders while all active members retain read access', () => {
+test('farm managers are distinct from supervisors while all active members retain read access', () => {
   const context = {
     user,
     ownedFarmIds: new Set([11]),
-    leaderFarmIds: new Set([12]),
+    supervisorFarmIds: new Set([12]),
     workerFarmIds: new Set([13]),
     farmRoles: new Map([
       [11, new Set(['OWNER'])],
-      [12, new Set(['LEADER'])],
+      [12, new Set(['SUPERVISOR'])],
       [13, new Set(['WORKER'])],
     ]),
   };
 
-  assert.equal(requireFarmLeaderOrOwner(context, '11'), user);
-  assert.equal(requireFarmLeaderOrOwner(context, '12'), user);
-  assert.equal(requireFarmLeader(context, '12'), user);
+  assert.equal(requireFarmSupervisorOrOwner(context, '11'), user);
+  assert.equal(requireFarmSupervisorOrOwner(context, '12'), user);
+  assert.equal(requireFarmSupervisor(context, '12'), user);
   assert.throws(
-    () => requireFarmLeader(context, '11'),
+    () => requireFarmSupervisor(context, '11'),
     (error) => error.extensions.code === 'FORBIDDEN',
   );
   assert.throws(
-    () => requireFarmLeaderOrOwner(context, '13'),
+    () => requireFarmSupervisorOrOwner(context, '13'),
     (error) => error.extensions.code === 'FORBIDDEN',
   );
   assert.throws(
-    () => requireFarmLeader(context, '13'),
+    () => requireFarmSupervisor(context, '13'),
     (error) => error.extensions.code === 'FORBIDDEN',
   );
   assert.equal(requireFarmMember(context, '13'), user);

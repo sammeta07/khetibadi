@@ -3,12 +3,15 @@ export const plantationTypeDefs = `
     TREE
     PLANT
     CROP
+    HERB
   }
 
   enum ExpectedYieldType {
     FRUIT
+    GRAIN
     FLOWER
     VEGETABLE
+    TIMBER
     OTHER
   }
 

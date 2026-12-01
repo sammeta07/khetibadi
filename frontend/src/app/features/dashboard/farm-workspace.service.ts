@@ -7,9 +7,9 @@ export interface ChunkPlantation {
   chunk_id: string;
   farm_id: string;
   plant_name: string;
-  plant_category: 'TREE' | 'PLANT' | 'CROP';
+  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
   plant_count: number;
-  expected_yield_type: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expected_yield_type: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expected_yield_qty: number;
   expected_yield_unit: string;
   planted_date: string | null;
@@ -23,7 +23,7 @@ export interface WorkspaceMasterData {
   members: Array<{
     user_id: string;
     name: string;
-    role: 'OWNER' | 'LEADER' | 'WORKER';
+    role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
     is_active: boolean;
   }>;
 }
@@ -31,9 +31,9 @@ export interface WorkspaceMasterData {
 export interface PlantationInput {
   chunkId: string;
   plantName: string;
-  plantCategory: 'TREE' | 'PLANT' | 'CROP';
+  plantCategory: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
   plantCount: number;
-  expectedYieldType: 'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER';
+  expectedYieldType: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expectedYieldQty: number;
   expectedYieldUnit: string;
   plantedDate: string | null;

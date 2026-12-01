@@ -4,7 +4,6 @@ export const reportTypeDefs = `
     entry_date: String!
     chunk_code: String!
     fertilizer_name: String
-    quantity: Float!
     unit: String!
     entered_by: String!
   }

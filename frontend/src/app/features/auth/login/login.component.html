@@ -65,7 +65,7 @@
           {{
             mode === 'login'
               ? 'Sign in with your email, mobile number, or Google.'
-              : 'Owners create farms; leaders join via email invite.'
+              : 'Owners create farms; supervisors accept invitations.'
           }}
         </p>
       </div>
@@ -91,7 +91,6 @@
               <input
                 class="field-input"
                 formControlName="emailOrMobile"
-                appAutofocus
                 appNormalizeText
                 type="text"
                 autocomplete="username"
@@ -138,7 +137,6 @@
               <input
                 class="field-input"
                 formControlName="name"
-                appAutofocus
                 appNormalizeText
                 autocomplete="name"
                 maxlength="100"
@@ -310,7 +308,7 @@
     </section>
 
     <footer class="auth-footer">
-      <span>Built for farm owners &amp; field leaders</span>
+      <span>Built for farm owners &amp; field supervisors</span>
     </footer>
   </div>
 </section>

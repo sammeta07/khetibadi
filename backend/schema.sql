@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS farm_members (
   id SERIAL PRIMARY KEY,
   farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'LEADER', 'WORKER')),
+  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'SUPERVISOR', 'WORKER')),
   invited_by INT REFERENCES users(id) ON DELETE SET NULL,
   joined_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS farm_invitations (
   farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
   invited_by INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   invitee_email VARCHAR(150) NOT NULL,
-  role VARCHAR(16) NOT NULL CHECK (role IN ('LEADER', 'WORKER')),
+  role VARCHAR(16) NOT NULL CHECK (role IN ('SUPERVISOR', 'WORKER')),
   status VARCHAR(16) NOT NULL DEFAULT 'PENDING'
     CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED')),
   token VARCHAR(128) NOT NULL UNIQUE,
@@ -70,10 +70,10 @@ CREATE TABLE IF NOT EXISTS chunk_plantations (
   chunk_id INT NOT NULL REFERENCES plots(id) ON DELETE CASCADE,
   farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
   plant_name VARCHAR(100) NOT NULL,
-  plant_category VARCHAR(16) NOT NULL CHECK (plant_category IN ('TREE', 'PLANT', 'CROP')),
+  plant_category VARCHAR(16) NOT NULL CHECK (plant_category IN ('TREE', 'PLANT', 'CROP', 'HERB')),
   plant_count INT NOT NULL CHECK (plant_count >= 0),
   expected_yield_type VARCHAR(16) NOT NULL
-    CHECK (expected_yield_type IN ('FRUIT', 'FLOWER', 'VEGETABLE', 'OTHER')),
+    CHECK (expected_yield_type IN ('FRUIT', 'GRAIN', 'FLOWER', 'VEGETABLE', 'TIMBER', 'OTHER')),
   expected_yield_qty NUMERIC(12, 2) NOT NULL CHECK (expected_yield_qty >= 0),
   expected_yield_unit VARCHAR(20) NOT NULL,
   planted_date DATE,
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS daily_fertilizer_entries (
   fertilizer_id INT REFERENCES fertilizers(id) ON DELETE SET NULL,
   entered_by INT NOT NULL REFERENCES users(id),
   entry_date DATE NOT NULL DEFAULT CURRENT_DATE,
-  quantity NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  quantity NUMERIC(10, 2),
   unit VARCHAR(20) NOT NULL DEFAULT 'kg',
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

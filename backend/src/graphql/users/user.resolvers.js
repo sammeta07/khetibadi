@@ -15,7 +15,7 @@ export async function loadCurrentUser(user) {
       `SELECT f.id, f.farm_name, f.location, f.total_area::float8 AS total_area
        FROM farm_members fm
        JOIN farms f ON f.id = fm.farm_id
-       WHERE fm.user_id = $1 AND fm.role = 'LEADER' AND fm.is_active = TRUE
+       WHERE fm.user_id = $1 AND fm.role = 'SUPERVISOR' AND fm.is_active = TRUE
        ORDER BY f.id`,
       [user.id],
     ),

@@ -1,7 +1,6 @@
 export const dailyEntryTypeDefs = `
   input EntryItemInput {
     fertilizerId: ID!
-    quantity: Float!
     unit: String
   }
 
@@ -19,7 +18,6 @@ export const dailyEntryTypeDefs = `
       chunkId: ID!
       fertilizerId: ID
       entryDate: String!
-      quantity: Float!
       unit: String
     ): Boolean!
 

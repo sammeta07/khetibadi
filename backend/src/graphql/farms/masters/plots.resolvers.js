@@ -1,4 +1,4 @@
-import { requireFarmLeader } from '../../../authorization/guards.js';
+import { requireFarmSupervisor } from '../../../authorization/guards.js';
 import { pool } from '../../../config/db.js';
 import { withTransaction } from '../../shared/transaction.js';
 import { fail } from '../../shared/errors.js';
@@ -10,7 +10,7 @@ export const plotsResolvers = {
   Mutation: {
     setupFarmMasters: async (_, { farmId, chunkCodes, fertilizers }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeader(context, id);
+      const user = requireFarmSupervisor(context, id);
       const normalizedChunks = [
         ...new Set(chunkCodes.map((code) => requiredText(normalizeLower(code), 'Chunk code', 50))),
       ];
@@ -32,7 +32,7 @@ export const plotsResolvers = {
 
     addChunk: async (_, { farmId, chunkCode, areaSize, notes }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmLeader(context, id);
+      const user = requireFarmSupervisor(context, id);
       const code = requiredText(normalizeLower(chunkCode), 'Chunk code', 50);
       if (
         areaSize != null &&
@@ -59,7 +59,7 @@ export const plotsResolvers = {
     setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const chunk = positiveId(chunkId, 'Chunk ID');
-      requireFarmLeader(context, id);
+      requireFarmSupervisor(context, id);
       const result = await pool.query(
         'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
         [id, chunk, isActive],

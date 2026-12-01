@@ -7,16 +7,17 @@ import { Share } from '@capacitor/share';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { Plot, ReportRow } from '../../shared/models/domain.models';
 import { formatDateForDisplay, formatLocalDate, getMonthStartDate, getTodayDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import {
   groupDailyReportRows,
-  groupFertilizerLogsByDate,
   PlantationReportRow,
 } from './report.models';
 import { ReportService } from './report.service';
+
+type ReportType = 'plantation' | 'fertilizer';
+type ReportAction = `${'download' | 'share'}-${ReportType}`;
 
 @Component({
   selector: 'app-report',
@@ -25,7 +26,6 @@ import { ReportService } from './report.service';
     CommonModule,
     EmptyStateComponent,
     ReactiveFormsModule,
-    SkeletonLoaderComponent,
     SmartTitleCasePipe,
   ],
   templateUrl: './report.component.html',
@@ -39,24 +39,33 @@ export class ReportComponent {
   protected readonly activeFarm = this.authState.activeFarm;
 
   protected readonly filters = new FormGroup({
-    fromDate: new FormControl(this.monthStart(), { nonNullable: true, validators: [Validators.required] }),
-    toDate: new FormControl(this.today(), { nonNullable: true, validators: [Validators.required] }),
+    fromDate: new FormControl(
+      { value: this.monthStart(), disabled: true },
+      { nonNullable: true, validators: [Validators.required] },
+    ),
+    toDate: new FormControl(
+      { value: this.today(), disabled: true },
+      { nonNullable: true, validators: [Validators.required] },
+    ),
     chunkId: new FormControl('', { nonNullable: true }),
   });
   protected readonly plots = signal<Plot[]>([]);
   protected readonly rows = signal<ReportRow[]>([]);
   protected readonly groupedRows = computed(() => groupDailyReportRows(this.rows()));
-  protected readonly fertilizerLogGroups = computed(() => groupFertilizerLogsByDate(this.groupedRows()));
   protected readonly plantations = signal<PlantationReportRow[]>([]);
+  protected readonly plantationLogs = computed(() => this.plantations());
+  protected readonly fertilizerLogs = computed(() => this.rows());
   protected readonly loading = signal(false);
-  protected readonly exporting = signal(false);
+  protected readonly activeActions = signal<ReadonlySet<ReportAction>>(new Set());
   protected readonly errorMessage = signal('');
   protected readonly datePreset = signal<'week' | 'month' | 'year' | 'custom'>('month');
+  protected readonly activeReport = signal<ReportType | null>(null);
   @ViewChild('fromDateInput') private fromDateInput?: ElementRef<HTMLInputElement>;
   private plotsFarmId = '';
   private reportRequestId = 0;
 
   constructor() {
+    this.filters.valueChanges.subscribe(() => void this.loadReport());
     effect(() => {
       const farm = this.authState.activeFarm();
       if (farm) {
@@ -64,7 +73,7 @@ export class ReportComponent {
         this.plotsFarmId = '';
         this.rows.set([]);
         this.plantations.set([]);
-        this.filters.controls.chunkId.reset('');
+        this.filters.controls.chunkId.reset('', { emitEvent: false });
         void this.loadReport();
       }
     });
@@ -80,9 +89,14 @@ export class ReportComponent {
     const requestId = ++this.reportRequestId;
     this.errorMessage.set('');
     if (!requestedFarmId || !fromDate || !toDate || fromDate > toDate) {
+      this.rows.set([]);
+      this.plantations.set([]);
+      this.loading.set(false);
       this.errorMessage.set('Choose a valid date range.');
       return;
     }
+    this.rows.set([]);
+    this.plantations.set([]);
     this.loading.set(true);
     try {
       if (this.plotsFarmId !== requestedFarmId) {
@@ -120,45 +134,42 @@ export class ReportComponent {
     const monday = new Date(today);
     const day = (today.getDay() + 6) % 7;
     monday.setDate(today.getDate() - day);
+    this.setDatePreset('week');
     this.filters.setValue({
       fromDate: this.formatDate(monday),
       toDate: this.today(),
       chunkId: this.filters.controls.chunkId.value,
-    });
-    this.datePreset.set('week');
+    }, { emitEvent: false });
     await this.loadReport();
   }
 
   protected async useThisMonth(): Promise<void> {
+    this.setDatePreset('month');
     this.filters.setValue({
       fromDate: this.monthStart(),
       toDate: this.today(),
       chunkId: this.filters.controls.chunkId.value,
-    });
-    this.datePreset.set('month');
+    }, { emitEvent: false });
     await this.loadReport();
   }
 
   protected async useThisYear(): Promise<void> {
     const today = new Date();
+    this.setDatePreset('year');
     this.filters.setValue({
       fromDate: this.formatDate(new Date(today.getFullYear(), 0, 1)),
       toDate: this.today(),
       chunkId: this.filters.controls.chunkId.value,
-    });
-    this.datePreset.set('year');
+    }, { emitEvent: false });
     await this.loadReport();
   }
 
   protected useCustomDates(): void {
-    this.datePreset.set('custom');
+    this.setDatePreset('custom');
     const input = this.fromDateInput?.nativeElement;
-    input?.closest('.report-filters')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    input?.focus();
-  }
-
-  protected selectCustomDates(): void {
-    this.datePreset.set('custom');
+    input?.closest('.report-filter-fields')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => input?.focus(), 0);
+    void this.loadReport();
   }
 
   protected formatDisplayDate(value: string | null | undefined): string {
@@ -169,123 +180,335 @@ export class ReportComponent {
     return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
   }
 
-  protected async exportPdf(): Promise<void> {
-    const rows = this.rows();
-    const plantations = this.plantations();
-    if (!rows.length && !plantations.length) {
+  protected openReportViewer(report: ReportType): void {
+    if (
+      this.loading() ||
+      !this.hasReportData(report, this.plantationLogs().length, this.groupedRows().length)
+    ) {
       return;
     }
-    this.exporting.set(true);
+    this.activeReport.set(report);
+  }
+
+  protected closeReportViewer(): void {
+    this.activeReport.set(null);
+  }
+
+  protected reportTitle(report: ReportType): string {
+    return report === 'plantation' ? 'Plantation Logs' : 'Fertilizer Logs';
+  }
+
+  protected activeReportCount(): number {
+    return this.activeReport() === 'plantation'
+      ? this.plantationLogs().length
+      : this.activeReport() === 'fertilizer'
+        ? this.groupedRows().length
+        : 0;
+  }
+
+  protected reportViewerMetadata(): string {
+    const { fromDate, toDate } = this.filters.getRawValue();
+    const formattedFrom = this.formatDisplayDate(fromDate);
+    const formattedTo = this.formatDisplayDate(toDate);
+    const fromYear = / (\d{4})$/.exec(formattedFrom)?.[1];
+    const compactFrom = fromYear && fromYear === / (\d{4})$/.exec(formattedTo)?.[1]
+      ? formattedFrom.slice(0, -5)
+      : formattedFrom;
+    return `${this.smartTitleCasePipe.transform(this.farmName)} • ${compactFrom} – ${formattedTo} • ${this.chunkFilterLabel()}`;
+  }
+
+  protected chunkFilterLabel(): string {
+    const chunkId = this.filters.controls.chunkId.value;
+    if (!chunkId) {
+      return 'All chunks';
+    }
+    const chunk = this.plots().find((plot) => plot.id === chunkId);
+    return chunk
+      ? this.smartTitleCasePipe.transform(chunk.plot_code, 'uppercase')
+      : `Chunk ${chunkId}`;
+  }
+
+  protected isActionActive(action: ReportAction): boolean {
+    return this.activeActions().has(action);
+  }
+
+  protected async downloadReport(report: ReportType): Promise<void> {
+    const action: ReportAction = `download-${report}`;
+    const plantations = this.plantationLogs();
+    const fertilizerRows = this.groupedRows();
+    if (
+      this.loading() ||
+      !this.hasReportData(report, plantations.length, fertilizerRows.length) ||
+      !this.startAction(action)
+    ) {
+      return;
+    }
     this.errorMessage.set('');
     try {
-      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-        import('jspdf'),
-        import('jspdf-autotable'),
-      ]);
-      const document = new jsPDF({ orientation: 'portrait' });
-      const margin = 12;
-      if (plantations.length) {
-        document.setFontSize(15);
-        document.text(`${this.smartTitleCasePipe.transform(this.farmName)} - farm report`, margin, 16);
-        document.setFontSize(11);
-        document.text('Plantation log', margin, 23);
-        autoTable(document, {
-          startY: 27,
-          margin: { left: margin, right: margin },
-          head: [['Date / chunk', 'Plantation details']],
-          body: plantations.map((plantation) => {
-            const date = plantation.planted_date
-              ? this.formatDisplayDate(plantation.planted_date)
-              : 'Not recorded';
-            const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
-            const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
-            const category = this.smartTitleCasePipe.transform(plantation.plant_category, 'uppercase');
-            const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type).toLowerCase();
-            return [
-              `${date}\nChunk ${chunk}`,
-              `${plant} (${category})\n${plantation.plant_count} plants\nExpected ${yieldType}: ${this.formatQuantity(plantation.expected_yield_qty)} ${plantation.expected_yield_unit}`,
-            ];
-          }),
-          styles: { fontSize: 10, cellPadding: 3, overflow: 'linebreak', valign: 'middle' },
-          columnStyles: { 0: { cellWidth: 46 } },
-          headStyles: { fillColor: [36, 85, 60], fontSize: 10 },
-        });
+      const { blob, fileName } = await this.createReportPdf(report, plantations, fertilizerRows);
+      if (Capacitor.isNativePlatform()) {
+        const savedPath = await this.savePdfToDocuments(fileName, await this.toBase64(blob));
+        this.notifications.success(`Saved PDF: ${savedPath}`);
+      } else {
+        this.downloadPdfInBrowser(blob, fileName);
+        this.notifications.success('PDF downloaded.');
       }
-      if (rows.length) {
-        if (plantations.length) {
-          document.addPage();
-        }
-        document.setFontSize(15);
-        document.text(`${this.smartTitleCasePipe.transform(this.farmName)} - farm report`, margin, 16);
-        document.setFontSize(11);
-        document.text('Fertilizer log', margin, 23);
-        autoTable(document, {
-          startY: 27,
-          margin: { left: margin, right: margin },
-          head: [['Date / chunk', 'Fertilizers and entered by']],
-          body: this.groupedRows().map((row) => {
-            const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
-            const fertilizers = row.fertilizers.map((fertilizer) => {
-              if (fertilizer.isNoFertilizer) {
-                return 'No Fertilizer';
-              }
-              const name = this.smartTitleCasePipe.transform(fertilizer.name);
-              return `${name} · ${this.formatQuantity(fertilizer.quantity)} ${fertilizer.unit}`;
-            });
-            const enteredBy = row.entered_by
-              .map((name) => this.smartTitleCasePipe.transform(name))
-              .join(', ');
-            return [
-              `${this.formatDisplayDate(row.entry_date)}\nChunk ${chunk}`,
-              `${fertilizers.join('\n')}\nBy ${enteredBy}`,
-            ];
-          }),
-          styles: { fontSize: 10, cellPadding: 3, overflow: 'linebreak', valign: 'middle' },
-          columnStyles: { 0: { cellWidth: 46 } },
-          headStyles: { fillColor: [36, 85, 60], fontSize: 10 },
-        });
-      }
-      await this.shareOrDownload(
-        document.output('blob'),
-        'khetibadi-report.pdf',
-        'application/pdf',
-      );
-      this.notifications.success('PDF report is ready to share.');
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not export the PDF report.');
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not download the PDF report.');
     } finally {
-      this.exporting.set(false);
+      this.finishAction(action);
     }
   }
 
-  private async shareOrDownload(blob: Blob, fileName: string, mimeType: string): Promise<void> {
-    if (Capacitor.isNativePlatform()) {
-      const saved = await Filesystem.writeFile({
-        path: fileName,
-        data: await this.toBase64(blob),
-        directory: Directory.Cache,
-        recursive: true,
-      });
-      await Share.share({
-        title: 'KhetiBadi farm report',
-        text: `${this.farmName} fertilizer report`,
-        url: saved.uri,
-        dialogTitle: 'Share report',
-      });
+  protected async shareReport(report: ReportType): Promise<void> {
+    const action: ReportAction = `share-${report}`;
+    const plantations = this.plantationLogs();
+    const fertilizerRows = this.groupedRows();
+    if (
+      this.loading() ||
+      !this.hasReportData(report, plantations.length, fertilizerRows.length) ||
+      !this.startAction(action)
+    ) {
       return;
+    }
+    this.errorMessage.set('');
+    try {
+      const { blob, fileName } = await this.createReportPdf(report, plantations, fertilizerRows);
+      if (Capacitor.isNativePlatform()) {
+        const saved = await Filesystem.writeFile({
+          path: fileName,
+          data: await this.toBase64(blob),
+          directory: Directory.Cache,
+          recursive: true,
+        });
+        await Share.share({ title: fileName, url: saved.uri });
+        return;
+      }
+
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ title: fileName, files: [file] });
+      } else {
+        this.downloadPdfInBrowser(blob, fileName);
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        this.errorMessage.set(error instanceof Error ? error.message : 'Could not share the PDF report.');
+      }
+    } finally {
+      this.finishAction(action);
+    }
+  }
+
+  private hasReportData(report: ReportType, plantationCount: number, fertilizerCount: number): boolean {
+    return report === 'plantation' ? plantationCount > 0 : fertilizerCount > 0;
+  }
+
+  private startAction(action: ReportAction): boolean {
+    if (this.activeActions().has(action)) {
+      return false;
+    }
+    this.activeActions.update((actions) => new Set(actions).add(action));
+    return true;
+  }
+
+  private finishAction(action: ReportAction): void {
+    this.activeActions.update((actions) => {
+      const next = new Set(actions);
+      next.delete(action);
+      return next;
+    });
+  }
+
+  private async createReportPdf(
+    report: ReportType,
+    plantations: PlantationReportRow[],
+    fertilizerRows: ReturnType<typeof groupDailyReportRows>,
+  ): Promise<{ blob: Blob; fileName: string }> {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
+    const document = new jsPDF({ orientation: report === 'plantation' ? 'landscape' : 'portrait' });
+    const margin = 12;
+    const { fromDate, toDate } = this.filters.getRawValue();
+    const reportTitle = `${this.reportTitle(report)} Report`;
+    const recordCount = report === 'plantation' ? plantations.length : fertilizerRows.length;
+    const period = `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`;
+    const metadata = `Farm: ${this.smartTitleCasePipe.transform(this.farmName)} | Period: ${period} | Chunk: ${this.chunkFilterLabel()} | Total Records: ${recordCount}`;
+    const pageWidth = document.internal.pageSize.getWidth();
+    const pageHeight = document.internal.pageSize.getHeight();
+    const metadataLines = document.splitTextToSize(metadata, pageWidth - margin * 2);
+    const bannerHeight = 24;
+    const metadataHeight = Math.max(12, metadataLines.length * 4 + 5);
+    const tableStartY = bannerHeight + metadataHeight + 6;
+
+    const drawHeader = (): void => {
+      document.setFillColor(27, 67, 50);
+      document.rect(0, 0, pageWidth, bannerHeight, 'F');
+      document.setTextColor(255, 255, 255);
+      document.setFont('helvetica', 'bold');
+      document.setFontSize(15);
+      document.text('KhetiBadi', margin, 10);
+      document.setFontSize(11);
+      document.text(reportTitle, margin, 19);
+
+      document.setFillColor(246, 250, 247);
+      document.rect(0, bannerHeight, pageWidth, metadataHeight, 'F');
+      document.setTextColor(55, 75, 63);
+      document.setFont('helvetica', 'normal');
+      document.setFontSize(8);
+      document.text(metadataLines, margin, bannerHeight + 7);
+    };
+
+    let head: string[];
+    let body: string[][];
+    if (report === 'plantation') {
+      head = ['#', 'Date', 'Chunk', 'Category', 'Plant / Crop', 'Count', 'Expected Yield'];
+      body = plantations.map((plantation, index) => {
+          const date = plantation.planted_date
+            ? this.formatDisplayDate(plantation.planted_date)
+            : 'Not recorded';
+          const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
+          const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
+          const category = this.smartTitleCasePipe.transform(plantation.plant_category);
+          const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type);
+          return [
+            String(index + 1),
+            date,
+            chunk,
+            category,
+            plant,
+            String(plantation.plant_count),
+            `${yieldType}: ${this.formatQuantity(plantation.expected_yield_qty)} ${plantation.expected_yield_unit}`,
+          ];
+      });
+    } else {
+      head = ['#', 'Date', 'Chunk', 'Fertilizers Used (Unit)', 'Recorded By'];
+      body = fertilizerRows.map((row, index) => {
+          const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
+          const fertilizers = row.fertilizers.map((fertilizer) => {
+            if (fertilizer.isNoFertilizer) {
+              return 'No Fertilizer';
+            }
+            const name = this.smartTitleCasePipe.transform(fertilizer.name);
+            return `${name} · ${fertilizer.unit}`;
+          });
+          const enteredBy = row.entered_by
+            .map((name) => this.smartTitleCasePipe.transform(name))
+            .join(', ');
+          return [String(index + 1), this.formatDisplayDate(row.entry_date), chunk, fertilizers.join('\n'), enteredBy];
+      });
     }
 
-    const file = new File([blob], fileName, { type: mimeType });
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ title: 'KhetiBadi farm report', files: [file] });
-      return;
+    autoTable(document, {
+      theme: 'grid',
+      head: [head],
+      body,
+      margin: { top: tableStartY, bottom: 17, left: margin, right: margin },
+      styles: {
+        font: 'helvetica',
+        fontSize: 9.5,
+        cellPadding: 3.5,
+        overflow: 'linebreak',
+        valign: 'middle',
+        textColor: [34, 55, 43],
+        lineColor: [220, 230, 223],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        fillColor: [45, 106, 79],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+      },
+      alternateRowStyles: { fillColor: [246, 250, 247] },
+      columnStyles: { 0: { halign: 'center', cellWidth: 8 } },
+      willDrawPage: drawHeader,
+    });
+
+    const generatedAt = new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date());
+    const totalPages = document.getNumberOfPages();
+    for (let page = 1; page <= totalPages; page += 1) {
+      document.setPage(page);
+      document.setDrawColor(220, 230, 223);
+      document.setLineWidth(0.2);
+      document.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12);
+      document.setFont('helvetica', 'normal');
+      document.setFontSize(8);
+      document.setTextColor(98, 117, 104);
+      document.text(`Generated ${generatedAt}`, margin, pageHeight - 6);
+      document.text(`Page ${page} of ${totalPages}`, pageWidth - margin, pageHeight - 6, { align: 'right' });
     }
+
+    return {
+      blob: document.output('blob'),
+      fileName: this.reportFileName(report, fromDate, toDate),
+    };
+  }
+
+  private async savePdfToDocuments(fileName: string, base64Data: string): Promise<string> {
+    try {
+      await Filesystem.writeFile({
+        path: `KhetiBadi/${fileName}`,
+        data: base64Data,
+        directory: Directory.Documents,
+        recursive: true,
+      });
+      return `Documents/KhetiBadi/${fileName}`;
+    } catch (documentsError) {
+      try {
+        await Filesystem.writeFile({
+          path: `Download/${fileName}`,
+          data: base64Data,
+          directory: Directory.ExternalStorage,
+          recursive: true,
+        });
+        return `Download/${fileName}`;
+      } catch (fallbackError) {
+        const documentsMessage = documentsError instanceof Error
+          ? documentsError.message
+          : String(documentsError);
+        const fallbackMessage = fallbackError instanceof Error
+          ? fallbackError.message
+          : String(fallbackError);
+        throw new Error(
+          `Could not save the PDF. Documents error: ${documentsMessage}. Download fallback error: ${fallbackMessage}`,
+        );
+      }
+    }
+  }
+
+  private downloadPdfInBrowser(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = fileName;
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  private reportFileName(report: ReportType, fromDate: string, toDate: string): string {
+    const safeFarmName = this.farmName
+      .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'KhetiBadi';
+    const reportName = report === 'plantation' ? 'Plantation_Logs' : 'Fertilizer_Logs';
+    return `${safeFarmName}_${reportName}_${fromDate}_to_${toDate}.pdf`;
+  }
+
+  private setDatePreset(preset: 'week' | 'month' | 'year' | 'custom'): void {
+    this.datePreset.set(preset);
+    const options = { emitEvent: false };
+    if (preset === 'custom') {
+      this.filters.controls.fromDate.enable(options);
+      this.filters.controls.toDate.enable(options);
+      return;
+    }
+    this.filters.controls.fromDate.disable(options);
+    this.filters.controls.toDate.disable(options);
   }
 
   private toBase64(blob: Blob): Promise<string> {
@@ -294,12 +517,12 @@ export class ReportComponent {
       reader.onload = () => {
         const result = reader.result;
         if (typeof result !== 'string') {
-          reject(new Error('Could not encode the report for sharing.'));
+          reject(new Error('Could not encode the PDF for saving.'));
           return;
         }
         resolve(result.slice(result.indexOf(',') + 1));
       };
-      reader.onerror = () => reject(reader.error ?? new Error('Could not read the exported report.'));
+      reader.onerror = () => reject(reader.error ?? new Error('Could not read the exported PDF.'));
       reader.readAsDataURL(blob);
     });
   }

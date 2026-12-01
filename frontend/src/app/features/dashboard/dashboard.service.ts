@@ -48,7 +48,7 @@ export class DashboardService {
     return { user: result.me, pendingInvitations: result.pendingInvitations };
   }
 
-  async getFarmCardStats(farmId: string): Promise<{ chunksCount: number; activeLeaderCount: number }> {
+  async getFarmCardStats(farmId: string): Promise<{ chunksCount: number; activeSupervisorCount: number }> {
     const result = await this.graphql.request<{
       getFarmMasterData: {
         chunks: Array<{ id: string }>;
@@ -65,8 +65,8 @@ export class DashboardService {
     const masterData = result.getFarmMasterData;
     return {
       chunksCount: masterData.chunks.length,
-      activeLeaderCount: masterData.members.filter(
-        (member) => member.role === 'LEADER' && member.is_active,
+      activeSupervisorCount: masterData.members.filter(
+        (member) => member.role === 'SUPERVISOR' && member.is_active,
       ).length,
     };
   }
@@ -95,7 +95,7 @@ export class DashboardService {
     return result.createFarm;
   }
 
-  async inviteLeader(farmId: string, email: string): Promise<FarmInvitation> {
+  async inviteSupervisor(farmId: string, email: string): Promise<FarmInvitation> {
     const result = await this.graphql.request<{ inviteFarmMember: FarmInvitation }>(`
       mutation($farmId: ID!, $email: String!, $role: InvitationRole!) {
         inviteFarmMember(farmId: $farmId, email: $email, role: $role) {
@@ -103,7 +103,7 @@ export class DashboardService {
           invited_by_name invitee_email role status created_at responded_at token
         }
       }
-    `, { farmId, email, role: 'LEADER' });
+    `, { farmId, email, role: 'SUPERVISOR' });
     return result.inviteFarmMember;
   }
 

@@ -1,6 +1,6 @@
 import { requiredText } from '../../shared/validation.js';
 import { pool } from '../../../config/db.js';
-import { requireFarmLeader } from '../../../authorization/guards.js';
+import { requireFarmSupervisor } from '../../../authorization/guards.js';
 import { fail } from '../../shared/errors.js';
 import { positiveId } from '../../shared/validation.js';
 import { normalizeLower } from '../../../utils/sanitize.js';
@@ -40,7 +40,7 @@ export const fertilizerResolvers = {
   Mutation: {
     addFertilizer: async (_, { farmId, name, defaultUnit }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmLeader(context, id);
+      requireFarmSupervisor(context, id);
       const fertilizerName = requiredText(normalizeLower(name), 'Fertilizer name', 100);
       const unit = defaultUnit == null || normalizeLower(defaultUnit) === ''
         ? 'kg'
@@ -59,7 +59,7 @@ export const fertilizerResolvers = {
     setFertilizerActive: async (_, { farmId, fertilizerId, isActive }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const fertilizer = positiveId(fertilizerId, 'Fertilizer ID');
-      requireFarmLeader(context, id);
+      requireFarmSupervisor(context, id);
       const result = await pool.query(
         'UPDATE fertilizers SET is_active = $3 WHERE farm_id = $1 AND id = $2',
         [id, fertilizer, isActive],

@@ -1,6 +1,6 @@
 export const invitationTypeDefs = `
   enum InvitationRole {
-    LEADER
+    SUPERVISOR
     WORKER
   }
 

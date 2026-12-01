@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
 import { BiometricAuthService } from './core/auth/biometric-auth.service';
@@ -18,6 +18,7 @@ import { ToastNotificationsComponent } from './shared/notifications/toast-notifi
 export class App implements OnInit {
   protected readonly authState = inject(AuthStateService);
   protected readonly biometricAuth = inject(BiometricAuthService);
+  private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   protected profileMenuOpen = false;
@@ -27,6 +28,22 @@ export class App implements OnInit {
     void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
       console.warn('Could not check fingerprint availability.', error);
     });
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected closeProfileMenuOnOutsideClick(event: MouseEvent): void {
+    if (!this.profileMenuOpen || !(event.target instanceof Node)) {
+      return;
+    }
+    const wrapper = this.elementRef.nativeElement.querySelector('.profile-menu-container');
+    if (wrapper && !wrapper.contains(event.target)) {
+      this.profileMenuOpen = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeProfileMenuOnEscape(): void {
+    this.profileMenuOpen = false;
   }
 
   protected signOut(): void {

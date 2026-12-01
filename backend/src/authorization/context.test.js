@@ -13,9 +13,9 @@ async function createTestContext() {
     key: secret,
     findUser: async () => user,
     getFarmRoles: async () => ({
-      farmRoles: new Map([[11, new Set(['OWNER'])], [12, new Set(['LEADER'])]]),
+      farmRoles: new Map([[11, new Set(['OWNER'])], [12, new Set(['SUPERVISOR'])]]),
       ownedFarmIds: new Set([11]),
-      leaderFarmIds: new Set([12]),
+      supervisorFarmIds: new Set([12]),
       workerFarmIds: new Set(),
     }),
   });
@@ -40,7 +40,7 @@ test('verifies a signed, scoped Bearer token and loads contextual farm roles', a
   assert.equal(context.user, user);
   assert.equal(context.identity.email, user.email);
   assert.deepEqual([...context.ownedFarmIds], [11]);
-  assert.deepEqual([...context.leaderFarmIds], [12]);
+  assert.deepEqual([...context.supervisorFarmIds], [12]);
 });
 
 test('does not trust an x-user-id header as authentication', async () => {

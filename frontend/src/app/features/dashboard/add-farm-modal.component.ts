@@ -16,10 +16,19 @@ import { DashboardService } from './dashboard.service';
           <h2>Add New Farm</h2>
           <button class="modal-close" type="button" aria-label="Close" (click)="close(false)">×</button>
         </header>
-        <form [formGroup]="form" (ngSubmit)="submit()" class="form-stack">
-          <label>Farm name<input formControlName="farmName" appNormalizeText placeholder="Green Valley Farm" /></label>
-          <label>Location<input formControlName="location" appNormalizeText placeholder="Village / District" /></label>
-          <label>Total area<input formControlName="totalArea" appDigitsOnly type="number" min="0" step="1" placeholder="5" /></label>
+        <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
+          <label>
+            <span>Farm name</span>
+            <input formControlName="farmName" appNormalizeText placeholder="Green Valley Farm" />
+          </label>
+          <label>
+            <span>Location</span>
+            <input formControlName="location" appNormalizeText placeholder="Village / District" />
+          </label>
+          <label>
+            <span>Total area (acres)</span>
+            <input formControlName="totalArea" appDigitsOnly type="number" min="0" step="1" placeholder="5" />
+          </label>
           <button class="button button-primary button-wide" type="submit" [disabled]="busy">Create Farm</button>
         </form>
       </section>

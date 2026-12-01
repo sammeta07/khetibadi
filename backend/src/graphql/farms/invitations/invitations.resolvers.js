@@ -1,7 +1,7 @@
 import { pool } from '../../../config/db.js';
 import {
   requireAuth,
-  requireFarmLeaderOrOwner,
+  requireFarmSupervisorOrOwner,
   requireFarmMember,
   requireFarmOwner,
 } from '../../../authorization/guards.js';
@@ -25,10 +25,10 @@ const invitationSelect = `
 `;
 
 function assertCanInvite(context, farmId, role) {
-  if (role === 'LEADER') {
+  if (role === 'SUPERVISOR') {
     requireFarmOwner(context, farmId);
   } else {
-    requireFarmLeaderOrOwner(context, farmId);
+    requireFarmSupervisorOrOwner(context, farmId);
   }
 }
 
@@ -231,10 +231,10 @@ export const invitationResolvers = {
       if (member.role === 'OWNER') {
         throw fail('The farm owner cannot be removed from the farm.');
       }
-      if (member.role === 'LEADER') {
+      if (member.role === 'SUPERVISOR') {
         requireFarmOwner(context, id);
       } else {
-        requireFarmLeaderOrOwner(context, id);
+        requireFarmSupervisorOrOwner(context, id);
       }
       const updated = await pool.query(
         `UPDATE farm_members SET is_active = FALSE

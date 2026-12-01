@@ -5,7 +5,6 @@ import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
-import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { Fertilizer, Plot } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';
@@ -15,8 +14,6 @@ import { DailyEntryItem } from './daily-entry.models';
 interface FertilizerControl {
   fertilizer: Fertilizer;
   selected: FormControl<boolean>;
-  quantity: FormControl<string>;
-  unit: FormControl<string>;
 }
 
 @Component({
@@ -24,7 +21,6 @@ interface FertilizerControl {
   standalone: true,
   imports: [
     CommonModule,
-    DigitsOnlyDirective,
     EmptyStateComponent,
     ReactiveFormsModule,
     SkeletonLoaderComponent,
@@ -42,7 +38,7 @@ export class DailyEntryComponent {
   protected readonly canEdit = computed(() => {
     const farmId = this.authState.activeFarm()?.id;
     return this.authState.user()?.farmMemberships?.some(
-      (membership) => membership.farm.id === farmId && membership.role === 'LEADER',
+      (membership) => membership.farm.id === farmId && membership.role === 'SUPERVISOR',
     ) ?? false;
   });
 
@@ -64,10 +60,7 @@ export class DailyEntryComponent {
     const selections = this.plotSelection();
     const hasSelectedChunk = this.plots().some((plot) => selections[plot.id]?.value);
     const selectedFertilizers = this.fertilizerControls().filter((control) => control.selected.value);
-    const hasValidFertilizer =
-      selectedFertilizers.length > 0 &&
-      selectedFertilizers.every((control) => this.isPositiveQuantity(control.quantity.value));
-    return hasSelectedChunk && hasValidFertilizer;
+    return hasSelectedChunk && selectedFertilizers.length > 0;
   });
 
   constructor() {
@@ -84,7 +77,7 @@ export class DailyEntryComponent {
     const farm = this.authState.activeFarm();
     const user = this.authState.user();
     if (!this.canEdit()) {
-      this.errorMessage.set('Only a farm Leader can record daily entries.');
+      this.errorMessage.set('Only a farm Supervisor can record daily entries.');
       return;
     }
     if (this.entryForm.invalid || !farm || !user) {
@@ -102,24 +95,14 @@ export class DailyEntryComponent {
       return;
     }
 
-    const items: DailyEntryItem[] = [];
-    for (const control of fertilizerControls) {
-      if (!control.selected.value) {
-        continue;
-      }
-      const quantity = control.quantity.value.trim();
-      if (!this.isPositiveQuantity(quantity)) {
-        this.errorMessage.set(`Enter a quantity greater than zero for ${control.fertilizer.name}.`);
-        return;
-      }
-      items.push({
+    const items: DailyEntryItem[] = fertilizerControls
+      .filter((control) => control.selected.value)
+      .map((control) => ({
         fertilizerId: control.fertilizer.id,
-        quantity: Number(quantity),
-        unit: control.unit.value.trim() || control.fertilizer.default_unit,
-      });
-    }
+        unit: control.fertilizer.default_unit,
+      }));
     if (items.length === 0) {
-      this.errorMessage.set('Select at least one fertilizer and enter a quantity greater than zero.');
+      this.errorMessage.set('Select at least one fertilizer.');
       return;
     }
 
@@ -136,8 +119,6 @@ export class DailyEntryComponent {
       }
       for (const control of fertilizerControls) {
         control.selected.reset(false);
-        control.quantity.reset('');
-        control.unit.reset(control.fertilizer.default_unit);
       }
       this.formRevision.update((revision) => revision + 1);
       this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
@@ -156,20 +137,6 @@ export class DailyEntryComponent {
     const plots = this.plots();
     const selections = this.plotSelection();
     return plots.length > 0 && plots.every((plot) => selections[plot.id]?.value);
-  }
-
-  protected saveHint(): string {
-    const selections = this.plotSelection();
-    const hasSelectedChunk = this.plots().some((plot) => selections[plot.id]?.value);
-    if (!hasSelectedChunk) {
-      return 'Select at least one chunk.';
-    }
-
-    const selectedFertilizers = this.fertilizerControls().filter((control) => control.selected.value);
-    if (!selectedFertilizers.length) {
-      return 'Select a fertilizer and enter a quantity above 0.';
-    }
-    return 'Enter a quantity above 0 for each selected fertilizer.';
   }
 
   protected toggleAllChunks(): void {
@@ -206,11 +173,6 @@ export class DailyEntryComponent {
       this.fertilizerControls.set(masterData.fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
         fertilizer,
         selected: new FormControl(false, { nonNullable: true }),
-        quantity: new FormControl('', {
-          nonNullable: true,
-          validators: [Validators.pattern(/^\d+(\.\d{1,2})?$/)],
-        }),
-        unit: new FormControl(fertilizer.default_unit, { nonNullable: true }),
       })));
       this.formRevision.update((revision) => revision + 1);
     } catch (error) {
@@ -226,9 +188,5 @@ export class DailyEntryComponent {
 
   private today(): string {
     return getTodayDate();
-  }
-
-  private isPositiveQuantity(value: string): boolean {
-    return /^\d+(\.\d{1,2})?$/.test(value.trim()) && Number(value) > 0;
   }
 }

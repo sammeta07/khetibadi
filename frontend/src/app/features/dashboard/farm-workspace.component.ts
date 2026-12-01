@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, OnInit, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
@@ -19,7 +20,7 @@ import {
   PlantationInput,
 } from './farm-workspace.service';
 
-type WorkspaceRole = 'OWNER' | 'LEADER' | 'WORKER';
+type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
 type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
 
 @Component({
@@ -43,6 +44,7 @@ type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
 export class FarmWorkspaceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private readonly workspaceService = inject(FarmWorkspaceService);
@@ -63,8 +65,8 @@ export class FarmWorkspaceComponent implements OnInit {
   protected readonly plantationChunkId = signal('');
   protected readonly editingPlantation = signal<ChunkPlantation | null>(null);
   protected readonly activeChunks = computed(() => this.chunks().filter((chunk) => chunk.is_active));
-  protected readonly activeLeaderCount = computed(() =>
-    this.members().filter((member) => member.role === 'LEADER' && member.is_active).length,
+  protected readonly activeSupervisorCount = computed(() =>
+    this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
   );
   protected readonly totalPlants = computed(() =>
     this.plantations().reduce((total, plantation) => total + plantation.plant_count, 0),
@@ -86,17 +88,23 @@ export class FarmWorkspaceComponent implements OnInit {
 
   protected readonly plantationForm = new FormGroup({
     plantName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
-    plantCategory: new FormControl<'TREE' | 'PLANT' | 'CROP'>('TREE', { nonNullable: true }),
+    plantCategory: new FormControl<'TREE' | 'PLANT' | 'CROP' | 'HERB'>('TREE', { nonNullable: true }),
     plantCount: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
-    expectedYieldType: new FormControl<'FRUIT' | 'FLOWER' | 'VEGETABLE' | 'OTHER'>('FRUIT', { nonNullable: true }),
+    expectedYieldType: new FormControl<
+      'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER'
+    >('FRUIT', { nonNullable: true }),
     expectedYieldQty: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
     expectedYieldUnit: new FormControl('kg', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     plantedDate: new FormControl('', { nonNullable: true }),
   });
 
   private farmId = '';
+  private requestedTab: WorkspaceTab | null = null;
 
   async ngOnInit(): Promise<void> {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => this.applyRequestedTab(params.get('tab')));
     this.farmId = this.route.snapshot.paramMap.get('farmId') ?? '';
     if (!this.farmId) {
       this.loading.set(false);
@@ -109,6 +117,8 @@ export class FarmWorkspaceComponent implements OnInit {
 
   protected selectTab(tab: WorkspaceTab): void {
     this.activeTab.set(tab);
+    this.requestedTab = tab;
+    this.updateTabInUrl(this.workspaceTabToQueryParam(tab));
   }
 
   protected navigateToDashboard(): void {
@@ -273,14 +283,22 @@ export class FarmWorkspaceComponent implements OnInit {
       this.fertilizers.set(masterData.fertilizers);
       this.members.set(masterData.members);
       this.plantations.set(plantations);
-      const role = currentUserRoles.includes('LEADER')
-        ? 'LEADER'
+      const role = currentUserRoles.includes('SUPERVISOR')
+        ? 'SUPERVISOR'
         : currentUserRoles.includes('OWNER')
           ? 'OWNER'
           : 'WORKER';
       this.role.set(role);
       if (firstLoad) {
-        this.activeTab.set(role === 'OWNER' ? 'overview' : role === 'LEADER' ? 'daily' : 'overview');
+        const requestedTab = this.requestedTab;
+        const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
+          ? requestedTab
+          : this.defaultTabForRole(role);
+        this.activeTab.set(activeTab);
+        const queryTab = this.workspaceTabToQueryParam(activeTab);
+        if (this.route.snapshot.queryParamMap.get('tab') !== queryTab) {
+          this.updateTabInUrl(queryTab);
+        }
       }
     } catch (error) {
       this.farm.set(null);
@@ -289,6 +307,71 @@ export class FarmWorkspaceComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private applyRequestedTab(value: string | null): void {
+    const requestedTab = this.workspaceTabFromQueryParam(value);
+    this.requestedTab = requestedTab;
+    const role = this.role();
+    if (!role) {
+      if (requestedTab) {
+        this.activeTab.set(requestedTab);
+      }
+      return;
+    }
+
+    const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
+      ? requestedTab
+      : this.defaultTabForRole(role);
+    this.activeTab.set(activeTab);
+    const queryTab = this.workspaceTabToQueryParam(activeTab);
+    if (value !== queryTab) {
+      this.updateTabInUrl(queryTab);
+    }
+  }
+
+  private workspaceTabFromQueryParam(value: string | null): WorkspaceTab | null {
+    switch (value) {
+      case 'entry':
+        return 'daily';
+      case 'chunks':
+        return 'chunks';
+      case 'fertilizers':
+        return 'fertilizers';
+      case 'reports':
+        return 'reports';
+      case 'overview':
+        return 'overview';
+      default:
+        return null;
+    }
+  }
+
+  private workspaceTabToQueryParam(tab: WorkspaceTab): string {
+    return tab === 'daily' ? 'entry' : tab;
+  }
+
+  private isTabAvailable(tab: WorkspaceTab, role: WorkspaceRole): boolean {
+    if (role === 'OWNER') {
+      return tab === 'overview' || tab === 'reports';
+    }
+    if (role === 'SUPERVISOR') {
+      return tab === 'daily' || tab === 'chunks' || tab === 'fertilizers' || tab === 'reports';
+    }
+    return false;
+  }
+
+  private defaultTabForRole(role: WorkspaceRole): WorkspaceTab {
+    return role === 'SUPERVISOR' ? 'daily' : 'overview';
+  }
+
+  private updateTabInUrl(tab: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private parseChunkCodes(raw: string): string[] | null {

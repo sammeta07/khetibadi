@@ -14,7 +14,7 @@ export interface FarmMasterResponse {
       user_id: string;
       name: string;
       email: string | null;
-      role: 'OWNER' | 'LEADER' | 'WORKER';
+      role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
       is_active: boolean;
     }>;
   };
@@ -22,7 +22,6 @@ export interface FarmMasterResponse {
 
 export interface DailyEntryItem {
   fertilizerId: string;
-  quantity: number;
   unit: string;
 }
 

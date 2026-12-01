@@ -5,12 +5,12 @@ import { Pipe, PipeTransform } from '@angular/core';
   standalone: true,
 })
 export class FarmRoleLabelPipe implements PipeTransform {
-  transform(role: 'Owner' | 'Leader' | 'Worker'): string {
+  transform(role: 'Owner' | 'Supervisor' | 'Worker'): string {
     if (role === 'Owner') {
       return 'Farm owner';
     }
-    if (role === 'Leader') {
-      return 'Farm leader';
+    if (role === 'Supervisor') {
+      return 'Farm supervisor';
     }
     return 'Field worker';
   }

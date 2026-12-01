@@ -55,11 +55,11 @@
                 <span class="farm-meta-pill">{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
                 <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
                 <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
-                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }} {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}</span>
               </div>
               <div class="farm-card-actions">
                 <button class="button button-secondary" type="button" (click)="openInviteModal(farm)">
-                  Invite Leader
+                  Invite Supervisor
                 </button>
                 <button class="button button-primary" type="button" (click)="openFarm(farm)">
                   Open Farm
@@ -71,7 +71,7 @@
       } @else {
         <app-empty-state
           title="No owned farms yet"
-          subtitle="Create a farm first, then invite a field leader to manage daily entries."
+          subtitle="Create a farm first, then invite a field supervisor to manage daily entries."
           actionLabel="+ Add Farm"
           (action)="openAddFarm()"
         />
@@ -85,13 +85,13 @@
             <article class="farm-card">
               <div class="farm-card-heading">
                 <h3>{{ farm.farm_name | smartTitleCase }}</h3>
-                <span class="role-badge">LEADER</span>
+                <span class="role-badge">SUPERVISOR</span>
               </div>
               <div class="farm-card-meta">
                 <span class="farm-meta-pill">{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
                 <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
                 <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
-                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeLeaderCount ?? 0 }} Leaders</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }} {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}</span>
               </div>
               <div class="farm-card-actions">
                 <button class="button button-primary" type="button" (click)="openFarm(farm)">
@@ -117,7 +117,7 @@
               <div class="invitation-info">
                 <div class="invitation-title">
                   <h3>{{ invitation.farm_name | smartTitleCase }}</h3>
-                  <span class="role-badge">LEADER</span>
+                  <span class="role-badge">SUPERVISOR</span>
                 </div>
                 <div class="invitation-meta">
                   <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
@@ -144,7 +144,7 @@
       } @else {
         <app-empty-state
           title="No pending invitations"
-          subtitle="New leader invitations from farm owners will appear here."
+          subtitle="New supervisor invitations from farm owners will appear here."
         />
       }
     </section>
@@ -155,5 +155,5 @@
   <app-add-farm-modal (closed)="closeAddFarm($event)" />
 }
 @if (inviteFarm) {
-  <app-invite-leader-modal [farm]="inviteFarm" (closed)="closeInviteModal()" />
+  <app-invite-supervisor-modal [farm]="inviteFarm" (closed)="closeInviteModal()" />
 }

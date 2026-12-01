@@ -75,6 +75,44 @@ describe('AuthStateService', () => {
     expect(new AuthStateService().user()).toEqual(user);
   });
 
+  it('normalizes legacy leader roles in a valid session to supervisor', () => {
+    const farm: Farm = { id: '7', farm_name: 'North Farm', location: null, owner_id: '3' };
+    const secondFarm: Farm = { id: '8', farm_name: 'South Farm', location: null, owner_id: '4' };
+    const user: AppUser = {
+      id: '3',
+      name: 'Supervisor',
+      mobile: '+919876543210',
+      email: null,
+      ownedFarms: [],
+      managedFarms: [farm],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    sessionStorage.setItem('khetibadi-access-token', 'signed-token');
+    sessionStorage.setItem(
+      'khetibadi-user',
+      JSON.stringify({
+        ...user,
+        farmMemberships: [
+          { farm, role: 'LEADER' },
+          { farm: secondFarm, role: 'leader' },
+        ],
+      }),
+    );
+
+    const restored = new AuthStateService();
+
+    expect(restored.user()?.farmMemberships).toEqual([
+      { farm, role: 'SUPERVISOR' },
+      { farm: secondFarm, role: 'SUPERVISOR' },
+    ]);
+    expect(
+      JSON.parse(sessionStorage.getItem('khetibadi-user') ?? '{}').farmMemberships.map(
+        (membership: { role: string }) => membership.role,
+      ),
+    ).toEqual(['SUPERVISOR', 'SUPERVISOR']);
+  });
+
   it('clears legacy remember-me values instead of restoring a persistent login', () => {
     localStorage.setItem('khetibadi-remember-me', 'true');
     localStorage.setItem('khetibadi-remembered-login', 'vipin@example.com');

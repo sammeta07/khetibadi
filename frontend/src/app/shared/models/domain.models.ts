@@ -7,7 +7,7 @@ export interface Farm {
 }
 
 export interface FarmOption extends Farm {
-  role: 'Owner' | 'Leader' | 'Worker';
+  role: 'Owner' | 'Supervisor' | 'Worker';
 }
 
 export interface AppUser {
@@ -23,7 +23,7 @@ export interface AppUser {
 
 export interface FarmMembership {
   farm: Farm;
-  role: 'OWNER' | 'LEADER' | 'WORKER';
+  role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
 }
 
 export interface Plot {
@@ -65,7 +65,7 @@ export interface FarmInvitation {
   owner_mobile: string | null;
   invited_by_name: string;
   invitee_email: string;
-  role: 'LEADER' | 'WORKER';
+  role: 'SUPERVISOR' | 'WORKER';
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
   created_at: string;
   responded_at: string | null;
@@ -77,7 +77,6 @@ export interface ReportRow {
   entry_date: string;
   chunk_code: string;
   fertilizer_name: string | null;
-  quantity: number;
   unit: string;
   entered_by: string;
 }

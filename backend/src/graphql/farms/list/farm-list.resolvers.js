@@ -39,7 +39,7 @@ export const farmListResolvers = {
            FROM farm_members fm
            JOIN users u ON u.id = fm.user_id
            WHERE fm.farm_id = $1
-           ORDER BY CASE fm.role WHEN 'OWNER' THEN 0 WHEN 'LEADER' THEN 1 ELSE 2 END,
+           ORDER BY CASE fm.role WHEN 'OWNER' THEN 0 WHEN 'SUPERVISOR' THEN 1 ELSE 2 END,
                     u.name, u.id`,
           [id],
         ),

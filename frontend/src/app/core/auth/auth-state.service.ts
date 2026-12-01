@@ -22,6 +22,30 @@ const isFarm = (value: unknown): value is Farm =>
   (value['owner_id'] === undefined || typeof value['owner_id'] === 'string') &&
   (value['location'] === null || typeof value['location'] === 'string');
 
+const normalizeMembershipRole = (role: unknown): AppUser['farmMemberships'][number]['role'] | null => {
+  if (typeof role !== 'string') {
+    return null;
+  }
+  switch (role.toUpperCase()) {
+    case 'OWNER':
+      return 'OWNER';
+    case 'SUPERVISOR':
+    case 'LEADER':
+      return 'SUPERVISOR';
+    case 'WORKER':
+      return 'WORKER';
+    default:
+      return null;
+  }
+};
+
+const isStoredFarmMembership = (
+  value: unknown,
+): value is { farm: Farm; role: string } =>
+  isRecord(value) &&
+  isFarm(value['farm']) &&
+  normalizeMembershipRole(value['role']) !== null;
+
 export const isAppUser = (value: unknown): value is AppUser =>
   isRecord(value) &&
   typeof value['id'] === 'string' &&
@@ -33,7 +57,10 @@ export const isAppUser = (value: unknown): value is AppUser =>
   Array.isArray(value['managedFarms']) &&
   value['managedFarms'].every(isFarm) &&
   Array.isArray(value['workerFarms']) &&
-  value['workerFarms'].every(isFarm);
+  value['workerFarms'].every(isFarm) &&
+  (value['farmMemberships'] === undefined ||
+    value['farmMemberships'] === null ||
+    (Array.isArray(value['farmMemberships']) && value['farmMemberships'].every(isStoredFarmMembership)));
 
 @Injectable({ providedIn: 'root' })
 export class AuthStateService {
@@ -53,7 +80,7 @@ export class AuthStateService {
     }
     for (const farm of user.managedFarms) {
       if (!farms.has(farm.id)) {
-        farms.set(farm.id, { ...farm, role: 'Leader' });
+        farms.set(farm.id, { ...farm, role: 'Supervisor' });
       }
     }
     for (const farm of user.workerFarms) {
@@ -118,7 +145,21 @@ export class AuthStateService {
     try {
       const parsed: unknown = JSON.parse(storedUser);
       if (isAppUser(parsed)) {
-        return parsed;
+        const farmMemberships = isRecord(parsed) && Array.isArray(parsed['farmMemberships'])
+          ? parsed['farmMemberships'].map((membership) => {
+              if (!isStoredFarmMembership(membership)) {
+                throw new Error('Stored farm membership has an invalid format.');
+              }
+              const role = normalizeMembershipRole(membership.role);
+              if (!role) {
+                throw new Error('Stored farm membership has an invalid role.');
+              }
+              return { farm: membership.farm, role };
+            })
+          : [];
+        const user = { ...parsed, farmMemberships };
+        sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+        return user;
       }
       throw new Error('Stored account data has an invalid format.');
     } catch (error) {

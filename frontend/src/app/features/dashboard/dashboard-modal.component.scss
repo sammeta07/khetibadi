@@ -7,7 +7,7 @@
   justify-items: center;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1rem;
+  padding: 0;
   background: rgba(23, 58, 42, 0.38);
 }
 
@@ -16,15 +16,10 @@
   max-height: 88dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 1.25rem 1.25rem 0.5rem 0.5rem;
-  background: #fff;
-  padding: 1.25rem;
-  box-shadow: 0 -1rem 3rem rgba(23, 58, 42, 0.22);
-}
-
-.invite-sheet {
-  padding: 20px;
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: #ffffff;
+  padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 30px rgba(19, 37, 27, 0.16);
 }
 
 .invite-sheet .eyebrow {
@@ -36,84 +31,97 @@
   text-transform: uppercase;
 }
 
-.invite-sheet h2 {
-  font-size: 19px;
-  font-weight: 700;
-}
-
 .bottom-sheet header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.bottom-sheet h2,
+.bottom-sheet header h2 {
+  margin: 0;
+  color: #13251b;
+  font-size: 20px;
+  font-weight: 800;
+}
+
 .bottom-sheet h3 {
   margin: 0;
   color: #173a2a;
 }
 
 .modal-close {
-  min-width: 44px;
-  min-height: 44px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
   border: 0;
   border-radius: 50%;
-  background: #f3f8f2;
+  background: #f1f6f2;
   color: #68756c;
   font-size: 1.4rem;
 }
 
-.invite-form {
+.modal-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
-.invite-form label {
+.modal-form label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  color: #263d30;
+  gap: 5px;
+  width: 100%;
+  color: #293e32;
   font-size: 13px;
   font-weight: 600;
 }
 
-.invite-form input {
+.bottom-sheet input,
+.bottom-sheet select {
+  display: block;
   width: 100%;
   height: 42px;
-  border: 1.5px solid #cbd5c1;
+  border: 1.5px solid #cbd8cf;
   border-radius: 10px;
   padding: 0 12px;
-  background: #ffffff;
-  color: #1b4332;
+  background: #f9fbf9;
+  color: #13251b;
   font-size: 14px;
   box-sizing: border-box;
 }
 
-.invite-form input:focus {
+.bottom-sheet input:focus,
+.bottom-sheet select:focus {
   outline: none;
   border-color: #2d6a4f;
   box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.12);
+  background: #ffffff;
 }
 
-.invite-form input.role-field {
-  background: #f4f7f5;
+.bottom-sheet input[readonly] {
+  background: #f1f6f2;
   color: #1b4332;
   font-weight: 600;
 }
 
-.invite-form .button {
+.modal-form .button {
   width: 100%;
   height: 44px;
   margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: #2d6a4f;
   color: #ffffff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .invitation-list {
