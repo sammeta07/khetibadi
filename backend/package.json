@@ -6,6 +6,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node src/migrations/run-migrations.js",
+    "db:clear": "node scripts/clear-data.js",
     "test": "node --test"
   },
   "dependencies": {
