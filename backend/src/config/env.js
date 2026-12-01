@@ -41,7 +41,11 @@ const appBaseUrl = parseUrl(
   'APP_BASE_URL',
   ['http:', 'https:'],
 ).toString().replace(/\/+$/, '');
-const caCertPath = resolve(backendRoot, required('DATABASE_CA_CERT_PATH'));
+const databaseCaCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim() || null;
+const caCertPathValue = process.env.DATABASE_CA_CERT_PATH?.trim();
+const databaseCaCertPath = caCertPathValue
+  ? resolve(backendRoot, caCertPathValue)
+  : null;
 const smtpPort = Number(process.env.SMTP_PORT ?? 587);
 if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
   throw new Error('SMTP_PORT must be an integer between 1 and 65535.');
@@ -61,7 +65,8 @@ const jwtSecret = process.env.JWT_SECRET?.trim() || null;
 export const env = Object.freeze({
   port: portValue,
   databaseUrl,
-  databaseCaCertPath: caCertPath,
+  databaseCaCert,
+  databaseCaCertPath,
   appBaseUrl,
   smtpHost: process.env.SMTP_HOST?.trim() || null,
   smtpPort,
