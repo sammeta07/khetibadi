@@ -78,7 +78,7 @@ export class LoginService {
     await this.initializeGoogleAuth();
     const result = await SocialLogin.login({
       provider: 'google',
-      options: { scopes: ['profile', 'email'] },
+      options: { scopes: ['email', 'profile'] },
     });
     const idToken = extractGoogleIdToken(result.result) ?? extractGoogleIdToken(result);
     if (typeof idToken !== 'string' || !idToken.trim()) {
