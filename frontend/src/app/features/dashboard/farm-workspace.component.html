@@ -1,4 +1,4 @@
-@if (loading()) {
+@if (loading() && role() === null) {
   <app-skeleton-loader variant="workspace" />
 } @else if (errorMessage() && !farm()) {
   <section class="workspace-panel">
@@ -61,26 +61,36 @@
         @if (chunks().length) {
           <div class="chunk-grid">
             @for (chunk of chunks(); track chunk.id) {
+              @let chunkPlantations = plantationsFor(chunk.id);
               <article class="chunk-card">
                 <div class="chunk-card-heading">
                   <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                  @if (!chunk.is_active) {
-                    <span class="inactive-label">Inactive</span>
-                  }
+                  <div class="chunk-card-badges">
+                    @if (!chunk.is_active) {
+                      <span class="inactive-label">Inactive</span>
+                    }
+                    @if (chunkPlantations.length) {
+                      <span class="crop-count-badge">
+                        {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
+                      </span>
+                    }
+                  </div>
                 </div>
                 <div class="chunk-card-content">
-                  @if (plantationsFor(chunk.id).length) {
-                    @for (plantation of plantationsFor(chunk.id); track plantation.id) {
+                  @if (chunkPlantations.length) {
+                    @for (plantation of chunkPlantations; track plantation.id) {
                       <div class="plantation-summary">
                         <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
                         <span class="plantation-detail-pills">
                           <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
-                          <span class="plantation-pill">{{ plantation.expected_yield_qty }}</span>
+                          <span class="plantation-pill">
+                            {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
+                          </span>
                         </span>
                       </div>
                     }
                   } @else {
-                    <p class="muted">No crops recorded</p>
+                    <p class="chunk-empty">No crops recorded yet</p>
                   }
                 </div>
               </article>
@@ -97,134 +107,148 @@
     }
 
     @if (role() === 'SUPERVISOR' && activeTab() === 'daily') {
-      <app-daily-entry />
+      @if (loading()) {
+        <section class="workspace-panel">
+          <app-skeleton-loader variant="daily" />
+        </section>
+      } @else {
+        <app-daily-entry [activeFertilizers]="activeFertilizers()" />
+      }
     }
 
     @if (role() === 'SUPERVISOR' && activeTab() === 'chunks') {
       <section class="workspace-panel chunks-panel">
-        <form class="quick-add-form" (submit)="addChunks($event)">
-          <label>
-            Add chunks
-            <input
-              type="text"
-              appNormalizeText
-              [value]="chunkCodes()"
-              (input)="chunkCodes.set(inputValue($event))"
-              placeholder="C1, C2, C3, ..."
-            />
-          </label>
-          <button
-            class="workspace-button primary-button"
-            type="submit"
-            [disabled]="busy() || !chunkCodes().trim()"
-          >
-            Add Chunks
-          </button>
-        </form>
-
-        @if (activeChunks().length) {
-          <div class="chunk-grid">
-            @for (chunk of activeChunks(); track chunk.id) {
-              @let chunkPlantations = plantationsFor(chunk.id);
-              <article class="chunk-card">
-                <div class="chunk-card-heading">
-                  <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                  @if (chunkPlantations.length) {
-                    <span class="crop-count-badge">
-                      {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
-                    </span>
-                  }
-                </div>
-                <div class="chunk-card-content">
-                  @if (chunkPlantations.length) {
-                    @for (plantation of chunkPlantations; track plantation.id) {
-                      <button class="plantation-entry plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
-                        <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
-                        <span class="plantation-detail-pills">
-                          <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
-                          <span class="plantation-pill">
-                            {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
-                          </span>
-                        </span>
-                      </button>
-                    }
-                  } @else {
-                    <p class="chunk-empty">No crops recorded yet</p>
-                  }
-                </div>
-                <button
-                  class="workspace-button secondary-button chunk-add-plantation"
-                  type="button"
-                  (click)="openPlantationForm(chunk.id)"
-                >
-                  + Add Plantation
-                </button>
-              </article>
-            }
-          </div>
+        @if (loading()) {
+          <app-skeleton-loader variant="chunks" />
         } @else {
-          <app-empty-state
-            title="No chunks added yet"
-            subtitle="Enter chunk codes above (e.g. C1, C2 or C1 to C10) to start recording crops."
-            [compact]="true"
-          />
+          <form class="quick-add-form" (submit)="addChunks($event)">
+            <label>
+              Add chunks
+              <input
+                type="text"
+                appNormalizeText
+                [value]="chunkCodes()"
+                (input)="chunkCodes.set(inputValue($event))"
+                placeholder="C1, C2, C3, ..."
+              />
+            </label>
+            <button
+              class="workspace-button primary-button"
+              type="submit"
+              [disabled]="busy() || !chunkCodes().trim()"
+            >
+              {{ busy() ? 'Adding…' : 'Add Chunks' }}
+            </button>
+          </form>
+
+          @if (activeChunks().length) {
+            <div class="chunk-grid">
+              @for (chunk of activeChunks(); track chunk.id) {
+                @let chunkPlantations = plantationsFor(chunk.id);
+                <article class="chunk-card">
+                  <div class="chunk-card-heading">
+                    <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
+                    @if (chunkPlantations.length) {
+                      <span class="crop-count-badge">
+                        {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
+                      </span>
+                    }
+                  </div>
+                  <div class="chunk-card-content">
+                    @if (chunkPlantations.length) {
+                      @for (plantation of chunkPlantations; track plantation.id) {
+                        <button class="plantation-entry plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
+                          <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
+                          <span class="plantation-detail-pills">
+                            <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
+                            <span class="plantation-pill">
+                              {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
+                            </span>
+                          </span>
+                        </button>
+                      }
+                    } @else {
+                      <p class="chunk-empty">No crops recorded yet</p>
+                    }
+                  </div>
+                  <button
+                    class="workspace-button secondary-button chunk-add-plantation"
+                    type="button"
+                    (click)="openPlantationForm(chunk.id)"
+                  >
+                    + Add Plantation
+                  </button>
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              title="No chunks added yet"
+              subtitle="Enter chunk codes above (e.g. C1, C2 or C1 to C10) to start recording crops."
+              [compact]="true"
+            />
+          }
         }
       </section>
     }
 
     @if (role() === 'SUPERVISOR' && activeTab() === 'fertilizers') {
       <section class="workspace-panel fertilizers-panel">
-        <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
-          <label>
-            Fertilizer name
-            <input
-              appNormalizeText
-              type="text"
-              [value]="fertilizerName()"
-              (input)="fertilizerName.set(inputValue($event))"
-              placeholder="e.g. Potassium"
-              required
-            />
-          </label>
-          <label>
-            Default unit
-            <select [value]="fertilizerUnit()" (change)="fertilizerUnit.set(inputValue($event))">
-              <option value="kg">kg</option>
-              <option value="liter">liter</option>
-              <option value="bag">bag</option>
-            </select>
-          </label>
-          <button
-            class="workspace-button primary-button"
-            type="submit"
-            [disabled]="busy() || !fertilizerName().trim()"
-          >
-            Add Fertilizer
-          </button>
-        </form>
-
-        @if (fertilizers().length) {
-          <div class="fertilizer-list">
-            @for (fertilizer of fertilizers(); track fertilizer.id) {
-              <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
-                <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
-                <button
-                  class="workspace-button secondary-button"
-                  type="button"
-                  (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
-                  [disabled]="busy()"
-                >
-                  {{ fertilizer.is_active ? 'Deactivate' : 'Activate' }}
-                </button>
-              </div>
-            }
-          </div>
+        @if (loading()) {
+          <app-skeleton-loader variant="fertilizers" />
         } @else {
-          <app-empty-state
-            title="No fertilizers added yet"
-            subtitle="Add your farm's fertilizers above so they appear in Daily Entry."
-            [compact]="true"
-          />
+          <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
+            <label>
+              Fertilizer name
+              <input
+                appNormalizeText
+                type="text"
+                [value]="fertilizerName()"
+                (input)="fertilizerName.set(inputValue($event))"
+                placeholder="e.g. Potassium"
+                required
+              />
+            </label>
+            <label>
+              Default unit
+              <select [value]="fertilizerUnit()" (change)="fertilizerUnit.set(inputValue($event))">
+                <option value="kg">kg</option>
+                <option value="liter">liter</option>
+                <option value="bag">bag</option>
+              </select>
+            </label>
+            <button
+              class="workspace-button primary-button"
+              type="submit"
+              [disabled]="busy() || !fertilizerName().trim()"
+            >
+              {{ busy() ? 'Adding…' : 'Add Fertilizer' }}
+            </button>
+          </form>
+
+          @if (fertilizers().length) {
+            <div class="fertilizer-list">
+              @for (fertilizer of fertilizers(); track fertilizer.id) {
+                <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
+                  <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
+                  <button
+                    class="workspace-button secondary-button"
+                    type="button"
+                    (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
+                    [disabled]="busy()"
+                  >
+                    {{ fertilizer.is_active ? 'Deactivate' : 'Activate' }}
+                  </button>
+                </div>
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              title="No fertilizers added yet"
+              subtitle="Add your farm's fertilizers above so they appear in Daily Entry."
+              [compact]="true"
+            />
+          }
         }
       </section>
     }

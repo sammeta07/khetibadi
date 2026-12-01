@@ -7,19 +7,15 @@ import { FarmReportResponse, ReportPlotsResponse } from './report.models';
 export class ReportService {
   private readonly graphql = inject(GraphqlService);
 
-  async getFarmPlots(farmId: string): Promise<Plot[]> {
+  async getFarmPlots(farmId: string, onRefresh?: (plots: Plot[]) => void): Promise<Plot[]> {
     const result = await this.graphql.request<ReportPlotsResponse>(
       `query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) { chunks { id farm_id chunk_code is_active } }
       }`,
       { farmId },
+      (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmMasterData.chunks)),
     );
-    return result.getFarmMasterData.chunks.map((chunk) => ({
-      id: chunk.id,
-      farm_id: chunk.farm_id,
-      plot_code: chunk.chunk_code,
-      is_active: chunk.is_active,
-    }));
+    return this.mapPlots(result.getFarmMasterData.chunks);
   }
 
   async getFarmReport(
@@ -27,6 +23,7 @@ export class ReportService {
     fromDate: string,
     toDate: string,
     chunkId: string | null,
+    onRefresh?: (report: FarmReportResponse['getFarmReport']) => void,
   ): Promise<FarmReportResponse['getFarmReport']> {
     const result = await this.graphql.request<FarmReportResponse>(
       `query($farmId: ID!, $fromDate: String!, $toDate: String!, $chunkId: ID) {
@@ -39,7 +36,17 @@ export class ReportService {
         }
       }`,
       { farmId, fromDate, toDate, chunkId },
+      (fresh) => onRefresh?.(fresh.getFarmReport),
     );
     return result.getFarmReport;
+  }
+
+  private mapPlots(chunks: ReportPlotsResponse['getFarmMasterData']['chunks']): Plot[] {
+    return chunks.map((chunk) => ({
+      id: chunk.id,
+      farm_id: chunk.farm_id,
+      plot_code: chunk.chunk_code,
+      is_active: chunk.is_active,
+    }));
   }
 }

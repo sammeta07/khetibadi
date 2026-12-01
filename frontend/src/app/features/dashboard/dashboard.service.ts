@@ -4,12 +4,19 @@ import { GraphqlService } from '../../core/graphql/graphql.service';
 import { AppUser, Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { RegisterFarmInput } from '../farm-setup/farm-setup.models';
 
+interface DashboardData {
+  me: AppUser;
+  pendingInvitations: FarmInvitation[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly authState = inject(AuthStateService);
   private readonly graphql = inject(GraphqlService);
 
   async refreshCurrentUser(): Promise<AppUser> {
+    const userId = this.authState.user()?.id;
+    const accessToken = this.authState.accessToken;
     const result = await this.graphql.request<{ me: AppUser }>(`
       query {
         me {
@@ -21,15 +28,22 @@ export class DashboardService {
         }
       }
     `);
-    this.authState.setUser(result.me);
+    if (
+      userId &&
+      accessToken &&
+      this.authState.user()?.id === userId &&
+      this.authState.accessToken === accessToken
+    ) {
+      this.authState.setUser(result.me);
+    }
     return result.me;
   }
 
-  async getDashboardData(): Promise<{ user: AppUser; pendingInvitations: FarmInvitation[] }> {
-    const result = await this.graphql.request<{
-      me: AppUser;
-      pendingInvitations: FarmInvitation[];
-    }>(`
+  async getDashboardData(onRefresh?: (data: DashboardData) => void): Promise<{
+    user: AppUser;
+    pendingInvitations: FarmInvitation[];
+  }> {
+    const result = await this.graphql.request<DashboardData>(`
       query Dashboard {
         me {
           id name mobile email
@@ -43,12 +57,23 @@ export class DashboardService {
           invited_by_name invitee_email role status created_at responded_at
         }
       }
-    `);
-    this.authState.setUser(result.me);
+    `, {}, onRefresh);
     return { user: result.me, pendingInvitations: result.pendingInvitations };
   }
 
-  async getFarmCardStats(farmId: string): Promise<{ chunksCount: number; activeSupervisorCount: number }> {
+  async getFarmCardStats(
+    farmId: string,
+    onRefresh?: (stats: { chunksCount: number; activeSupervisorCount: number }) => void,
+  ): Promise<{ chunksCount: number; activeSupervisorCount: number }> {
+    const toStats = (masterData: {
+      chunks: Array<{ id: string }>;
+      members: Array<{ role: string; is_active: boolean }>;
+    }): { chunksCount: number; activeSupervisorCount: number } => ({
+      chunksCount: masterData.chunks.length,
+      activeSupervisorCount: masterData.members.filter(
+        (member) => member.role === 'SUPERVISOR' && member.is_active,
+      ).length,
+    });
     const result = await this.graphql.request<{
       getFarmMasterData: {
         chunks: Array<{ id: string }>;
@@ -61,14 +86,8 @@ export class DashboardService {
           members { role is_active }
         }
       }
-    `, { farmId });
-    const masterData = result.getFarmMasterData;
-    return {
-      chunksCount: masterData.chunks.length,
-      activeSupervisorCount: masterData.members.filter(
-        (member) => member.role === 'SUPERVISOR' && member.is_active,
-      ).length,
-    };
+    `, { farmId }, (fresh) => onRefresh?.(toStats(fresh.getFarmMasterData)));
+    return toStats(result.getFarmMasterData);
   }
 
   async getFarmInvitations(farmId: string): Promise<FarmInvitation[]> {

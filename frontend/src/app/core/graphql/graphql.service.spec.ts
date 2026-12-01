@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { apiErrorInterceptor } from '../interceptors/api-error.interceptor';
 import { authHeaderInterceptor } from '../interceptors/auth-header.interceptor';
 import { graphqlEndpointInterceptor } from '../interceptors/graphql-endpoint.interceptor';
+import { AuthStateService } from '../auth/auth-state.service';
 import { NotificationService } from '../notifications/notification.service';
 import { GraphqlService } from './graphql.service';
 
@@ -53,6 +54,51 @@ describe('GraphqlService', () => {
     await expect(response).resolves.toEqual({ status: 'ok' });
   });
 
+  it('deduplicates identical in-flight queries', async () => {
+    const first = service.request<{ status: string }>('query { status }', { farmId: 'farm-1' });
+    const second = service.request<{ status: string }>('query { status }', { farmId: 'farm-1' });
+    const requests = httpTesting.match('http://localhost:4000/graphql');
+
+    expect(requests).toHaveLength(1);
+    requests[0].flush({ data: { status: 'ok' } });
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { status: 'ok' },
+      { status: 'ok' },
+    ]);
+  });
+
+  it('returns cached query data immediately and applies changed background data', async () => {
+    const query = 'query { status }';
+    const initialRequest = service.request<{ status: string }>(query);
+    httpTesting.expectOne('http://localhost:4000/graphql').flush({ data: { status: 'cached' } });
+    await expect(initialRequest).resolves.toEqual({ status: 'cached' });
+
+    const onRefresh = vi.fn();
+    const cachedResponse = service.request(query, {}, onRefresh);
+    await expect(cachedResponse).resolves.toEqual({ status: 'cached' });
+
+    httpTesting.expectOne('http://localhost:4000/graphql').flush({ data: { status: 'fresh' } });
+    await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledWith({ status: 'fresh' }));
+  });
+
+  it('invalidates cached queries after a successful mutation', async () => {
+    const query = 'query { status }';
+    const initialRequest = service.request<{ status: string }>(query);
+    httpTesting.expectOne('http://localhost:4000/graphql').flush({ data: { status: 'old' } });
+    await initialRequest;
+
+    const mutation = service.request<{ updateStatus: boolean }>(
+      'mutation { updateStatus }',
+    );
+    httpTesting.expectOne('http://localhost:4000/graphql').flush({ data: { updateStatus: true } });
+    await mutation;
+
+    const refreshedRequest = service.request<{ status: string }>(query);
+    httpTesting.expectOne('http://localhost:4000/graphql').flush({ data: { status: 'new' } });
+    await expect(refreshedRequest).resolves.toEqual({ status: 'new' });
+  });
+
   it('leaves mutation success feedback to the calling screen', async () => {
     const notifications = TestBed.inject(NotificationService);
     const success = vi.spyOn(notifications, 'success');
@@ -74,6 +120,36 @@ describe('GraphqlService', () => {
     request.flush({ data: { status: 'ok' } });
 
     await expect(response).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('does not show an unauthenticated toast after the session is cleared', async () => {
+    const authState = TestBed.inject(AuthStateService);
+    authState.setUser({
+      id: 'user-1',
+      name: 'Owner',
+      mobile: null,
+      email: null,
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+    authState.setAccessToken('signed-token');
+    const notifications = TestBed.inject(NotificationService);
+    const errorNotification = vi.spyOn(notifications, 'error');
+    const response = service.request('query { protectedOperation }');
+    const request = httpTesting.expectOne('http://localhost:4000/graphql');
+
+    authState.clear();
+    request.flush({
+      errors: [{
+        message: 'Sign in before using this operation.',
+        extensions: { code: 'UNAUTHENTICATED' },
+      }],
+    });
+
+    await expect(response).rejects.toThrow('Sign in before using this operation.');
+    expect(errorNotification).not.toHaveBeenCalled();
   });
 
   it('returns an actionable error when the API cannot be reached', async () => {

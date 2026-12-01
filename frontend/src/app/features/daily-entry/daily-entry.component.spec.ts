@@ -9,7 +9,10 @@ describe('DailyEntryComponent', () => {
     const masterData: FarmMasterData = {
       farm: { id: '1', owner_id: '2', farm_name: 'North Farm', location: null },
       plots: [{ id: '12', farm_id: '1', plot_code: 'C1', is_active: true }],
-      fertilizers: [{ id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true }],
+      fertilizers: [
+        { id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true },
+        { id: '22', farm_id: '1', name: 'DAP', default_unit: 'kg', is_active: false },
+      ],
       workers: [],
     };
     const getFarmMasterData = vi.fn().mockResolvedValue(masterData);
@@ -38,6 +41,7 @@ describe('DailyEntryComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DailyEntryComponent);
+    fixture.componentRef.setInput('activeFertilizers', masterData.fertilizers);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -48,6 +52,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('input[placeholder="Qty"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.entry-save-hint')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Urea');
     fixture.componentInstance['toggleAllChunks']();
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(true);
@@ -80,5 +85,18 @@ describe('DailyEntryComponent', () => {
     }));
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
     expect(fertilizerControl.selected.value).toBe(false);
+
+    fixture.componentRef.setInput('activeFertilizers', [{
+      id: '22',
+      farm_id: '1',
+      name: 'DAP',
+      default_unit: 'kg',
+      is_active: true,
+    }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Dap');
+    expect(getFarmMasterData).toHaveBeenCalledTimes(1);
   });
 });

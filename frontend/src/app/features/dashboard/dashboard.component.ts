@@ -43,6 +43,7 @@ export class DashboardComponent implements OnInit {
   protected inviteFarm: Farm | null = null;
   protected activeTab: 'owned' | 'managed' | 'invitations' = 'owned';
   protected readonly loading = signal(true);
+  protected invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
@@ -77,8 +78,31 @@ export class DashboardComponent implements OnInit {
   }
 
   protected async loadDashboard(): Promise<void> {
+    const requestedUserId = this.authState.user()?.id;
+    const requestedAccessToken = this.authState.accessToken;
+    const isCurrentSession = (): boolean =>
+      Boolean(
+        requestedUserId &&
+        requestedAccessToken &&
+        this.authState.user()?.id === requestedUserId &&
+        this.authState.accessToken === requestedAccessToken,
+      );
+    if (!isCurrentSession()) {
+      this.loading.set(false);
+      return;
+    }
     try {
-      const dashboardData = await this.dashboardService.getDashboardData();
+      const dashboardData = await this.dashboardService.getDashboardData((fresh) => {
+        if (!isCurrentSession()) {
+          return;
+        }
+        this.authState.setUser(fresh.me);
+        this.pendingInvitations = fresh.pendingInvitations;
+      });
+      if (!isCurrentSession()) {
+        return;
+      }
+      this.authState.setUser(dashboardData.user);
       this.pendingInvitations = dashboardData.pendingInvitations;
       const farms = [
         ...dashboardData.user.ownedFarms,
@@ -88,11 +112,21 @@ export class DashboardComponent implements OnInit {
       const stats = await Promise.all(
         uniqueFarms.map(async (farm) => [
           farm.id,
-          await this.dashboardService.getFarmCardStats(farm.id),
+          await this.dashboardService.getFarmCardStats(farm.id, (fresh) => {
+            if (isCurrentSession()) {
+              this.farmStats = { ...this.farmStats, [farm.id]: fresh };
+            }
+          }),
         ] as const),
       );
+      if (!isCurrentSession()) {
+        return;
+      }
       this.farmStats = Object.fromEntries(stats);
     } catch (error) {
+      if (!isCurrentSession()) {
+        return;
+      }
       console.error('Could not load dashboard data.', error);
       this.notifications.error(error instanceof Error ? error.message : 'Could not load dashboard.');
     } finally {
@@ -133,6 +167,10 @@ export class DashboardComponent implements OnInit {
   }
 
   protected async respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {
+    if (this.invitationAction) {
+      return;
+    }
+    this.invitationAction = { id: invitation.id, action: accept ? 'accept' : 'reject' };
     try {
       const token = invitation.id === this.invitationId ? this.invitationToken : null;
       await this.dashboardService.respondToInvitation(invitation.id, accept, token);
@@ -152,6 +190,8 @@ export class DashboardComponent implements OnInit {
       await this.loadDashboard();
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not respond to invitation.');
+    } finally {
+      this.invitationAction = null;
     }
   }
 

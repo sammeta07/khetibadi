@@ -31,6 +31,7 @@ describe('DashboardComponent', () => {
       workerFarms: [],
       farmMemberships: [],
     };
+    let currentUser: AppUser | null = user;
     const dashboardService = {
       getDashboardData: vi.fn().mockResolvedValue({
         user,
@@ -42,11 +43,18 @@ describe('DashboardComponent', () => {
       }),
     };
     const router = { navigate: vi.fn().mockResolvedValue(true) };
+    const authState = {
+      user: () => currentUser,
+      accessToken: 'signed-token',
+      setUser: vi.fn((updatedUser: AppUser) => {
+        currentUser = updatedUser;
+      }),
+    };
 
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
-        { provide: AuthStateService, useValue: { user: () => user } },
+        { provide: AuthStateService, useValue: authState },
         { provide: DashboardService, useValue: dashboardService },
         { provide: Router, useValue: router },
         {
@@ -80,5 +88,74 @@ describe('DashboardComponent', () => {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  });
+
+  it('does not load farm stats or show errors after the dashboard session ends', async () => {
+    const farm: Farm = {
+      id: '1',
+      farm_name: 'Owned Farm',
+      location: null,
+      total_area: null,
+    };
+    const user: AppUser = {
+      id: '3',
+      name: 'Owner',
+      mobile: '1234567890',
+      email: null,
+      ownedFarms: [farm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    let currentUser: AppUser | null = user;
+    let currentToken = 'signed-token';
+    let resolveDashboard!: (value: { user: AppUser; pendingInvitations: [] }) => void;
+    const dashboardResponse = new Promise<{ user: AppUser; pendingInvitations: [] }>((resolve) => {
+      resolveDashboard = resolve;
+    });
+    const dashboardService = {
+      getDashboardData: vi.fn(() => dashboardResponse),
+      getFarmCardStats: vi.fn(),
+    };
+    const notifications = { success: vi.fn(), error: vi.fn() };
+    const authState = {
+      user: () => currentUser,
+      get accessToken(): string {
+        return currentToken;
+      },
+      setUser: vi.fn((updatedUser: AppUser) => {
+        currentUser = updatedUser;
+      }),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        { provide: DashboardService, useValue: dashboardService },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({ tab: 'farms' })),
+            snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
+          },
+        },
+        { provide: NotificationService, useValue: notifications },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    expect(dashboardService.getDashboardData).toHaveBeenCalledOnce();
+
+    currentUser = null;
+    currentToken = '';
+    resolveDashboard({ user, pendingInvitations: [] });
+    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+
+    expect(authState.setUser).not.toHaveBeenCalled();
+    expect(dashboardService.getFarmCardStats).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
   });
 });

@@ -29,7 +29,9 @@ import { DashboardService } from './dashboard.service';
             <span>Total area (acres)</span>
             <input formControlName="totalArea" appDigitsOnly type="number" min="0" step="1" placeholder="5" />
           </label>
-          <button class="button button-primary button-wide" type="submit" [disabled]="busy">Create Farm</button>
+          <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+            {{ busy ? 'Creating…' : 'Create Farm' }}
+          </button>
         </form>
       </section>
     </div>

@@ -57,17 +57,12 @@
                     <div class="skeleton-block daily-checkbox"></div>
                     <div class="skeleton-block daily-name"></div>
                   </div>
-                  <div class="daily-skeleton-row-controls">
-                    <div class="skeleton-block daily-quantity"></div>
-                    <div class="skeleton-block daily-unit"></div>
-                  </div>
                 </div>
               }
             </div>
           </fieldset>
         </div>
         <div class="skeleton-block daily-save-button"></div>
-        <div class="skeleton-block daily-save-hint"></div>
       </div>
     }
     @case ('chunks') {
@@ -95,12 +90,20 @@
       </div>
     }
     @case ('report') {
-      <div class="loading-table">
-        <div class="skeleton-block table-heading"></div>
-        <div class="skeleton-block table-row"></div>
-        <div class="skeleton-block table-row"></div>
-        <div class="skeleton-block table-row"></div>
-        <div class="skeleton-block table-row"></div>
+      <div class="report-skeleton-list">
+        @for (card of [1, 2]; track card) {
+          <div class="report-skeleton-card">
+            <div class="report-skeleton-heading">
+              <div class="skeleton-block report-title"></div>
+              <div class="skeleton-block report-count"></div>
+            </div>
+            <div class="report-skeleton-actions">
+              <div class="skeleton-block report-action"></div>
+              <div class="skeleton-block report-action"></div>
+              <div class="skeleton-block report-action"></div>
+            </div>
+          </div>
+        }
       </div>
     }
   }

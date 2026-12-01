@@ -16,4 +16,7 @@ const ca = env.databaseCaCert ??
 export const pool = new Pool({
   connectionString: connectionUrl.toString(),
   ssl: ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
 });

@@ -54,6 +54,9 @@ export class FarmWorkspaceComponent implements OnInit {
   protected readonly activeTab = signal<WorkspaceTab>('daily');
   protected readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
   protected readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
+  protected readonly activeFertilizers = computed(() =>
+    this.fertilizers().filter((fertilizer) => fertilizer.is_active),
+  );
   protected readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
   protected readonly plantations = signal<ChunkPlantation[]>([]);
   protected readonly loading = signal(true);
@@ -100,6 +103,7 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private farmId = '';
   private requestedTab: WorkspaceTab | null = null;
+  private workspaceRequestId = 0;
 
   async ngOnInit(): Promise<void> {
     this.route.queryParamMap
@@ -247,12 +251,19 @@ export class FarmWorkspaceComponent implements OnInit {
     isActive: boolean,
   ): Promise<void> {
     this.clearMessages();
+    const previousFertilizers = this.fertilizers();
+    this.fertilizers.update((fertilizers) =>
+      fertilizers.map((current) =>
+        current.id === fertilizer.id ? { ...current, is_active: isActive } : current,
+      ),
+    );
     this.busy.set(true);
     try {
       await this.workspaceService.setFertilizerActive(this.farmId, fertilizer.id, isActive);
       await this.loadWorkspace();
       this.notifications.success(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
     } catch (error) {
+      this.fertilizers.set(previousFertilizers);
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this fertilizer.');
     } finally {
       this.busy.set(false);
@@ -260,52 +271,77 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   private async loadWorkspace(): Promise<void> {
+    const requestId = ++this.workspaceRequestId;
     const firstLoad = this.role() === null;
     this.loading.set(true);
     this.errorMessage.set('');
     try {
       const [masterData, plantations] = await Promise.all([
-        this.workspaceService.getMasterData(this.farmId),
-        this.workspaceService.getPlantations(this.farmId),
+        this.workspaceService.getMasterData(this.farmId, (fresh) => {
+          if (requestId === this.workspaceRequestId) {
+            this.applyMasterData(fresh);
+          }
+        }),
+        this.workspaceService.getPlantations(this.farmId, (fresh) => {
+          if (requestId === this.workspaceRequestId) {
+            this.plantations.set(fresh);
+          }
+        }),
       ]);
-      const currentUserId = this.authState.user()?.id;
-      const currentUserRoles = masterData.members
-        .filter((member) => member.user_id === currentUserId && member.is_active)
-        .map((member) => member.role);
-      if (!currentUserRoles.length) {
-        this.farm.set(null);
-        this.role.set(null);
-        this.errorMessage.set('You do not have access to this farm workspace.');
+      if (requestId !== this.workspaceRequestId) {
         return;
       }
-      this.farm.set(masterData.farm);
-      this.chunks.set(masterData.chunks);
-      this.fertilizers.set(masterData.fertilizers);
-      this.members.set(masterData.members);
+      this.applyMasterData(masterData, firstLoad);
       this.plantations.set(plantations);
-      const role = currentUserRoles.includes('SUPERVISOR')
-        ? 'SUPERVISOR'
-        : currentUserRoles.includes('OWNER')
-          ? 'OWNER'
-          : 'WORKER';
-      this.role.set(role);
-      if (firstLoad) {
-        const requestedTab = this.requestedTab;
-        const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
-          ? requestedTab
-          : this.defaultTabForRole(role);
-        this.activeTab.set(activeTab);
-        const queryTab = this.workspaceTabToQueryParam(activeTab);
-        if (this.route.snapshot.queryParamMap.get('tab') !== queryTab) {
-          this.updateTabInUrl(queryTab);
-        }
-      }
     } catch (error) {
+      if (requestId !== this.workspaceRequestId) {
+        return;
+      }
       this.farm.set(null);
       this.role.set(null);
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not load this farm workspace.');
     } finally {
-      this.loading.set(false);
+      if (requestId === this.workspaceRequestId) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  private applyMasterData(
+    masterData: Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>,
+    initializeTab = false,
+  ): void {
+    const currentUserId = this.authState.user()?.id;
+    const currentUserRoles = masterData.members
+      .filter((member) => member.user_id === currentUserId && member.is_active)
+      .map((member) => member.role);
+    if (!currentUserRoles.length) {
+      this.farm.set(null);
+      this.role.set(null);
+      this.errorMessage.set('You do not have access to this farm workspace.');
+      return;
+    }
+
+    this.farm.set(masterData.farm);
+    this.chunks.set(masterData.chunks);
+    this.fertilizers.set(masterData.fertilizers);
+    this.members.set(masterData.members);
+    const role = currentUserRoles.includes('SUPERVISOR')
+      ? 'SUPERVISOR'
+      : currentUserRoles.includes('OWNER')
+        ? 'OWNER'
+        : 'WORKER';
+    this.role.set(role);
+    if (initializeTab) {
+      const requestedTab = this.requestedTab;
+      const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
+        ? requestedTab
+        : this.defaultTabForRole(role);
+      this.activeTab.set(activeTab);
+      const queryTab = this.workspaceTabToQueryParam(activeTab);
+      if (this.route.snapshot.queryParamMap.get('tab') !== queryTab) {
+        this.updateTabInUrl(queryTab);
+      }
     }
   }
 

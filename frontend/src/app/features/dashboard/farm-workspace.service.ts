@@ -28,6 +28,15 @@ export interface WorkspaceMasterData {
   }>;
 }
 
+interface FarmMasterDataResponse {
+  getFarmMasterData: {
+    farm: Farm;
+    chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
+    fertilizers: Fertilizer[];
+    members: WorkspaceMasterData['members'];
+  };
+}
+
 export interface PlantationInput {
   chunkId: string;
   plantName: string;
@@ -43,15 +52,11 @@ export interface PlantationInput {
 export class FarmWorkspaceService {
   private readonly graphql = inject(GraphqlService);
 
-  async getMasterData(farmId: string): Promise<WorkspaceMasterData> {
-    const result = await this.graphql.request<{
-      getFarmMasterData: {
-        farm: Farm;
-        chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
-        fertilizers: Fertilizer[];
-        members: WorkspaceMasterData['members'];
-      };
-    }>(`
+  async getMasterData(
+    farmId: string,
+    onRefresh?: (data: WorkspaceMasterData) => void,
+  ): Promise<WorkspaceMasterData> {
+    const result = await this.graphql.request<FarmMasterDataResponse>(`
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
@@ -60,8 +65,26 @@ export class FarmWorkspaceService {
           members { user_id name role is_active }
         }
       }
-    `, { farmId });
-    const masterData = result.getFarmMasterData;
+    `, { farmId }, (fresh) => onRefresh?.(this.mapMasterData(fresh.getFarmMasterData)));
+    return this.mapMasterData(result.getFarmMasterData);
+  }
+
+  async getPlantations(
+    farmId: string,
+    onRefresh?: (plantations: ChunkPlantation[]) => void,
+  ): Promise<ChunkPlantation[]> {
+    const result = await this.graphql.request<{ getChunkPlantations: ChunkPlantation[] }>(`
+      query($farmId: ID!) {
+        getChunkPlantations(farmId: $farmId) {
+          id chunk_id farm_id plant_name plant_category plant_count
+          expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
+        }
+      }
+    `, { farmId }, (fresh) => onRefresh?.(fresh.getChunkPlantations));
+    return result.getChunkPlantations;
+  }
+
+  private mapMasterData(masterData: FarmMasterDataResponse['getFarmMasterData']): WorkspaceMasterData {
     return {
       farm: masterData.farm,
       chunks: masterData.chunks.map((chunk) => ({
@@ -73,18 +96,6 @@ export class FarmWorkspaceService {
       fertilizers: masterData.fertilizers,
       members: masterData.members,
     };
-  }
-
-  async getPlantations(farmId: string): Promise<ChunkPlantation[]> {
-    const result = await this.graphql.request<{ getChunkPlantations: ChunkPlantation[] }>(`
-      query($farmId: ID!) {
-        getChunkPlantations(farmId: $farmId) {
-          id chunk_id farm_id plant_name plant_category plant_count
-          expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
-        }
-      }
-    `, { farmId });
-    return result.getChunkPlantations;
   }
 
   async addChunks(farmId: string, chunkCodes: string[]): Promise<void> {

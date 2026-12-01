@@ -20,7 +20,6 @@
             type="date"
             aria-label="From date"
             required
-            [disabled]="datePreset() !== 'custom'"
           />
         </span>
       </label>
@@ -34,7 +33,6 @@
             type="date"
             aria-label="To date"
             required
-            [disabled]="datePreset() !== 'custom'"
           />
         </span>
       </label>
@@ -90,167 +88,177 @@
       </div>
     </div>
 
-    <div class="report-action-grid">
-      <article class="report-action-card">
-        <div class="report-action-card-heading">
-          <h2>Plantation Logs</h2>
-          <span class="report-count-badge">{{ plantationLogs().length }} entries</span>
-        </div>
-        <div class="report-card-actions">
-          <button
-            class="report-view-button"
-            type="button"
-            [disabled]="loading() || !plantationLogs().length"
-            (click)="openReportViewer('plantation')"
-          >
-            View
-          </button>
-          <button
-            class="report-download-button"
-            type="button"
-            [disabled]="loading() || !plantationLogs().length || isActionActive('download-plantation')"
-            (click)="downloadReport('plantation')"
-          >
-            {{ isActionActive('download-plantation') ? 'Saving...' : 'Download' }}
-          </button>
-          <button
-            class="report-share-button"
-            type="button"
-            [disabled]="loading() || !plantationLogs().length || isActionActive('share-plantation')"
-            (click)="shareReport('plantation')"
-          >
-            {{ isActionActive('share-plantation') ? 'Sharing...' : 'Share' }}
-          </button>
-        </div>
-      </article>
-      <article class="report-action-card">
-        <div class="report-action-card-heading">
-          <h2>Fertilizer Logs</h2>
-          <span class="report-count-badge">{{ groupedRows().length }} entries</span>
-        </div>
-        <div class="report-card-actions">
-          <button
-            class="report-view-button"
-            type="button"
-            [disabled]="loading() || !groupedRows().length"
-            (click)="openReportViewer('fertilizer')"
-          >
-            View
-          </button>
-          <button
-            class="report-download-button"
-            type="button"
-            [disabled]="loading() || !groupedRows().length || isActionActive('download-fertilizer')"
-            (click)="downloadReport('fertilizer')"
-          >
-            {{ isActionActive('download-fertilizer') ? 'Saving...' : 'Download' }}
-          </button>
-          <button
-            class="report-share-button"
-            type="button"
-            [disabled]="loading() || !groupedRows().length || isActionActive('share-fertilizer')"
-            (click)="shareReport('fertilizer')"
-          >
-            {{ isActionActive('share-fertilizer') ? 'Sharing...' : 'Share' }}
-          </button>
-        </div>
-      </article>
-    </div>
+    @if (loading()) {
+      <app-skeleton-loader variant="report" />
+    } @else {
+      <div class="report-action-grid">
+        <article class="report-action-card">
+          <div class="report-action-card-heading">
+            <h2>Plantation Logs</h2>
+            <span class="report-count-badge">{{ plantationLogs().length }} entries</span>
+          </div>
+          <div class="report-card-actions">
+            <button
+              class="report-view-button"
+              type="button"
+              [disabled]="loading() || !plantationLogs().length"
+              (click)="openReportViewer('plantation')"
+            >
+              View
+            </button>
+            <button
+              class="report-download-button"
+              type="button"
+              [disabled]="loading() || !plantationLogs().length || isActionActive('download-plantation')"
+              (click)="downloadReport('plantation')"
+            >
+              {{ isActionActive('download-plantation') ? 'Saving...' : 'Download' }}
+            </button>
+            <button
+              class="report-share-button"
+              type="button"
+              [disabled]="loading() || !plantationLogs().length || isActionActive('share-plantation')"
+              (click)="shareReport('plantation')"
+            >
+              {{ isActionActive('share-plantation') ? 'Sharing...' : 'Share' }}
+            </button>
+          </div>
+        </article>
+        <article class="report-action-card">
+          <div class="report-action-card-heading">
+            <h2>Fertilizer Logs</h2>
+            <span class="report-count-badge">{{ groupedRows().length }} entries</span>
+          </div>
+          <div class="report-card-actions">
+            <button
+              class="report-view-button"
+              type="button"
+              [disabled]="loading() || !groupedRows().length"
+              (click)="openReportViewer('fertilizer')"
+            >
+              View
+            </button>
+            <button
+              class="report-download-button"
+              type="button"
+              [disabled]="loading() || !groupedRows().length || isActionActive('download-fertilizer')"
+              (click)="downloadReport('fertilizer')"
+            >
+              {{ isActionActive('download-fertilizer') ? 'Saving...' : 'Download' }}
+            </button>
+            <button
+              class="report-share-button"
+              type="button"
+              [disabled]="loading() || !groupedRows().length || isActionActive('share-fertilizer')"
+              (click)="shareReport('fertilizer')"
+            >
+              {{ isActionActive('share-fertilizer') ? 'Sharing...' : 'Share' }}
+            </button>
+          </div>
+        </article>
+      </div>
+    }
 
   </div>
 </section>
 
 @if (activeReport(); as report) {
   <div
-    class="report-viewer"
-    role="dialog"
-    aria-modal="true"
-    [attr.aria-label]="reportTitle(report)"
-    (keydown.escape)="closeReportViewer()"
-    tabindex="-1"
+    class="report-viewer-backdrop"
+    (click)="closeReportViewer()"
   >
-    <header class="report-viewer-header">
-      <div class="report-viewer-heading">
-        <div class="report-viewer-title-row">
-          <h1>{{ reportTitle(report) }}</h1>
-          <span class="report-viewer-count">{{ activeReportCount() }} entries</span>
-        </div>
-        <p class="report-viewer-metadata" [title]="reportViewerMetadata()">{{ reportViewerMetadata() }}</p>
-      </div>
-      <button class="report-viewer-close" type="button" aria-label="Close report" (click)="closeReportViewer()">
-        ×
-      </button>
-    </header>
-
-    <div class="report-viewer-body">
-      @if (errorMessage()) {
-        <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
-      }
-      @if (loading()) {
-        <p class="report-viewer-status">Loading report...</p>
-      } @else if (report === 'plantation') {
-        @if (plantationLogs().length) {
-          <div class="report-record-list">
-            @for (plantation of plantationLogs(); track plantation.id) {
-              <article class="report-record-card plantation-record-card">
-                <div class="report-record-top">
-                  <div class="report-record-inline-meta">
-                    <strong>{{ plantation.planted_date ? formatDisplayDate(plantation.planted_date) : 'Date not recorded' }}</strong>
-                    <span class="report-record-subtle">• {{ plantation.plant_category | smartTitleCase }}</span>
-                  </div>
-                  <span class="report-chunk-pill">{{ plantation.chunk_code | smartTitleCase:'uppercase' }}</span>
-                </div>
-                <div class="plantation-record-bottom">
-                  <h2>{{ plantation.plant_name | smartTitleCase }}</h2>
-                  <div class="plantation-metrics">
-                    <span>{{ plantation.plant_count }} plants</span>
-                    <span>{{ formatQuantity(plantation.expected_yield_qty) }} {{ plantation.expected_yield_unit }}</span>
-                  </div>
-                </div>
-              </article>
-            }
+    <section
+      class="report-viewer"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="reportTitle(report)"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="closeReportViewer()"
+      tabindex="-1"
+    >
+      <header class="report-viewer-header">
+        <div class="report-viewer-heading">
+          <div class="report-viewer-title-row">
+            <h1>{{ reportTitle(report) }}</h1>
+            <span class="report-viewer-count">{{ activeReportCount() }} entries</span>
           </div>
-        } @else {
-          <app-empty-state
-            title="No plantation logs found"
-            subtitle="No plantation records match the selected date range and chunk."
-          />
+          <p class="report-viewer-metadata" [title]="reportViewerMetadata()">{{ reportViewerMetadata() }}</p>
+        </div>
+        <button class="report-viewer-close" type="button" aria-label="Close report" (click)="closeReportViewer()">
+          ×
+        </button>
+      </header>
+
+      <div class="report-viewer-body">
+        @if (errorMessage()) {
+          <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
         }
-      } @else {
-        @if (groupedRows().length) {
-          <div class="report-record-list">
-            @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
-              <article class="report-record-card fertilizer-record-card">
-                <div class="report-record-top">
-                  <div class="report-record-inline-meta">
-                    <strong>{{ formatDisplayDate(row.entry_date) }}</strong>
-                    @if (row.entered_by.length) {
-                      <span class="report-record-subtle">• by {{ row.entered_by.join(', ') | smartTitleCase }}</span>
+        @if (loading()) {
+          <p class="report-viewer-status">Loading report...</p>
+        } @else if (report === 'plantation') {
+          @if (plantationLogs().length) {
+            <div class="report-record-list">
+              @for (plantation of plantationLogs(); track plantation.id) {
+                <article class="report-record-card plantation-record-card">
+                  <div class="report-record-top">
+                    <div class="report-record-inline-meta">
+                      <strong>{{ plantation.planted_date ? formatDisplayDate(plantation.planted_date) : 'Date not recorded' }}</strong>
+                      <span class="report-record-subtle">• {{ plantation.plant_category | smartTitleCase }}</span>
+                    </div>
+                    <span class="report-chunk-pill">{{ plantation.chunk_code | smartTitleCase:'uppercase' }}</span>
+                  </div>
+                  <div class="plantation-record-bottom">
+                    <h2>{{ plantation.plant_name | smartTitleCase }}</h2>
+                    <div class="plantation-metrics">
+                      <span>{{ plantation.plant_count }} plants</span>
+                      <span>{{ formatQuantity(plantation.expected_yield_qty) }} {{ plantation.expected_yield_unit }}</span>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              title="No plantation logs found"
+              subtitle="No plantation records match the selected date range and chunk."
+            />
+          }
+        } @else {
+          @if (groupedRows().length) {
+            <div class="report-record-list">
+              @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
+                <article class="report-record-card fertilizer-record-card">
+                  <div class="report-record-top">
+                    <div class="report-record-inline-meta">
+                      <strong>{{ formatDisplayDate(row.entry_date) }}</strong>
+                      @if (row.entered_by.length) {
+                        <span class="report-record-subtle">• by {{ row.entered_by.join(', ') | smartTitleCase }}</span>
+                      }
+                    </div>
+                    <span class="report-chunk-pill">{{ row.chunk_code | smartTitleCase:'uppercase' }}</span>
+                  </div>
+                  <div class="fertilizer-pills">
+                    @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
+                      <span class="fertilizer-log-pill">
+                        @if (fertilizer.isNoFertilizer) {
+                          No Fertilizer
+                        } @else {
+                          {{ fertilizer.name | smartTitleCase }}
+                        }
+                      </span>
                     }
                   </div>
-                  <span class="report-chunk-pill">{{ row.chunk_code | smartTitleCase:'uppercase' }}</span>
-                </div>
-                <div class="fertilizer-pills">
-                  @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
-                    <span class="fertilizer-log-pill">
-                      @if (fertilizer.isNoFertilizer) {
-                        No Fertilizer
-                      } @else {
-                        {{ fertilizer.name | smartTitleCase }} · {{ fertilizer.unit }}
-                      }
-                    </span>
-                  }
-                </div>
-              </article>
-            }
-          </div>
-        } @else {
-          <app-empty-state
-            title="No fertilizer logs found"
-            subtitle="No fertilizer records match the selected date range and chunk."
-          />
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              title="No fertilizer logs found"
+              subtitle="No fertilizer records match the selected date range and chunk."
+            />
+          }
         }
-      }
-    </div>
+      </div>
+    </section>
   </div>
 }

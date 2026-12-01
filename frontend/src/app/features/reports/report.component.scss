@@ -272,18 +272,32 @@
   color: #1b4332;
 }
 
-.report-viewer {
+.report-viewer-backdrop {
   position: fixed;
   z-index: 1000;
   inset: 0;
   box-sizing: border-box;
   width: 100vw;
   height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: rgba(15, 32, 22, 0.52);
+}
+
+.report-viewer {
+  box-sizing: border-box;
+  width: min(100%, 640px);
+  height: min(82dvh, 680px);
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  padding-top: calc(env(safe-area-inset-top) + 10px);
-  padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #dce6df;
+  border-radius: 16px;
   background: #ffffff;
+  box-shadow: 0 20px 60px rgba(13, 35, 22, 0.28);
 }
 
 .report-viewer-header {

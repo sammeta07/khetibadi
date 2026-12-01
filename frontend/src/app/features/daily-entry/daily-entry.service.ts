@@ -11,7 +11,10 @@ import {
 export class DailyEntryService {
   private readonly graphql = inject(GraphqlService);
 
-  async getFarmMasterData(farmId: string): Promise<FarmMasterData> {
+  async getFarmMasterData(
+    farmId: string,
+    onRefresh?: (data: FarmMasterData) => void,
+  ): Promise<FarmMasterData> {
     const result = await this.graphql.request<FarmMasterResponse>(
       `query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
@@ -22,8 +25,12 @@ export class DailyEntryService {
         }
       }`,
       { farmId },
+      (fresh) => onRefresh?.(this.mapMasterData(fresh.getFarmMasterData)),
     );
-    const masterData = result.getFarmMasterData;
+    return this.mapMasterData(result.getFarmMasterData);
+  }
+
+  private mapMasterData(masterData: FarmMasterResponse['getFarmMasterData']): FarmMasterData {
     return {
       farm: masterData.farm,
       plots: masterData.chunks.map((chunk) => ({

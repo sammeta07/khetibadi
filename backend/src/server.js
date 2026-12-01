@@ -7,21 +7,16 @@ import mercurius from 'mercurius';
 import { createGraphQLContext } from './authorization/context.js';
 import { env, requireJwtConfig } from './config/env.js';
 import { pool } from './config/db.js';
+import { initializeDatabase } from './config/startup.js';
 import { resolvers, typeDefs } from './graphql/index.js';
 
 export async function createServer() {
   requireJwtConfig();
   const app = Fastify({ logger: true });
   try {
-    await pool.query('ALTER TABLE users ALTER COLUMN mobile DROP NOT NULL');
+    await initializeDatabase(pool);
   } catch (error) {
-    app.log.error({ err: error }, 'Failed to make users.mobile nullable.');
-    throw error;
-  }
-  try {
-    await pool.query('ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL');
-  } catch (error) {
-    app.log.error({ err: error }, 'Failed to make users.password_hash nullable.');
+    app.log.error({ err: error }, 'Failed to initialize database schema and indexes.');
     throw error;
   }
 

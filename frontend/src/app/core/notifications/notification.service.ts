@@ -23,6 +23,10 @@ export class NotificationService {
     this.notifications.update((items) => items.filter((item) => item.id !== id));
   }
 
+  dismissAll(): void {
+    this.notifications.set([]);
+  }
+
   private add(message: string, type: AppNotification['type']): void {
     if (this.notifications().some((notification) =>
       notification.type === type && notification.message === message,

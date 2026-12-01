@@ -7,8 +7,9 @@ import { Share } from '@capacitor/share';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { Plot, ReportRow } from '../../shared/models/domain.models';
-import { formatDateForDisplay, formatLocalDate, getMonthStartDate, getTodayDate } from '../../shared/utils/local-date.util';
+import { formatDateForDisplay, formatLocalDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import {
   groupDailyReportRows,
@@ -26,6 +27,7 @@ type ReportAction = `${'download' | 'share'}-${ReportType}`;
     CommonModule,
     EmptyStateComponent,
     ReactiveFormsModule,
+    SkeletonLoaderComponent,
     SmartTitleCasePipe,
   ],
   templateUrl: './report.component.html',
@@ -40,11 +42,11 @@ export class ReportComponent {
 
   protected readonly filters = new FormGroup({
     fromDate: new FormControl(
-      { value: this.monthStart(), disabled: true },
+      { value: '', disabled: true },
       { nonNullable: true, validators: [Validators.required] },
     ),
     toDate: new FormControl(
-      { value: this.today(), disabled: true },
+      { value: '', disabled: true },
       { nonNullable: true, validators: [Validators.required] },
     ),
     chunkId: new FormControl('', { nonNullable: true }),
@@ -65,6 +67,7 @@ export class ReportComponent {
   private reportRequestId = 0;
 
   constructor() {
+    this.setPresetDateRange('month');
     this.filters.valueChanges.subscribe(() => void this.loadReport());
     effect(() => {
       const farm = this.authState.activeFarm();
@@ -100,7 +103,14 @@ export class ReportComponent {
     this.loading.set(true);
     try {
       if (this.plotsFarmId !== requestedFarmId) {
-        const plots = await this.reportService.getFarmPlots(requestedFarmId);
+        const plots = await this.reportService.getFarmPlots(
+          requestedFarmId,
+          (fresh) => {
+            if (requestId === this.reportRequestId) {
+              this.plots.set(fresh);
+            }
+          },
+        );
         if (requestId !== this.reportRequestId) {
           return;
         }
@@ -112,6 +122,12 @@ export class ReportComponent {
         fromDate,
         toDate,
         chunkId || null,
+        (fresh) => {
+          if (requestId === this.reportRequestId) {
+            this.rows.set(fresh.dailyEntries);
+            this.plantations.set(fresh.plantations);
+          }
+        },
       );
       if (requestId !== this.reportRequestId) {
         return;
@@ -130,37 +146,17 @@ export class ReportComponent {
   }
 
   protected async useThisWeek(): Promise<void> {
-    const today = new Date();
-    const monday = new Date(today);
-    const day = (today.getDay() + 6) % 7;
-    monday.setDate(today.getDate() - day);
-    this.setDatePreset('week');
-    this.filters.setValue({
-      fromDate: this.formatDate(monday),
-      toDate: this.today(),
-      chunkId: this.filters.controls.chunkId.value,
-    }, { emitEvent: false });
+    this.setPresetDateRange('week');
     await this.loadReport();
   }
 
   protected async useThisMonth(): Promise<void> {
-    this.setDatePreset('month');
-    this.filters.setValue({
-      fromDate: this.monthStart(),
-      toDate: this.today(),
-      chunkId: this.filters.controls.chunkId.value,
-    }, { emitEvent: false });
+    this.setPresetDateRange('month');
     await this.loadReport();
   }
 
   protected async useThisYear(): Promise<void> {
-    const today = new Date();
-    this.setDatePreset('year');
-    this.filters.setValue({
-      fromDate: this.formatDate(new Date(today.getFullYear(), 0, 1)),
-      toDate: this.today(),
-      chunkId: this.filters.controls.chunkId.value,
-    }, { emitEvent: false });
+    this.setPresetDateRange('year');
     await this.loadReport();
   }
 
@@ -511,6 +507,29 @@ export class ReportComponent {
     this.filters.controls.toDate.disable(options);
   }
 
+  private setPresetDateRange(preset: 'week' | 'month' | 'year'): void {
+    const today = new Date();
+    const toDate = this.formatDate(today);
+    let fromDate: string;
+    if (preset === 'week') {
+      const monday = new Date(today);
+      const day = (today.getDay() + 6) % 7;
+      monday.setDate(today.getDate() - day);
+      fromDate = this.formatDate(monday);
+    } else if (preset === 'month') {
+      fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    } else {
+      fromDate = this.formatDate(new Date(today.getFullYear(), 0, 1));
+    }
+
+    this.setDatePreset(preset);
+    this.filters.setValue({
+      fromDate,
+      toDate,
+      chunkId: this.filters.controls.chunkId.value,
+    }, { emitEvent: false });
+  }
+
   private toBase64(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -525,14 +544,6 @@ export class ReportComponent {
       reader.onerror = () => reject(reader.error ?? new Error('Could not read the exported PDF.'));
       reader.readAsDataURL(blob);
     });
-  }
-
-  private today(): string {
-    return getTodayDate();
-  }
-
-  private monthStart(): string {
-    return getMonthStartDate();
   }
 
   private formatDate(date: Date): string {

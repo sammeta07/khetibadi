@@ -28,4 +28,14 @@ describe('NotificationService', () => {
     expect(service.notifications()).toHaveLength(1);
     expect(service.notifications()[0].message).toBe('Sign in before using this operation.');
   });
+
+  it('dismisses all notifications on sign-out', () => {
+    const service = new NotificationService();
+    service.error('Request failed.');
+    service.success('Saved.');
+
+    service.dismissAll();
+
+    expect(service.notifications()).toEqual([]);
+  });
 });

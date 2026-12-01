@@ -1,18 +1,25 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthStateService } from '../auth/auth-state.service';
 import { NotificationService } from '../notifications/notification.service';
+import { SILENT_API_ERRORS } from '../interceptors/api-error.interceptor';
 
 interface GraphqlResponse<T> {
   data?: T;
-  errors?: Array<{ message: string }>;
+  errors?: Array<{ message: string; extensions?: { code?: string } }>;
 }
 
 @Injectable({ providedIn: 'root' })
 export class GraphqlService {
   private readonly http = inject(HttpClient);
+  private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
+  private readonly queryCache = new Map<string, unknown>();
+  private readonly inFlightQueries = new Map<string, Promise<unknown>>();
+  private cacheGeneration = 0;
+  private readonly maxCachedQueries = 100;
 
   get endpoint(): string {
     return localStorage.getItem('khetibadi-api-url') || environment.graphqlApiUrl;
@@ -22,20 +29,139 @@ export class GraphqlService {
     localStorage.setItem('khetibadi-api-url', endpoint.trim().replace(/\/+$/, ''));
   }
 
-  async request<T>(query: string, variables: object = {}): Promise<T> {
+  async request<T>(
+    query: string,
+    variables: object = {},
+    onRefresh?: (data: T) => void,
+  ): Promise<T> {
+    if (this.isMutation(query)) {
+      const result = await this.send<T>(query, variables);
+      this.invalidateCache();
+      return result;
+    }
+
+    const key = this.cacheKey(query, variables);
+    if (this.queryCache.has(key)) {
+      const cachedData = this.queryCache.get(key) as T;
+      const generation = this.cacheGeneration;
+      void this.fetchQuery<T>(key, query, variables, true).then((freshData) => {
+        if (generation !== this.cacheGeneration || this.areEqual(cachedData, freshData)) {
+          return;
+        }
+        try {
+          onRefresh?.(freshData);
+        } catch (error) {
+          console.error('Could not apply refreshed GraphQL data.', error);
+        }
+      }).catch((error: unknown) => {
+        console.warn('Could not refresh cached GraphQL data.', error);
+      });
+      return cachedData;
+    }
+
+    return this.fetchQuery<T>(key, query, variables, false);
+  }
+
+  private fetchQuery<T>(
+    key: string,
+    query: string,
+    variables: object,
+    background: boolean,
+  ): Promise<T> {
+    const generation = this.cacheGeneration;
+    const flightKey = `${generation}:${key}`;
+    const existing = this.inFlightQueries.get(flightKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+
+    let request: Promise<T>;
+    request = this.send<T>(query, variables, background).then((data) => {
+      if (generation === this.cacheGeneration) {
+        this.queryCache.delete(key);
+        this.queryCache.set(key, data);
+        if (this.queryCache.size > this.maxCachedQueries) {
+          const oldestKey = this.queryCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            this.queryCache.delete(oldestKey);
+          }
+        }
+      }
+      return data;
+    }).finally(() => {
+      if (this.inFlightQueries.get(flightKey) === request) {
+        this.inFlightQueries.delete(flightKey);
+      }
+    });
+    this.inFlightQueries.set(flightKey, request);
+    return request;
+  }
+
+  private async send<T>(query: string, variables: object, background = false): Promise<T> {
+    const requestToken = this.authState.accessToken;
     const response = await firstValueFrom(
-      this.http.post<GraphqlResponse<T>>('/graphql', { query, variables }),
+      this.http.post<GraphqlResponse<T>>(
+        '/graphql',
+        { query, variables },
+        { context: new HttpContext().set(SILENT_API_ERRORS, background) },
+      ),
     );
     if (response.errors?.length) {
       const message = response.errors.map((item) => item.message).join('\n');
-      this.notifications.error(message);
+      const isUnauthenticated = response.errors.some((item) =>
+        item.extensions?.code === 'UNAUTHENTICATED' ||
+        item.message === 'Sign in before using this operation.',
+      );
+      if (!background && (
+        !isUnauthenticated ||
+        (this.authState.user() && requestToken && this.authState.accessToken === requestToken)
+      )) {
+        this.notifications.error(message);
+      }
       throw new Error(message);
     }
     if (!response.data) {
       const message = 'The server returned no data.';
-      this.notifications.error(message);
+      if (!background) {
+        this.notifications.error(message);
+      }
       throw new Error(message);
     }
     return response.data;
+  }
+
+  private cacheKey(query: string, variables: object): string {
+    return this.stableSerialize([
+      this.endpoint,
+      this.authState.user()?.id ?? 'anonymous',
+      query.replace(/\s+/g, ' ').trim(),
+      variables,
+    ]);
+  }
+
+  private stableSerialize(value: unknown): string {
+    if (Array.isArray(value)) {
+      return `[${value.map((item) => this.stableSerialize(item)).join(',')}]`;
+    }
+    if (value !== null && typeof value === 'object') {
+      const entries = Object.entries(value).sort(([left], [right]) => left.localeCompare(right));
+      return `{${entries
+        .map(([key, item]) => `${JSON.stringify(key)}:${this.stableSerialize(item)}`)
+        .join(',')}}`;
+    }
+    return JSON.stringify(value) ?? 'null';
+  }
+
+  private areEqual(left: unknown, right: unknown): boolean {
+    return this.stableSerialize(left) === this.stableSerialize(right);
+  }
+
+  private isMutation(query: string): boolean {
+    return /^\s*mutation\b/i.test(query);
+  }
+
+  private invalidateCache(): void {
+    this.cacheGeneration += 1;
+    this.queryCache.clear();
   }
 }

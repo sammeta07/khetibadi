@@ -30,7 +30,9 @@ import { DashboardService } from './dashboard.service';
             <span>Role</span>
             <input class="role-field" value="SUPERVISOR" readonly />
           </label>
-          <button class="button button-primary button-wide" type="submit" [disabled]="busy">Send Invitation</button>
+          <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+            {{ busy ? 'Sending…' : 'Send Invitation' }}
+          </button>
         </form>
         @if (invitations.length) {
           <div class="invitation-list">
@@ -39,7 +41,14 @@ import { DashboardService } from './dashboard.service';
               <div class="invitation-row">
                 <div><strong>{{ invitation.invitee_email | lowercase }}</strong><span>{{ invitation.status }}</span></div>
                 @if (invitation.status === 'PENDING') {
-                  <button class="text-button" type="button" (click)="revoke(invitation)">Cancel</button>
+                  <button
+                    class="text-button"
+                    type="button"
+                    [disabled]="revokingInvitationId === invitation.id"
+                    (click)="revoke(invitation)"
+                  >
+                    {{ revokingInvitationId === invitation.id ? 'Cancelling…' : 'Cancel' }}
+                  </button>
                 }
               </div>
             }
@@ -57,6 +66,7 @@ export class InviteSupervisorModalComponent implements OnInit {
   private readonly dashboard = inject(DashboardService);
   private readonly notifications = inject(NotificationService);
   protected busy = false;
+  protected revokingInvitationId: string | null = null;
   protected invitations: FarmInvitation[] = [];
   protected readonly form = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
@@ -91,12 +101,18 @@ export class InviteSupervisorModalComponent implements OnInit {
   }
 
   protected async revoke(invitation: FarmInvitation): Promise<void> {
+    if (this.revokingInvitationId) {
+      return;
+    }
+    this.revokingInvitationId = invitation.id;
     try {
       await this.dashboard.revokeInvitation(invitation.id);
       this.notifications.success('Invitation cancelled.');
       await this.loadInvitations();
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not cancel invitation.');
+    } finally {
+      this.revokingInvitationId = null;
     }
   }
 

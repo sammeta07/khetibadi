@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -34,6 +34,7 @@ export class DailyEntryComponent {
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private masterRequestId = 0;
+  readonly activeFertilizers = input<Fertilizer[] | null>(null);
   protected readonly farm = this.authState.activeFarm;
   protected readonly canEdit = computed(() => {
     const farmId = this.authState.activeFarm()?.id;
@@ -64,6 +65,12 @@ export class DailyEntryComponent {
   });
 
   constructor() {
+    effect(() => {
+      const activeFertilizers = this.activeFertilizers();
+      if (activeFertilizers !== null) {
+        this.setFertilizerControls(activeFertilizers);
+      }
+    });
     effect(() => {
       const activeFarm = this.authState.activeFarm();
       if (activeFarm) {
@@ -161,20 +168,18 @@ export class DailyEntryComponent {
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const masterData = await this.entryService.getFarmMasterData(farmId);
+      const masterData = await this.entryService.getFarmMasterData(
+        farmId,
+        (fresh) => {
+          if (requestId === this.masterRequestId) {
+            this.applyMasterData(fresh);
+          }
+        },
+      );
       if (requestId !== this.masterRequestId) {
         return;
       }
-      const plots = masterData.plots.filter((plot) => plot.is_active);
-      this.plots.set(plots);
-      this.plotSelection.set(Object.fromEntries(
-        plots.map((plot) => [plot.id, new FormControl(false, { nonNullable: true })]),
-      ));
-      this.fertilizerControls.set(masterData.fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
-        fertilizer,
-        selected: new FormControl(false, { nonNullable: true }),
-      })));
-      this.formRevision.update((revision) => revision + 1);
+      this.applyMasterData(masterData);
     } catch (error) {
       if (requestId === this.masterRequestId) {
         this.errorMessage.set(error instanceof Error ? error.message : 'Could not load farm data.');
@@ -186,7 +191,32 @@ export class DailyEntryComponent {
     }
   }
 
+  private applyMasterData(masterData: Awaited<ReturnType<DailyEntryService['getFarmMasterData']>>): void {
+    const previousSelection = this.plotSelection();
+    const plots = masterData.plots.filter((plot) => plot.is_active);
+    this.plots.set(plots);
+    this.plotSelection.set(Object.fromEntries(
+      plots.map((plot) => [
+        plot.id,
+        new FormControl(previousSelection[plot.id]?.value ?? false, { nonNullable: true }),
+      ]),
+    ));
+    this.setFertilizerControls(this.activeFertilizers() ?? masterData.fertilizers);
+    this.formRevision.update((revision) => revision + 1);
+  }
+
   private today(): string {
     return getTodayDate();
+  }
+
+  private setFertilizerControls(fertilizers: Fertilizer[]): void {
+    const previousSelection = new Map(
+      this.fertilizerControls().map((control) => [control.fertilizer.id, control.selected.value]),
+    );
+    this.fertilizerControls.set(fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
+      fertilizer,
+      selected: new FormControl(previousSelection.get(fertilizer.id) ?? false, { nonNullable: true }),
+    })));
+    this.formRevision.update((revision) => revision + 1);
   }
 }

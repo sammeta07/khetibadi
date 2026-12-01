@@ -233,7 +233,8 @@
   flex: 0 0 auto;
 }
 
-.chunks-panel .chunk-grid {
+.chunks-panel .chunk-grid,
+.overview-panel .chunk-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
@@ -246,7 +247,8 @@
   padding-right: 4px;
 }
 
-.chunks-panel .chunk-card {
+.chunks-panel .chunk-card,
+.overview-panel .chunk-card {
   height: auto;
   min-width: 0;
   display: flex;
@@ -261,15 +263,24 @@
   box-shadow: 0 2px 8px rgba(19, 37, 27, 0.04);
 }
 
-.chunks-panel .chunk-card-heading {
+.chunks-panel .chunk-card-heading,
+.overview-panel .chunk-card-heading {
   width: 100%;
   margin: 0;
 }
 
-.chunks-panel .chunk-card-heading h3 {
+.chunks-panel .chunk-card-heading h3,
+.overview-panel .chunk-card-heading h3 {
   color: #143627;
   font-size: 16px;
   font-weight: 800;
+}
+
+.chunk-card-badges {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .crop-count-badge {
@@ -282,7 +293,8 @@
   font-weight: 600;
 }
 
-.chunks-panel .chunk-card-content {
+.chunks-panel .chunk-card-content,
+.overview-panel .chunk-card-content {
   min-height: 0;
   display: flex;
   flex: 1 1 auto;
@@ -291,7 +303,8 @@
   gap: 6px;
 }
 
-.chunks-panel .plantation-edit {
+.chunks-panel .plantation-edit,
+.overview-panel .plantation-summary {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -300,26 +313,35 @@
   border-radius: 9px;
   padding: 7px 8px;
   background: #ffffff;
-
-  &:hover {
-    background: #f7faf7;
-  }
 }
 
-.chunks-panel .plantation-edit strong {
+.chunks-panel .plantation-edit:hover {
+  background: #f7faf7;
+}
+
+.chunks-panel .plantation-edit strong,
+.overview-panel .plantation-summary strong {
   min-width: 0;
+  overflow: hidden;
   color: #1b4332;
   font-size: 13px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.chunks-panel .plantation-detail-pills {
+.overview-panel .plantation-summary strong {
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.chunks-panel .plantation-detail-pills,
+.overview-panel .plantation-detail-pills {
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.chunks-panel .plantation-pill {
+.chunks-panel .plantation-pill,
+.overview-panel .plantation-pill {
   min-height: 0;
   padding: 2px 7px;
   background: #eef5f0;
@@ -549,8 +571,14 @@
   color: #78837a;
 }
 
+.fertilizer-master-row .workspace-button {
+  box-sizing: border-box;
+  width: 88px;
+  flex: 0 0 88px;
+}
+
 .fertilizer-master-row.inactive {
-  opacity: 0.55;
+  color: #78837a;
 }
 
 /* Plantation Modal */
@@ -718,7 +746,8 @@
 }
 
 @media (max-width: 329px) {
-  .chunks-panel .chunk-grid {
+  .chunks-panel .chunk-grid,
+  .overview-panel .chunk-grid {
     grid-template-columns: 1fr;
   }
 }

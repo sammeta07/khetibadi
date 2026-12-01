@@ -131,11 +131,21 @@
                 </div>
               </div>
               <div class="invitation-actions">
-                <button class="button button-primary" type="button" (click)="respondToInvitation(invitation, true)">
-                  Accept
+                <button
+                  class="button button-primary"
+                  type="button"
+                  [disabled]="invitationAction?.id === invitation.id"
+                  (click)="respondToInvitation(invitation, true)"
+                >
+                  {{ invitationAction?.id === invitation.id && invitationAction.action === 'accept' ? 'Accepting…' : 'Accept' }}
                 </button>
-                <button class="button button-secondary" type="button" (click)="respondToInvitation(invitation, false)">
-                  Reject
+                <button
+                  class="button button-secondary"
+                  type="button"
+                  [disabled]="invitationAction?.id === invitation.id"
+                  (click)="respondToInvitation(invitation, false)"
+                >
+                  {{ invitationAction?.id === invitation.id && invitationAction.action === 'reject' ? 'Rejecting…' : 'Reject' }}
                 </button>
               </div>
             </article>
