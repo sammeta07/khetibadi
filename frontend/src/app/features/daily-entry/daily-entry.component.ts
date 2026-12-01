@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -211,7 +211,8 @@ export class DailyEntryComponent {
 
   private setFertilizerControls(fertilizers: Fertilizer[]): void {
     const previousSelection = new Map(
-      this.fertilizerControls().map((control) => [control.fertilizer.id, control.selected.value]),
+      untracked(() => this.fertilizerControls())
+        .map((control) => [control.fertilizer.id, control.selected.value]),
     );
     this.fertilizerControls.set(fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
       fertilizer,

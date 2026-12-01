@@ -130,7 +130,13 @@ describe('ReportComponent', () => {
     fixture.detectChanges();
     expect(component['datePreset']()).toBe('month');
     expect(component['filters'].getRawValue()).toEqual({ fromDate, toDate, chunkId: '' });
-    expect(reportService.getFarmReport).toHaveBeenCalledWith(farm.id, fromDate, toDate, null);
+    expect(reportService.getFarmReport).toHaveBeenCalledWith(
+      farm.id,
+      fromDate,
+      toDate,
+      null,
+      expect.any(Function),
+    );
     const dateInputs = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.report-filter-fields input[type="date"]'),
     );
