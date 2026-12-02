@@ -16,6 +16,7 @@ app.register(cors, {
   credentials: true,
   origin: true,
   methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Apollo-Require-Preflight'],
   preflight: true,
   optionsSuccessStatus: 204,
 });
