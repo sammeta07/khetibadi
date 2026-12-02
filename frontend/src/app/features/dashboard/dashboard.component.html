@@ -165,5 +165,9 @@
   <app-add-farm-modal (closed)="closeAddFarm($event)" />
 }
 @if (inviteFarm) {
-  <app-invite-supervisor-modal [farm]="inviteFarm" (closed)="closeInviteModal()" />
+  <app-invite-supervisor-modal
+    [farm]="inviteFarm"
+    (closed)="closeInviteModal()"
+    (invitationSent)="onSupervisorInvitationSent()"
+  />
 }

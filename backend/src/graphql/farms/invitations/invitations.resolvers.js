@@ -120,6 +120,8 @@ export const invitationResolvers = {
           farmName: invitation.farm_name,
           location: invitation.location,
           ownerName: invitation.owner_name,
+          inviterName: inviter.name,
+          inviterEmail: inviter.email,
           role,
         });
       } catch (error) {

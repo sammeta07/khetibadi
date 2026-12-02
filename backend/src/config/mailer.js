@@ -38,6 +38,8 @@ export async function sendFarmInvitationEmail({
   farmName,
   location,
   ownerName,
+  inviterName,
+  inviterEmail,
   role,
 }) {
   if (!transporter) {
@@ -56,7 +58,11 @@ export async function sendFarmInvitationEmail({
   const safeAppDownloadUrl = escapeHtml(env.appDownloadUrl);
 
   await transporter.sendMail({
-    from: env.smtpUser,
+    from: {
+      name: `${inviterName || ownerName} via KhetiBadi`,
+      address: env.smtpUser,
+    },
+    replyTo: inviterEmail || undefined,
     to: inviteeEmail,
     subject: `You're invited to join ${farmName} on KhetiBadi`,
     text: `${ownerName} invited you to join ${farmName} as a ${role}.\nLocation: ${location || 'Not specified'}\nDownload KhetiBadi Android App: ${env.appDownloadUrl}\nSign in or create an account: ${loginUrl}`,

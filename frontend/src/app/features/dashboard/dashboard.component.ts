@@ -161,6 +161,11 @@ export class DashboardComponent implements OnInit {
     this.inviteFarm = null;
   }
 
+  protected onSupervisorInvitationSent(): void {
+    this.closeInviteModal();
+    void this.loadDashboard();
+  }
+
   protected openFarm(farm: Farm): void {
     this.dashboardService.selectFarm(farm.id);
     void this.router.navigate(['/farms', farm.id]);

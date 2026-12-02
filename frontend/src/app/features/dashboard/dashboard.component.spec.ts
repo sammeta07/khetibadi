@@ -8,7 +8,7 @@ import { DashboardService } from './dashboard.service';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
-  it('shows owned and managed farms on separate tabs', async () => {
+  it('shows farm tabs and refreshes after a supervisor invitation succeeds', async () => {
     const ownedFarm: Farm = {
       id: '1',
       farm_name: 'Owned Farm',
@@ -88,6 +88,12 @@ describe('DashboardComponent', () => {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+
+    const refreshCount = dashboardService.getDashboardData.mock.calls.length;
+    fixture.componentInstance['openInviteModal'](ownedFarm);
+    fixture.componentInstance['onSupervisorInvitationSent']();
+    expect(fixture.componentInstance['inviteFarm']).toBeNull();
+    expect(dashboardService.getDashboardData).toHaveBeenCalledTimes(refreshCount + 1);
   });
 
   it('does not load farm stats or show errors after the dashboard session ends', async () => {
