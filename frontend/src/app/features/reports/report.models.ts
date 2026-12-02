@@ -40,6 +40,15 @@ export interface GroupedDailyReportRow {
   entered_by: string[];
 }
 
+export function fertilizerNamesForPdf(
+  fertilizers: GroupedDailyReportRow['fertilizers'],
+  formatName: (name: string) => string,
+): string {
+  return fertilizers
+    .map(({ name, isNoFertilizer }) => isNoFertilizer ? 'No Fertilizer' : formatName(name))
+    .join('\n');
+}
+
 export interface FertilizerLogDateGroup {
   dateLabel: string;
   entries: Array<{

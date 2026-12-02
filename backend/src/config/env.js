@@ -41,6 +41,12 @@ const appBaseUrl = parseUrl(
   'APP_BASE_URL',
   ['http:', 'https:'],
 ).toString().replace(/\/+$/, '');
+const appDownloadUrl = parseUrl(
+  process.env.APP_DOWNLOAD_URL?.trim() ||
+    'https://github.com/sammeta07/khetibadi/releases/latest/download/KhetiBadi-v1.0.apk',
+  'APP_DOWNLOAD_URL',
+  ['http:', 'https:'],
+).toString();
 const databaseCaCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim() || null;
 const caCertPathValue = process.env.DATABASE_CA_CERT_PATH?.trim();
 const databaseCaCertPath = caCertPathValue
@@ -68,6 +74,7 @@ export const env = Object.freeze({
   databaseCaCert,
   databaseCaCertPath,
   appBaseUrl,
+  appDownloadUrl,
   smtpHost: process.env.SMTP_HOST?.trim() || null,
   smtpPort,
   smtpUser: process.env.SMTP_USER?.trim() || null,

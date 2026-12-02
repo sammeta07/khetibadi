@@ -53,18 +53,25 @@ export async function sendFarmInvitationEmail({
   const safeOwnerName = escapeHtml(ownerName);
   const safeRole = escapeHtml(role);
   const safeLoginUrl = escapeHtml(loginUrl.toString());
+  const safeAppDownloadUrl = escapeHtml(env.appDownloadUrl);
 
   await transporter.sendMail({
     from: env.smtpUser,
     to: inviteeEmail,
     subject: `You're invited to join ${farmName} on KhetiBadi`,
-    text: `${ownerName} invited you to join ${farmName} as a ${role}.\nLocation: ${location || 'Not specified'}\nSign in or create an account: ${loginUrl}`,
+    text: `${ownerName} invited you to join ${farmName} as a ${role}.\nLocation: ${location || 'Not specified'}\nDownload KhetiBadi Android App: ${env.appDownloadUrl}\nSign in or create an account: ${loginUrl}`,
     html: `
       <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#1d2921">
         <h1 style="color:#24553c">Farm invitation</h1>
         <p>${safeOwnerName} invited you to join <strong>${safeFarmName}</strong> on KhetiBadi.</p>
         <p><strong>Location:</strong> ${safeLocation}<br>
         <strong>Assigned role:</strong> ${safeRole}</p>
+        <p style="margin:22px 0 8px">
+          <a href="${safeAppDownloadUrl}" style="display:inline-block;padding:13px 22px;background:#24553c;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">
+            Download KhetiBadi Android App
+          </a>
+        </p>
+        <p>Direct download: <a href="${safeAppDownloadUrl}">${safeAppDownloadUrl}</a></p>
         <p style="margin:28px 0">
           <a href="${safeLoginUrl}" style="display:inline-block;padding:13px 22px;background:#24553c;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">
             Sign in or create account

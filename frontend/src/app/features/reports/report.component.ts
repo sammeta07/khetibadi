@@ -12,6 +12,7 @@ import { Plot, ReportRow } from '../../shared/models/domain.models';
 import { formatDateForDisplay, formatLocalDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import {
+  fertilizerNamesForPdf,
   groupDailyReportRows,
   PlantationReportRow,
 } from './report.models';
@@ -380,20 +381,17 @@ export class ReportComponent {
           ];
       });
     } else {
-      head = ['#', 'Date', 'Chunk', 'Fertilizers Used (Unit)', 'Recorded By'];
+      head = ['#', 'Date', 'Chunk', 'Fertilizers Used', 'Recorded By'];
       body = fertilizerRows.map((row, index) => {
           const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
-          const fertilizers = row.fertilizers.map((fertilizer) => {
-            if (fertilizer.isNoFertilizer) {
-              return 'No Fertilizer';
-            }
-            const name = this.smartTitleCasePipe.transform(fertilizer.name);
-            return `${name} · ${fertilizer.unit}`;
-          });
+          const fertilizers = fertilizerNamesForPdf(
+            row.fertilizers,
+            (name) => this.smartTitleCasePipe.transform(name),
+          );
           const enteredBy = row.entered_by
             .map((name) => this.smartTitleCasePipe.transform(name))
             .join(', ');
-          return [String(index + 1), this.formatDisplayDate(row.entry_date), chunk, fertilizers.join('\n'), enteredBy];
+          return [String(index + 1), this.formatDisplayDate(row.entry_date), chunk, fertilizers, enteredBy];
       });
     }
 

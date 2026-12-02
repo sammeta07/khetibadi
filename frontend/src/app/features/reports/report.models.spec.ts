@@ -1,5 +1,22 @@
 import { ReportRow } from '../../shared/models/domain.models';
-import { groupDailyReportRows, groupFertilizerLogsByDate } from './report.models';
+import {
+  fertilizerNamesForPdf,
+  groupDailyReportRows,
+  groupFertilizerLogsByDate,
+} from './report.models';
+
+describe('fertilizerNamesForPdf', () => {
+  it('outputs fertilizer names without their units', () => {
+    const result = fertilizerNamesForPdf([
+      { name: 'Magnesium', unit: 'kg', isNoFertilizer: false },
+      { name: 'Potassium', unit: 'bag', isNoFertilizer: false },
+      { name: 'Carbi', unit: 'litre', isNoFertilizer: false },
+      { name: 'No Fertilizer', unit: 'kg', isNoFertilizer: true },
+    ], (name) => name);
+
+    expect(result).toBe('Magnesium\nPotassium\nCarbi\nNo Fertilizer');
+  });
+});
 
 describe('groupDailyReportRows', () => {
   const row = (overrides: Partial<ReportRow>): ReportRow => ({
