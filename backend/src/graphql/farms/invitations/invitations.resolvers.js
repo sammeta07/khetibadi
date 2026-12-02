@@ -123,14 +123,7 @@ export const invitationResolvers = {
           role,
         });
       } catch (error) {
-        console.error('Could not send farm invitation email.', error);
-        await pool.query(
-          `UPDATE farm_invitations
-           SET status = 'CANCELLED', responded_at = CURRENT_TIMESTAMP
-           WHERE id = $1 AND status = 'PENDING'`,
-          [invitationId],
-        );
-        throw fail('Invitation email could not be sent. Please try again.', 'INTERNAL_SERVER_ERROR');
+        console.error(`Could not send farm invitation email for invitation ${invitationId}.`, error);
       }
       return { ...invitation, token };
     },

@@ -10,48 +10,47 @@ import { pool } from './config/db.js';
 import { initializeDatabase } from './config/startup.js';
 import { resolvers, typeDefs } from './graphql/index.js';
 
-export async function createServer() {
+export const app = Fastify({ logger: true });
+
+app.register(cors, {
+  credentials: true,
+  origin: true,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  preflight: true,
+  optionsSuccessStatus: 204,
+});
+app.get('/health', async () => ({ status: 'ok' }));
+app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
+app.register(mercurius, {
+  schema: typeDefs,
+  resolvers,
+  context: createGraphQLContext,
+  graphiql: env.nodeEnv !== 'production',
+});
+
+app.addHook('onClose', async () => {
+  await pool.end();
+});
+
+export const startupPromise = (async () => {
   requireJwtConfig();
-  const app = Fastify({ logger: true });
   try {
     await initializeDatabase(pool);
   } catch (error) {
     app.log.error({ err: error }, 'Failed to initialize database schema and indexes.');
     throw error;
   }
-
-  const allowedOrigins = new Set([
-    ...env.corsOrigins,
-    'capacitor://localhost',
-    'https://localhost',
-    'http://localhost',
-    'http://localhost:4200',
-  ]);
-
-  await app.register(cors, {
-    // origin: (origin, callback) => {
-    //   const isLanOrigin = /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(?::\d+)?$/.test(origin ?? '');
-    //   callback(null, !origin || allowedOrigins.has(origin) || isLanOrigin);
-    // },
-    credentials: true,
-    origin: true,
-  });
-  app.get('/health', async () => ({ status: 'ok' }));
-  await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
-  await app.register(mercurius, {
-    schema: typeDefs,
-    resolvers,
-    context: createGraphQLContext,
-    graphiql: env.nodeEnv !== 'production',
-  });
-
-  app.addHook('onClose', async () => {
-    await pool.end();
-  });
+  await app.ready();
   return app;
+})();
+
+export async function createServer() {
+  return startupPromise;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = await createServer();
-  await app.listen({ port: env.port, host: '0.0.0.0' });
+  if (process.env.VERCEL !== '1') {
+    await startupPromise;
+    await app.listen({ port: env.port, host: '0.0.0.0' });
+  }
 }

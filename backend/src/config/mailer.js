@@ -12,6 +12,9 @@ const transporter = isConfigured
       host: env.smtpHost,
       port: env.smtpPort,
       secure: env.smtpPort === 465,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 15000,
       auth: {
         user: env.smtpUser,
         pass: env.smtpPass,
@@ -38,7 +41,7 @@ export async function sendFarmInvitationEmail({
   role,
 }) {
   if (!transporter) {
-    return false;
+    throw new Error('SMTP is not configured; farm invitation email was not sent.');
   }
 
   const loginUrl = new URL(`${env.appBaseUrl.replace(/\/+$/, '')}/login`);
