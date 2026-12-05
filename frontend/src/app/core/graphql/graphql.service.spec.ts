@@ -113,7 +113,7 @@ describe('GraphqlService', () => {
   });
 
   it('sends a saved Bearer token with GraphQL requests', async () => {
-    sessionStorage.setItem('khetibadi-access-token', 'signed-token');
+    sessionStorage.setItem('auth_token', 'signed-token');
     const response = service.request<{ status: string }>('query { status }');
     const request = httpTesting.expectOne('http://localhost:4000/graphql');
     expect(request.request.headers.get('Authorization')).toBe('Bearer signed-token');

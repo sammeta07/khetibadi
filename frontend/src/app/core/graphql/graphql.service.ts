@@ -22,7 +22,7 @@ export class GraphqlService {
   private readonly maxCachedQueries = 100;
 
   get endpoint(): string {
-    return localStorage.getItem('khetibadi-api-url') || environment.graphqlApiUrl;
+    return localStorage.getItem('khetibadi-api-url') || environment.graphqlUrl;
   }
 
   saveEndpoint(endpoint: string): void {

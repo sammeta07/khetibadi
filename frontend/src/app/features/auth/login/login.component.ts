@@ -3,7 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
-import { GraphqlService } from '../../../core/graphql/graphql.service';
+import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
@@ -18,10 +18,10 @@ import { LoginService } from './login.service';
   styleUrl: './login.component.scss',
 })
 export class LoginComponent implements OnInit {
-  private readonly graphql = inject(GraphqlService);
   private readonly notifications = inject(NotificationService);
   private readonly loginService = inject(LoginService);
   private readonly authState = inject(AuthStateService);
+  private readonly credentialStorage = inject(CredentialStorageService);
   protected readonly biometricAuth = inject(BiometricAuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -30,7 +30,7 @@ export class LoginComponent implements OnInit {
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
 
   protected readonly form = new FormGroup({
-    emailOrMobile: new FormControl(this.invitationEmail, {
+    emailOrMobile: new FormControl(this.invitationEmail || this.authState.rememberedLogin, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -38,7 +38,7 @@ export class LoginComponent implements OnInit {
       nonNullable: true,
       validators: [],
     }),
-    endpoint: new FormControl(this.graphql.endpoint, { nonNullable: true }),
+    rememberMe: new FormControl(Boolean(this.authState.rememberedLogin), { nonNullable: true }),
   });
   protected readonly registerForm = new FormGroup({
     name: new FormControl('', {
@@ -67,25 +67,25 @@ export class LoginComponent implements OnInit {
   protected showRegisterPassword = false;
   protected showConfirmPassword = false;
   protected isSubmitting = false;
-  protected isGoogleLoading = false;
   protected isFingerprintLoading = false;
   protected errorMessage = '';
   protected successMessage = '';
 
   protected get authInProgress(): boolean {
-    return this.isSubmitting || this.isGoogleLoading || this.isFingerprintLoading;
+    return this.isSubmitting || this.isFingerprintLoading;
   }
 
   ngOnInit(): void {
-    void this.loginService.initializeGoogleAuth().catch((error: unknown) => {
-      console.warn('Could not initialize Google sign-in.', error);
+    void this.restoreRememberedCredentials().catch((error: unknown) => {
+      console.error('Could not restore saved sign-in credentials.', error);
+      this.notifications.error('Could not read saved sign-in details. Enter them manually.');
     });
     void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
       console.warn('Could not check fingerprint availability.', error);
     });
   }
 
-  protected async signIn(): Promise<void> {
+  protected async onLogin(): Promise<void> {
     this.errorMessage = '';
     this.successMessage = '';
     if (this.form.invalid) {
@@ -98,11 +98,28 @@ export class LoginComponent implements OnInit {
     try {
       const value = this.form.getRawValue();
       const loginIdentifier = value.emailOrMobile.trim();
+      this.authState.setRememberedLogin(loginIdentifier, value.rememberMe);
       const { login } = await this.loginService.login(
         loginIdentifier,
         value.password,
       );
-      await this.applyAuthenticatedUser(login.token, login.user);
+      if (value.rememberMe) {
+        try {
+          await this.credentialStorage.save({
+            identifier: loginIdentifier,
+            password: value.password,
+            rememberMe: true,
+          });
+        } catch (error) {
+          console.error('Could not securely save remembered sign-in credentials.', error);
+          this.notifications.error(
+            'Signed in, but this device could not securely save the password for autofill.',
+          );
+        }
+      } else {
+        await this.credentialStorage.clear();
+      }
+      await this.applyAuthenticatedUser(login.token, login.user, value.rememberMe);
       this.notifications.success('Signed in successfully.');
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not connect to the server.';
@@ -142,30 +159,13 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  protected async signInWithGoogle(): Promise<void> {
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.isGoogleLoading = true;
-    try {
-      const { loginWithGoogle } = await this.loginService.loginWithGoogle();
-      await this.applyAuthenticatedUser(loginWithGoogle.token, loginWithGoogle.user);
-      this.notifications.success('Signed in with Google successfully.');
-    } catch (error) {
-      console.error('Google sign-in failed.', error);
-      this.errorMessage =
-        error instanceof Error ? error.message : 'Google sign-in failed. Please try again.';
-    } finally {
-      this.isGoogleLoading = false;
-    }
-  }
-
   protected async signInWithFingerprint(): Promise<void> {
     this.errorMessage = '';
     this.successMessage = '';
     this.isFingerprintLoading = true;
     try {
       const session = await this.biometricAuth.unlockSession();
-      await this.applyAuthenticatedUser(session.token, session.user, false);
+      await this.applyAuthenticatedUser(session.token, session.user, false, false);
       this.notifications.success('Signed in with fingerprint.');
     } catch (error) {
       const message =
@@ -184,11 +184,36 @@ export class LoginComponent implements OnInit {
     this.successMessage = '';
   }
 
+  private async restoreRememberedCredentials(): Promise<void> {
+    const credentials = await this.credentialStorage.load();
+    if (!credentials) {
+      return;
+    }
+
+    if (
+      this.invitationEmail &&
+      this.invitationEmail.trim().toLowerCase() !== credentials.identifier.trim().toLowerCase()
+    ) {
+      this.form.controls.rememberMe.setValue(false);
+      return;
+    }
+    if (this.form.dirty) {
+      return;
+    }
+    this.form.patchValue({
+      emailOrMobile: credentials.identifier,
+      password: credentials.password,
+      rememberMe: credentials.rememberMe,
+    });
+  }
+
   private async applyAuthenticatedUser(
     token: string,
     user: AppUser,
+    rememberMe = false,
     saveBiometricSession = true,
   ): Promise<void> {
+    this.authState.setRememberMe(rememberMe);
     this.authState.setAccessToken(token);
     this.authState.setUser(user);
     if (saveBiometricSession) {
@@ -218,18 +243,4 @@ export class LoginComponent implements OnInit {
     });
   }
 
-  protected saveEndpoint(): void {
-    const endpoint = this.form.controls.endpoint.value.trim();
-    try {
-      const url = new URL(endpoint);
-      if (!['http:', 'https:'].includes(url.protocol) || !url.pathname.endsWith('/graphql')) {
-        throw new Error('Use an HTTP(S) URL ending in /graphql.');
-      }
-      this.graphql.saveEndpoint(endpoint);
-      this.successMessage = 'Server address saved.';
-      this.errorMessage = '';
-    } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Invalid server address.';
-    }
-  }
 }

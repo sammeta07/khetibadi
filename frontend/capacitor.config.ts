@@ -4,16 +4,6 @@ const config: CapacitorConfig = {
   appId: 'com.khetibadi.app',
   appName: 'KhetiBadi',
   webDir: 'dist/frontend/browser',
-  plugins: {
-    SocialLogin: {
-      providers: {
-        google: true,
-        facebook: false,
-        apple: false,
-        twitter: false,
-      },
-    },
-  },
 };
 
 export default config;

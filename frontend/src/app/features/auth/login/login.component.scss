@@ -415,46 +415,24 @@
   }
 }
 
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0 10px;
-  color: #78897e;
-  font-size: 0.75rem;
-  font-weight: 500;
-
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    border-top: 1px solid #e1eae3;
-  }
-}
-
 .social-stack {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.google-button {
-  gap: 9px;
-  margin-top: 0;
-  border-color: #d3ddd6;
-  background: #ffffff;
-  color: #1f3127;
-  box-shadow: 0 1px 3px rgba(19, 37, 27, 0.04);
+.remember-me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #52665a;
+  font-size: 0.84rem;
+  cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: #f6faf7;
-    border-color: #bccbc1;
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: #2d6a4f;
   }
 }
 
@@ -480,51 +458,6 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-}
-
-/* Collapsible Server Settings */
-.endpoint-panel {
-  margin-top: 12px;
-  padding-top: 9px;
-  border-top: 1px dashed #dce6de;
-  flex-shrink: 0;
-
-  summary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    width: 100%;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: #687d71;
-    cursor: pointer;
-    user-select: none;
-    list-style: none;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-
-    svg {
-      width: 13px;
-      height: 13px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.8;
-    }
-
-    &:hover {
-      color: #1b4332;
-    }
-  }
-}
-
-.endpoint-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 /* Footer */

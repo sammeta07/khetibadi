@@ -1,15 +1,23 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { AppUser, Farm, FarmOption } from '../../shared/models/domain.models';
 
-const USER_STORAGE_KEY = 'khetibadi-user';
+const USER_STORAGE_KEY = 'current_user';
 const FARM_STORAGE_KEY = 'khetibadi-active-farm';
-const TOKEN_STORAGE_KEY = 'khetibadi-access-token';
-const LEGACY_AUTH_STORAGE_KEYS = [
+const TOKEN_STORAGE_KEY = 'auth_token';
+const REMEMBERED_IDENTIFIER_KEY = 'khetibadi_remembered_user';
+const LEGACY_USER_STORAGE_KEY = 'khetibadi-user';
+const LEGACY_TOKEN_STORAGE_KEY = 'khetibadi-access-token';
+const AUTH_STORAGE_KEYS = [
   USER_STORAGE_KEY,
   FARM_STORAGE_KEY,
   TOKEN_STORAGE_KEY,
+  LEGACY_USER_STORAGE_KEY,
+  LEGACY_TOKEN_STORAGE_KEY,
+];
+const LEGACY_REMEMBER_KEYS = [
   'khetibadi-remember-me',
   'khetibadi-remembered-login',
+  'khetibadi-remembered-identifier',
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -64,8 +72,9 @@ export const isAppUser = (value: unknown): value is AppUser =>
 
 @Injectable({ providedIn: 'root' })
 export class AuthStateService {
-  private readonly userState = signal(this.restoreUser());
-  private readonly activeFarmIdState = signal(sessionStorage.getItem(FARM_STORAGE_KEY) ?? '');
+  private persistentSession = false;
+  private readonly userState = signal<AppUser | null>(null);
+  private readonly activeFarmIdState = signal('');
 
   readonly user = this.userState.asReadonly();
   readonly activeFarmId = this.activeFarmIdState.asReadonly();
@@ -96,25 +105,62 @@ export class AuthStateService {
   readonly isOwner = computed(() => Boolean(this.userState()?.ownedFarms.length));
   registrationMobile = '';
 
+  constructor() {
+    this.userState.set(this.restoreUser());
+    this.activeFarmIdState.set(this.authStorage.getItem(FARM_STORAGE_KEY) ?? '');
+  }
+
+  setRememberMe(remember: boolean): void {
+    this.persistentSession = remember;
+    if (!remember) {
+      this.clearStorage(localStorage);
+    }
+  }
+
   setUser(user: AppUser): void {
-    sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    const storage = this.authStorage;
+    storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    this.removeLegacyAuthKeys(storage);
+    this.clearStorage(this.otherStorage);
     this.userState.set(user);
   }
 
   setAccessToken(token: string): void {
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    const storage = this.authStorage;
+    storage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    this.removeLegacyAuthKeys(storage);
+    this.clearStorage(this.otherStorage);
   }
 
   get accessToken(): string {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? '';
+    return this.authStorage.getItem(TOKEN_STORAGE_KEY) ?? '';
+  }
+
+  get rememberedLogin(): string {
+    return localStorage.getItem(REMEMBERED_IDENTIFIER_KEY) ?? '';
+  }
+
+  setRememberedLogin(identifier: string, remember: boolean): void {
+    const value = identifier.trim();
+    if (remember && value) {
+      localStorage.setItem(REMEMBERED_IDENTIFIER_KEY, value);
+    } else {
+      localStorage.removeItem(REMEMBERED_IDENTIFIER_KEY);
+    }
+    for (const key of LEGACY_REMEMBER_KEYS) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
   }
 
   setActiveFarmId(farmId: string): void {
+    const storage = this.authStorage;
     if (farmId) {
-      sessionStorage.setItem(FARM_STORAGE_KEY, farmId);
+      storage.setItem(FARM_STORAGE_KEY, farmId);
     } else {
-      sessionStorage.removeItem(FARM_STORAGE_KEY);
+      storage.removeItem(FARM_STORAGE_KEY);
     }
+    this.otherStorage.removeItem(FARM_STORAGE_KEY);
     this.activeFarmIdState.set(farmId);
   }
 
@@ -123,22 +169,36 @@ export class AuthStateService {
   }
 
   clear(): void {
-    for (const key of [USER_STORAGE_KEY, TOKEN_STORAGE_KEY, FARM_STORAGE_KEY]) {
-      sessionStorage.removeItem(key);
-    }
+    this.clearStorage(localStorage);
+    this.clearStorage(sessionStorage);
+    this.persistentSession = false;
     this.userState.set(null);
     this.activeFarmIdState.set('');
     this.registrationMobile = '';
   }
 
   private restoreUser(): AppUser | null {
-    for (const key of LEGACY_AUTH_STORAGE_KEYS) {
-      localStorage.removeItem(key);
+    const rememberedIdentifier =
+      localStorage.getItem(REMEMBERED_IDENTIFIER_KEY) ??
+      localStorage.getItem('khetibadi-remembered-identifier') ??
+      localStorage.getItem('khetibadi-remembered-login');
+    if (rememberedIdentifier) {
+      localStorage.setItem(REMEMBERED_IDENTIFIER_KEY, rememberedIdentifier);
     }
-    const storedUser = sessionStorage.getItem(USER_STORAGE_KEY);
-    if (!storedUser || !sessionStorage.getItem(TOKEN_STORAGE_KEY)) {
-      sessionStorage.removeItem(USER_STORAGE_KEY);
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    for (const key of LEGACY_REMEMBER_KEYS) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
+    this.persistentSession = Boolean(
+      localStorage.getItem(TOKEN_STORAGE_KEY) ?? localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY),
+    );
+    const storage = this.authStorage;
+    const storedUser = storage.getItem(USER_STORAGE_KEY) ?? storage.getItem(LEGACY_USER_STORAGE_KEY);
+    const accessToken = storage.getItem(TOKEN_STORAGE_KEY) ?? storage.getItem(LEGACY_TOKEN_STORAGE_KEY);
+    if (!storedUser || !accessToken) {
+      this.clearStorage(localStorage);
+      this.clearStorage(sessionStorage);
+      this.persistentSession = false;
       return null;
     }
 
@@ -158,16 +218,38 @@ export class AuthStateService {
             })
           : [];
         const user = { ...parsed, farmMemberships };
-        sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+        storage.setItem(TOKEN_STORAGE_KEY, accessToken);
+        storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+        this.removeLegacyAuthKeys(storage);
+        this.clearStorage(this.otherStorage);
         return user;
       }
       throw new Error('Stored account data has an invalid format.');
     } catch (error) {
       console.error('Could not restore the session account; clearing session state.', error);
-      sessionStorage.removeItem(USER_STORAGE_KEY);
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-      sessionStorage.removeItem(FARM_STORAGE_KEY);
+      this.clearStorage(localStorage);
+      this.clearStorage(sessionStorage);
+      this.persistentSession = false;
       return null;
     }
+  }
+
+  private get authStorage(): Storage {
+    return this.persistentSession ? localStorage : sessionStorage;
+  }
+
+  private get otherStorage(): Storage {
+    return this.persistentSession ? sessionStorage : localStorage;
+  }
+
+  private clearStorage(storage: Storage): void {
+    for (const key of AUTH_STORAGE_KEYS) {
+      storage.removeItem(key);
+    }
+  }
+
+  private removeLegacyAuthKeys(storage: Storage): void {
+    storage.removeItem(LEGACY_USER_STORAGE_KEY);
+    storage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
   }
 }

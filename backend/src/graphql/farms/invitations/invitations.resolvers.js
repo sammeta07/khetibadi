@@ -10,7 +10,6 @@ import { fail } from '../../shared/errors.js';
 import { normalizeEmail, positiveId } from '../../shared/validation.js';
 import { normalizeLower } from '../../../utils/sanitize.js';
 import { createInvitationToken, invitationTokenMatches } from './invitation-token.js';
-import { sendFarmInvitationEmail } from '../../../config/mailer.js';
 
 const invitationSelect = `
   SELECT i.id, i.farm_id, f.farm_name, f.location,
@@ -112,21 +111,6 @@ export const invitationResolvers = {
         throw error;
       }
       const invitation = await loadInvitation(invitationId);
-      try {
-        await sendFarmInvitationEmail({
-          invitationId,
-          inviteeEmail,
-          token,
-          farmName: invitation.farm_name,
-          location: invitation.location,
-          ownerName: invitation.owner_name,
-          inviterName: inviter.name,
-          inviterEmail: inviter.email,
-          role,
-        });
-      } catch (error) {
-        console.error(`Could not send farm invitation email for invitation ${invitationId}.`, error);
-      }
       return { ...invitation, token };
     },
 

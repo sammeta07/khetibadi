@@ -34,7 +34,7 @@ import { DashboardService } from './dashboard.service';
             <div class="notice notice-error" role="alert">{{ submitError() }}</div>
           }
           <button class="button button-primary button-wide" type="submit" [disabled]="busy()">
-            {{ busy() ? 'Sending…' : 'Send Invitation' }}
+            {{ busy() ? 'Creating invitation…' : 'Invite Supervisor' }}
           </button>
         </form>
         @if (invitations().length) {
@@ -101,10 +101,10 @@ export class InviteSupervisorModalComponent implements OnInit {
     try {
       await this.dashboard.inviteSupervisor(this.farm.id, email);
       this.form.reset();
-      this.notifications.success(`Invitation sent to ${email}.`);
+      this.notifications.success('Supervisor invited! They can accept it from their Invites tab.');
       this.invitationSent.emit(email);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not send invitation.';
+      const message = error instanceof Error ? error.message : 'Could not invite supervisor.';
       this.submitError.set(message);
       this.notifications.error(message);
     } finally {

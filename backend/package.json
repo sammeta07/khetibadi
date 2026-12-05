@@ -6,6 +6,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node src/migrations/run-migrations.js",
+    "db:init": "npm run migrate",
     "db:clear": "node scripts/clear-data.js",
     "test": "node --test"
   },
@@ -15,11 +16,9 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^16.4.5",
     "fastify": "^5.0.0",
-    "google-auth-library": "^11.3.4",
     "graphql": "^16.15.0",
     "jose": "^6.1.0",
     "mercurius": "^15.0.0",
-    "nodemailer": "^10.6.1",
     "pg": "^8.13.0"
   }
 }

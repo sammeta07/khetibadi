@@ -71,13 +71,15 @@ describe('InviteSupervisorModalComponent', () => {
 
     expect(dashboard.inviteSupervisor).toHaveBeenCalledWith(farm.id, 'supervisor@example.test');
     expect(invitationSent).toHaveBeenCalledWith('supervisor@example.test');
-    expect(notifications.success).toHaveBeenCalledWith('Invitation sent to supervisor@example.test.');
+    expect(notifications.success).toHaveBeenCalledWith(
+      'Supervisor invited! They can accept it from their Invites tab.',
+    );
     expect(component['busy']()).toBe(false);
     expect(component['form'].controls.email.value).toBe('');
   });
 
   it('shows an inline error and clears the sending state after failure', async () => {
-    dashboard.inviteSupervisor.mockRejectedValue(new Error('Email could not be sent.'));
+    dashboard.inviteSupervisor.mockRejectedValue(new Error('Could not create invitation.'));
     const fixture = await createComponent();
     const component = fixture.componentInstance;
     component['form'].controls.email.setValue('supervisor@example.test');
@@ -86,8 +88,8 @@ describe('InviteSupervisorModalComponent', () => {
     fixture.detectChanges();
 
     expect(component['busy']()).toBe(false);
-    expect(notifications.error).toHaveBeenCalledWith('Email could not be sent.');
+    expect(notifications.error).toHaveBeenCalledWith('Could not create invitation.');
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
-      .toContain('Email could not be sent.');
+      .toContain('Could not create invitation.');
   });
 });

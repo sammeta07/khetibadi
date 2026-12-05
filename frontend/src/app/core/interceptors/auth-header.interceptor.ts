@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 
-const ACCESS_TOKEN_STORAGE_KEY = 'khetibadi-access-token';
+const ACCESS_TOKEN_STORAGE_KEY = 'auth_token';
 
 export const authHeaderInterceptor: HttpInterceptorFn = (request, next) => {
   const token =
