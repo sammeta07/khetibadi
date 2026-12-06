@@ -9,11 +9,20 @@ import { NotificationService } from './core/notifications/notification.service';
 import { FarmRoleLabelPipe } from './shared/pipes/farm-role-label.pipe';
 import { SmartTitleCasePipe } from './shared/pipes/smart-title-case.pipe';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
+import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FarmRoleLabelPipe, SmartTitleCasePipe, RouterLink, RouterLinkActive, RouterOutlet, ToastNotificationsComponent],
+  imports: [
+    FarmRoleLabelPipe,
+    SmartTitleCasePipe,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    ToastNotificationsComponent,
+    EnvironmentBadgeComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   encapsulation: ViewEncapsulation.None,

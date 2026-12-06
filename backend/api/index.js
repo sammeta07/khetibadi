@@ -1,7 +1,12 @@
 import { app, startupPromise } from '../src/server.js';
+import { env } from '../src/config/env.js';
+import { isCorsOriginAllowed } from '../src/config/cors.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && isCorsOriginAllowed(origin, env.corsOrigins)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
