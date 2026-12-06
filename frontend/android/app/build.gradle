@@ -34,7 +34,7 @@ android {
     }
     flavorDimensions "env"
     productFlavors {
-        test {
+        qa {
             dimension "env"
             applicationIdSuffix ".test"
             resValue "string", "app_name", "KhetiBadi Test"

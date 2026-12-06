@@ -88,10 +88,18 @@
 }
 
 .brand-text {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
+}
+
+.brand-text app-environment-badge {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .brand-name {

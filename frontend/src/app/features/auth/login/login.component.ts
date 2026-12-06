@@ -8,12 +8,18 @@ import { NotificationService } from '../../../core/notifications/notification.se
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/domain.models';
+import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge.component';
 import { LoginService } from './login.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, DigitsOnlyDirective, NormalizeTextDirective],
+  imports: [
+    ReactiveFormsModule,
+    DigitsOnlyDirective,
+    NormalizeTextDirective,
+    EnvironmentBadgeComponent,
+  ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
