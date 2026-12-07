@@ -78,6 +78,53 @@ test('dispatchBuyers is farm-authorized and returns the saved directory in recen
   }
 });
 
+test('groupedAvailableStock aggregates crop-grade stock and chunk breakdowns', async () => {
+  const originalQuery = pool.query;
+  pool.query = async (sql, values) => {
+    assert.match(sql, /remaining_boxes > 0/);
+    assert.deepEqual(values, [farmId]);
+    return {
+      rows: [
+        {
+          crop_name: 'JAAM',
+          grade_name: 'grade a',
+          chunk_id: 31,
+          chunk_code: 'C1',
+          remaining_boxes: 4,
+          remaining_weight_kg: 40,
+        },
+        {
+          crop_name: 'jaam',
+          grade_name: 'GRADE A',
+          chunk_id: 32,
+          chunk_code: 'C2',
+          remaining_boxes: 6,
+          remaining_weight_kg: 65,
+        },
+      ],
+    };
+  };
+  try {
+    const groups = await exportsResolvers.Query.groupedAvailableStock(
+      null,
+      { farmId: String(farmId) },
+      ownerContext,
+    );
+    assert.deepEqual(groups, [{
+      cropName: 'Jaam',
+      gradeName: 'Grade A',
+      totalRemainingBoxes: 10,
+      totalRemainingWeightKg: 105,
+      chunkBreakdown: [
+        { chunkId: 31, chunkName: 'C1', remainingBoxes: 4, remainingWeightKg: 40 },
+        { chunkId: 32, chunkName: 'C2', remainingBoxes: 6, remainingWeightKg: 65 },
+      ],
+    }]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('createDispatchBuyer upserts buyer details for an authorized farm', async () => {
   const originalQuery = pool.query;
   const buyer = {
@@ -114,10 +161,129 @@ test('createDispatchBuyer upserts buyer details for an authorized farm', async (
     );
     assert.deepEqual(saved, buyer);
     assert.match(queryText, /ON CONFLICT/);
-    assert.deepEqual(queryValues, [farmId, 'Fresh Exports', 'Ravi Sharma', 'Mumbai', '9000000002']);
+    assert.deepEqual(queryValues, [farmId, 'fresh exports', 'ravi sharma', 'mumbai', '9000000002']);
   } finally {
     pool.query = originalQuery;
   }
+});
+
+test('updateDispatchBuyer normalizes details, enforces farm access, and returns title case', async () => {
+  const mock = installClient(async (sql) => {
+    if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      return { rows: [] };
+    }
+    if (sql.includes('SELECT id, farm_id') && sql.includes('FROM dispatch_buyers')) {
+      return { rows: [{ id: buyerId, farm_id: farmId }] };
+    }
+    if (sql.includes('UPDATE dispatch_buyers')) {
+      return {
+        rows: [{
+          id: buyerId,
+          farm_id: farmId,
+          company_name: 'fresh exports west',
+          contact_person: 'ravi sharma',
+          location: 'new delhi',
+          contact_mobile: '9000000002',
+          created_at: '2026-12-06T12:00:00Z',
+          updated_at: '2026-12-07T12:00:00Z',
+        }],
+      };
+    }
+    throw new Error(`Unexpected query: ${sql}`);
+  });
+
+  try {
+    const updated = await exportsResolvers.Mutation.updateDispatchBuyer(
+      null,
+      {
+        id: buyerId,
+        input: {
+          companyName: ' Fresh Exports West ',
+          contactPerson: ' Ravi Sharma ',
+          location: ' New Delhi ',
+          contactMobile: ' 9000000002 ',
+        },
+      },
+      ownerContext,
+    );
+    assert.equal(updated.company_name, 'Fresh Exports West');
+    assert.equal(updated.contact_person, 'Ravi Sharma');
+    assert.equal(updated.location, 'New Delhi');
+    const update = mock.calls.find((call) => call.sql.includes('UPDATE dispatch_buyers'));
+    assert.match(update.sql, /updated_at = NOW\(\)/);
+    assert.deepEqual(update.values, [
+      buyerId, 'fresh exports west', 'ravi sharma', 'new delhi', '9000000002', farmId,
+    ]);
+
+    await assert.rejects(
+      exportsResolvers.Mutation.updateDispatchBuyer(
+        null,
+        { id: buyerId, input: { companyName: 'A', contactPerson: 'B', location: 'C' } },
+        { ...ownerContext, ownedFarmIds: new Set(), supervisorFarmIds: new Set() },
+      ),
+      /permission/i,
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test('updateDispatchBuyer reports farm-scoped unique conflicts clearly', async () => {
+  const mock = installClient(async (sql) => {
+    if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      return { rows: [] };
+    }
+    if (sql.includes('SELECT id, farm_id') && sql.includes('FROM dispatch_buyers')) {
+      return { rows: [{ id: buyerId, farm_id: farmId }] };
+    }
+    if (sql.includes('UPDATE dispatch_buyers')) {
+      const error = new Error('unique constraint violation');
+      error.code = '23505';
+      throw error;
+    }
+    throw new Error(`Unexpected query: ${sql}`);
+  });
+
+  try {
+    await assert.rejects(
+      exportsResolvers.Mutation.updateDispatchBuyer(
+        null,
+        {
+          id: buyerId,
+          input: { companyName: 'Fresh Exports', contactPerson: 'Ravi', location: 'Mumbai' },
+        },
+        ownerContext,
+      ),
+      /already exists for this farm/,
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test('createExportDispatch rejects a future dispatch date', async () => {
+  await assert.rejects(
+    exportsResolvers.Mutation.createExportDispatch(
+      null,
+      {
+        input: {
+          farmId: String(farmId),
+          buyerId,
+          dispatchDate: '2099-12-31',
+          amountReceived: 0,
+          paymentStatus: 'PENDING',
+          items: [{
+            harvestBatchId: '51',
+            boxesSold: 1,
+            weightKg: 10,
+            ratePerKg: 10,
+          }],
+        },
+      },
+      ownerContext,
+    ),
+    /future/,
+  );
 });
 
 test('createHarvestBatch initializes remaining boxes and weight to the packed totals', async () => {
@@ -301,6 +467,121 @@ test('createExportDispatch atomically saves items and deducts available stock', 
   }
 });
 
+test('createExportDispatch allocates grouped crop-grade stock across batches in FIFO order', async () => {
+  const mock = installClient(async (sql) => {
+    if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      return { rows: [] };
+    }
+    if (sql.includes('FROM dispatch_buyers')) {
+      return {
+        rows: [{
+          id: buyerId,
+          company_name: 'Fresh Exports',
+          location: 'Mumbai',
+          contact_person: 'Ravi Sharma',
+          contact_mobile: null,
+        }],
+      };
+    }
+    if (sql.includes('FROM harvest_batches') && sql.includes('FOR UPDATE')) {
+      assert.match(sql, /ORDER BY harvest_date ASC, created_at ASC, id ASC/);
+      return {
+        rows: [
+          {
+            id: 51,
+            chunk_id: 31,
+            crop_name: 'Jaam',
+            grade_name: 'Grade A',
+            remaining_boxes: 5,
+            remaining_weight_kg: 50,
+          },
+          {
+            id: 52,
+            chunk_id: 32,
+            crop_name: 'Jaam',
+            grade_name: 'Grade A',
+            remaining_boxes: 10,
+            remaining_weight_kg: 100,
+          },
+        ],
+      };
+    }
+    if (sql.includes('INSERT INTO export_dispatches')) {
+      return { rows: [{ id: 61 }] };
+    }
+    if (sql.includes('INSERT INTO export_dispatch_items')) {
+      return { rows: [{ id: 71 }] };
+    }
+    if (sql.includes('UPDATE harvest_batches')) {
+      return { rows: [{ id: 51 }] };
+    }
+    if (sql.includes('FROM export_dispatches')) {
+      return {
+        rows: [{
+          id: 61,
+          farm_id: farmId,
+          buyer_id: buyerId,
+          dispatch_date: new Date().toISOString().slice(0, 10),
+          company_name: 'Fresh Exports',
+          location: 'Mumbai',
+          contact_person: 'Ravi Sharma',
+          contact_mobile: null,
+          total_boxes: 12,
+          total_weight_kg: 120,
+          total_amount: 1200,
+          amount_received: 0,
+          payment_status: 'PENDING',
+          notes: null,
+          created_by: 8,
+          created_at: '2026-12-07T10:00:00Z',
+        }],
+      };
+    }
+    if (sql.includes('FROM export_dispatch_items')) {
+      return { rows: [] };
+    }
+    throw new Error(`Unexpected query: ${sql}`);
+  });
+
+  try {
+    const dispatch = await exportsResolvers.Mutation.createExportDispatch(
+      null,
+      {
+        input: {
+          farmId: String(farmId),
+          buyerId,
+          dispatchDate: new Date().toISOString().slice(0, 10),
+          amountReceived: 0,
+          paymentStatus: 'PENDING',
+          items: [{
+            cropName: 'jaam',
+            gradeName: 'grade a',
+            boxesSold: 12,
+            weightKg: 120,
+            ratePerKg: 10,
+          }],
+        },
+      },
+      ownerContext,
+    );
+    assert.equal(dispatch.total_boxes, 12);
+    const itemInserts = mock.calls.filter((call) => call.sql.includes('INSERT INTO export_dispatch_items'));
+    assert.equal(itemInserts.length, 2);
+    assert.deepEqual(itemInserts.map((call) => call.values), [
+      [61, 51, 31, 'Jaam', 'Grade A', 5, 50, 10, 500],
+      [61, 52, 32, 'Jaam', 'Grade A', 7, 70, 10, 700],
+    ]);
+    const deductions = mock.calls.filter((call) => call.sql.includes('UPDATE harvest_batches'));
+    assert.deepEqual(deductions.map((call) => call.values), [
+      [5, 50, 51, farmId],
+      [7, 70, 52, farmId],
+    ]);
+    assert.equal(mock.calls.at(-1).sql, 'COMMIT');
+  } finally {
+    mock.restore();
+  }
+});
+
 test('createExportDispatch rolls back when the requested stock exceeds the batch balance', async () => {
   const mock = installClient(async (sql) => {
     if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
@@ -407,6 +688,21 @@ test('updateDispatchPayment authorizes by the dispatch farm and validates status
     assert.equal(dispatch.payment_status, 'PAID');
     const update = mock.calls.find((call) => call.sql.includes('UPDATE export_dispatches'));
     assert.deepEqual(update.values, [61, 210, 'PAID']);
+
+    const updateCount = mock.calls.filter((call) => call.sql.includes('UPDATE export_dispatches')).length;
+    await assert.rejects(
+      exportsResolvers.Mutation.updateDispatchPayment(
+        null,
+        { dispatchId: '61', amountReceived: 211, paymentStatus: 'PAID' },
+        ownerContext,
+      ),
+      /cannot exceed the dispatch total/,
+    );
+    assert.equal(
+      mock.calls.filter((call) => call.sql.includes('UPDATE export_dispatches')).length,
+      updateCount,
+    );
+    assert.equal(mock.calls.at(-1).sql, 'ROLLBACK');
   } finally {
     mock.restore();
   }

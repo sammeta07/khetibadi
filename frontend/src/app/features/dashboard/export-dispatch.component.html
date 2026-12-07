@@ -1,13 +1,19 @@
 <section class="exports-panel">
   <div class="kpi-strip" aria-label="Export summary">
     <article class="kpi-pill">
-      <span>Available Stock</span>
+      <div class="kpi-heading">
+        <span>Available Stock</span>
+        <small class="kpi-weight">{{ formatWeight(availableWeight()) }} kg</small>
+      </div>
       <strong>{{ availableBoxes() }} Boxes</strong>
-      <small>{{ formatWeight(availableWeight()) }} kg</small>
     </article>
     <article class="kpi-pill">
       <span>Total Dispatched</span>
       <strong>{{ formatMoney(totalDispatched()) }}</strong>
+    </article>
+    <article class="kpi-pill">
+      <span>Received Amount</span>
+      <strong>{{ formatMoney(totalReceivedAmount()) }}</strong>
     </article>
     <article class="kpi-pill">
       <span>Pending Payment</span>
@@ -34,12 +40,12 @@
     </div>
     <div class="exports-toolbar-actions">
       <button class="secondary-action add-company-action" type="button" [disabled]="busy() || loading()" (click)="openAddCompanyModal()">
-        + Add Company
+        Add / Edit Company
       </button>
       <button
         class="primary-action"
         type="button"
-        [disabled]="busy() || loading() || (activeTab() === 'dispatches' && !availableBatches().length)"
+        [disabled]="busy() || loading() || (activeTab() === 'dispatches' && !availableStockGroups().length)"
         (click)="activeTab() === 'stock' ? openStockModal() : openDispatchModal()"
       >{{ activeTab() === 'stock' ? '+ Add Stock' : '+ New Dispatch' }}</button>
     </div>
@@ -58,18 +64,41 @@
   @if (loading()) {
     <div class="exports-loading" role="status">Loading stock and dispatches…</div>
   } @else if (activeTab() === 'stock') {
-    @if (batches().length) {
+    @if (stockGroups().length) {
       <div class="record-list stock-list">
-        @for (batch of batches(); track batch.id) {
-          <article class="stock-card" [class.stock-empty]="batch.remaining_boxes === 0">
-            <div class="stock-card-main">
-              <span class="chunk-badge">{{ batch.chunk_code | smartTitleCase:'uppercase' }}</span>
-              <div class="stock-description">
-                <h3>{{ batch.crop_name | smartTitleCase }} <span>•</span> {{ batch.grade_name }}</h3>
-                <p>{{ batch.remaining_boxes }} / {{ batch.total_boxes }} Boxes <span>•</span> {{ formatWeight(batch.remaining_weight_kg) }} kg remaining</p>
+        @for (group of stockGroups(); track group.key) {
+          <article class="stock-group-card" [class.stock-empty]="group.totalRemainingBoxes === 0">
+            <button
+              class="stock-group-toggle"
+              type="button"
+              [attr.aria-expanded]="isStockGroupExpanded(group.key)"
+              (click)="toggleStockGroup(group.key)"
+            >
+              <span class="stock-description">
+                <strong>{{ group.cropName | smartTitleCase }} <span>•</span> {{ group.gradeName | smartTitleCase }}</strong>
+                <small>{{ group.totalRemainingBoxes }} Boxes <span>•</span> {{ formatWeight(group.totalRemainingWeightKg) }} kg remaining</small>
+              </span>
+              <svg
+                class="stock-group-chevron"
+                [class.expanded]="isStockGroupExpanded(group.key)"
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            @if (isStockGroupExpanded(group.key)) {
+              <div class="stock-group-details">
+                @for (batch of group.batches; track batch.id) {
+                  <div class="stock-batch-row">
+                    <time [attr.datetime]="batch.harvest_date">{{ batch.harvest_date }}</time>
+                    <span class="chunk-badge">{{ batch.chunk_code | smartTitleCase:'uppercase' }}</span>
+                    <span>{{ batch.remaining_boxes }} / {{ batch.total_boxes }} Boxes</span>
+                    <span>{{ formatWeight(batch.remaining_weight_kg) }} kg</span>
+                  </div>
+                }
               </div>
-            </div>
-            <time [attr.datetime]="batch.harvest_date">{{ batch.harvest_date }}</time>
+            }
           </article>
         }
       </div>
@@ -85,44 +114,59 @@
         @for (dispatch of dispatches(); track dispatch.id) {
           <article class="dispatch-card">
             <div class="dispatch-card-heading">
-              <div>
-                <time [attr.datetime]="dispatch.dispatch_date">{{ dispatch.dispatch_date }}</time>
-                <h3>{{ dispatch.company_name | smartTitleCase }} <span>•</span> {{ dispatch.location | smartTitleCase }}</h3>
-                <p>{{ dispatch.contact_person | smartTitleCase }}{{ dispatch.contact_mobile ? ' · ' + dispatch.contact_mobile : '' }}</p>
+              <div class="dispatch-heading-main">
+                <h3>{{ dispatch.company_name | titlecase }} <span>•</span> {{ dispatch.location | titlecase }}</h3>
+                <time [attr.datetime]="dispatch.dispatch_date">{{ dispatch.dispatch_date | date:'dd MMM yyyy':'UTC' }}</time>
               </div>
-              <span
-                class="payment-badge"
-                [class.payment-paid]="dispatch.payment_status === 'PAID'"
-                [class.payment-partial]="dispatch.payment_status === 'PARTIAL'"
-                [class.payment-pending]="dispatch.payment_status === 'PENDING'"
-              >{{ dispatch.payment_status }}</span>
+              <div class="dispatch-heading-actions">
+                <span
+                  class="payment-badge"
+                  [class.payment-paid]="dispatch.payment_status === 'PAID'"
+                  [class.payment-partial]="dispatch.payment_status === 'PARTIAL'"
+                  [class.payment-pending]="dispatch.payment_status === 'PENDING'"
+                >{{ dispatch.payment_status }}</span>
+                @if (dispatch.payment_status !== 'PAID' && paymentEditId() !== dispatch.id) {
+                  <button type="button" class="payment-open" (click)="startPaymentEdit(dispatch)">Update Payment</button>
+                }
+              </div>
             </div>
-            <div class="dispatch-totals">
-              <span>{{ dispatch.total_boxes }} Boxes</span>
-              <span>{{ formatWeight(dispatch.total_weight_kg) }} kg</span>
-              <strong>{{ formatMoney(dispatch.total_amount) }}</strong>
+            <div class="dispatch-summary-row">
+              <div class="dispatch-contact-summary">
+                <span>{{ dispatch.contact_person | titlecase }}{{ dispatch.contact_mobile ? ' • ' + dispatch.contact_mobile : '' }}</span>
+                <span>{{ dispatch.total_boxes }} Boxes • {{ formatWeight(dispatch.total_weight_kg) }} kg</span>
+              </div>
+              <div class="dispatch-financial-summary">
+                <strong>{{ formatMoney(dispatch.total_amount) }}</strong>
+                <small>Rec: {{ formatMoney(dispatch.amount_received) }} • Due: {{ formatMoney(dispatch.total_amount - dispatch.amount_received) }}</small>
+              </div>
             </div>
-            <div class="dispatch-payment-summary">
-              <span>Received {{ formatMoney(dispatch.amount_received) }}</span>
-              <span>Due {{ formatMoney(dispatch.total_amount - dispatch.amount_received) }}</span>
-            </div>
-            @if (dispatch.payment_status !== 'PAID' && paymentEditId() !== dispatch.id) {
-              <button type="button" class="text-action payment-open" (click)="startPaymentEdit(dispatch)">Update Payment</button>
-            }
             @if (paymentEditId() === dispatch.id) {
               <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch)">
-                <label>
-                  Received (₹)
-                  <input formControlName="amountReceived" type="number" min="0" step="0.01" [max]="dispatch.total_amount" />
-                </label>
-                <label>
-                  Status
-                  <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch)">
-                    <option value="PENDING">Pending</option>
-                    <option value="PARTIAL">Partial</option>
-                    <option value="PAID">Paid</option>
-                  </select>
-                </label>
+                <div class="payment-fields-grid">
+                  <label>
+                    Payment status
+                    <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch, paymentAmountInput)">
+                      <option value="PENDING">Pending</option>
+                      <option value="PARTIAL">Partial</option>
+                      <option value="PAID">Paid</option>
+                    </select>
+                  </label>
+                  <label class="payment-received-field">
+                    <span class="payment-label-row">
+                      <span>Amount received (₹)</span>
+                      <small>Max: ₹{{ dueAmount(dispatch) | number:'1.2-2' }}</small>
+                    </span>
+                    <input
+                      #paymentAmountInput
+                      formControlName="amountReceived"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [max]="dueAmount(dispatch)"
+                      (input)="onPaymentAmountChange(dispatch)"
+                    />
+                  </label>
+                </div>
                 <div class="payment-edit-actions">
                   <button type="button" class="secondary-action" [disabled]="busy()" (click)="cancelPaymentEdit()">Cancel</button>
                   <button type="submit" class="primary-action" [disabled]="busy() || paymentForm.invalid">Save Payment</button>
@@ -132,7 +176,7 @@
             @if (dispatch.items.length) {
               <div class="dispatch-items">
                 @for (item of dispatch.items; track item.id) {
-                  <span>{{ item.chunk_code ? (item.chunk_code | smartTitleCase:'uppercase') + ' · ' : '' }}{{ item.crop_name | smartTitleCase }} {{ item.grade_name }} · {{ item.boxes_sold }} boxes</span>
+                  <span>{{ item.crop_name | titlecase }} • {{ item.grade_name | titlecase }} • {{ item.boxes_sold }} Boxes ({{ formatWeight(item.weight_kg) }} kg) &#64; {{ formatMoney(item.rate_per_kg) }}/kg</span>
                 }
               </div>
             }
@@ -181,7 +225,6 @@
           </label>
           <label class="form-span">
             Grade / Type
-            <input formControlName="gradeName" type="text" maxlength="80" />
             <span class="grade-chips">
               @for (grade of ['Grade A', 'Grade B', 'Grade C', 'Grade D']; track grade) {
                 <button type="button" [class.active]="stockForm.controls.gradeName.value === grade" (click)="setGrade(grade)">{{ grade }}</button>
@@ -219,48 +262,63 @@
         <button class="dialog-close" type="button" aria-label="Close" title="Close" [disabled]="busy()" (click)="closeDispatchModal()">×</button>
       </header>
       <form class="dialog-form" [formGroup]="dispatchForm" (ngSubmit)="saveDispatch()">
+        @if (errorMessage()) {
+          <div class="exports-error" role="alert">{{ errorMessage() }}</div>
+        }
         <div class="form-grid">
           <label>
             Dispatch date
-            <input formControlName="dispatchDate" type="date" />
+            <input formControlName="dispatchDate" type="date" [max]="todayIsoDate" />
           </label>
-          <label class="form-span buyer-select-field">
+          <div class="form-span buyer-select-field">
             <span class="buyer-select-label">
-              <span>Company name</span>
-              <button type="button" class="text-action" (click)="openAddCompanyModal(true)">+ Add Company</button>
+              <label for="dispatch-buyer-id">Company name</label>
+              <button type="button" class="text-action" (click)="openAddCompanyModal(true)">Add / Edit Company</button>
             </span>
-            <select id="dispatch-buyer-id" formControlName="buyerId">
-              <option value="">Select a saved company</option>
-              @for (buyer of buyers(); track buyer.id) {
-                <option [value]="buyer.id">{{ buyer.company_name }} — {{ buyer.location }}</option>
+            <div class="buyer-select-row">
+              <select id="dispatch-buyer-id" formControlName="buyerId">
+                <option value="">Select a saved company</option>
+                @for (buyer of buyers(); track buyer.id) {
+                  <option [value]="buyer.id">{{ buyer.company_name | titlecase }} — {{ buyer.location | titlecase }}</option>
+                }
+              </select>
+              @if (selectedBuyer(); as buyer) {
+                <button
+                  type="button"
+                  class="icon-action buyer-edit-action"
+                  aria-label="Edit selected company"
+                  title="Edit selected company"
+                  [disabled]="busy()"
+                  (click)="editCompany(buyer, true)"
+                >✎</button>
               }
-            </select>
+            </div>
             @if (selectedBuyer(); as buyer) {
               <span class="buyer-summary" role="status">
-                <span><strong>Contact</strong> {{ buyer.contact_person }}</span>
-                <span><strong>Location</strong> {{ buyer.location }}</span>
+                <span><strong>Contact</strong> {{ buyer.contact_person | titlecase }}</span>
+                <span><strong>Location</strong> {{ buyer.location | titlecase }}</span>
                 @if (buyer.contact_mobile) {
                   <span><strong>Mobile</strong> {{ buyer.contact_mobile }}</span>
                 }
               </span>
             }
-          </label>
+          </div>
         </div>
 
         <section class="dispatch-items-editor" formArrayName="items">
           <div class="items-heading">
             <h3>Dispatch items</h3>
-            <button type="button" class="text-action" [disabled]="dispatchItems.length >= availableBatches().length" (click)="addDispatchItem()">+ Add Item</button>
+          <button type="button" class="text-action" [disabled]="dispatchItems.length >= availableStockGroups().length" (click)="addDispatchItem()">+ Add Item</button>
           </div>
           @for (item of dispatchItems.controls; track $index) {
             <div class="dispatch-item-editor" [formGroupName]="$index">
               <label>
                 Stock batch
-                <select formControlName="harvestBatchId" (change)="onDispatchTotalsChange()">
-                  <option value="">Select available stock</option>
-                  @for (batch of availableBatches(); track batch.id) {
-                    <option [value]="batch.id" [disabled]="isBatchUsed(batch.id, $index)">
-                      {{ batch.chunk_code | smartTitleCase:'uppercase' }} · {{ batch.crop_name | smartTitleCase }} · {{ batch.grade_name }} · {{ batch.remaining_boxes }} boxes / {{ formatWeight(batch.remaining_weight_kg) }} kg
+                <select formControlName="stockGroupKey" (change)="onDispatchTotalsChange()">
+                  <option value="">Select crop and grade</option>
+                  @for (group of availableStockGroups(); track groupKeyForItem(group)) {
+                    <option [value]="groupKeyForItem(group)" [disabled]="isStockGroupUsed(groupKeyForItem(group), $index)">
+                      {{ group.cropName | titlecase }} • {{ group.gradeName | titlecase }} — {{ group.totalRemainingBoxes }} Boxes ({{ formatWeight(group.totalRemainingWeightKg) }} kg)
                     </option>
                   }
                 </select>
@@ -268,15 +326,15 @@
               <div class="item-quantity-grid">
                 <label>
                   Boxes
-                  <input formControlName="boxesSold" type="number" min="1" [max]="batchForItem(item)?.remaining_boxes ?? null" step="1" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="boxesSold" type="number" min="1" step="1" (input)="onDispatchTotalsChange()" />
                 </label>
                 <label>
                   Weight (kg)
-                  <input formControlName="weightKg" type="number" min="0.01" [max]="batchForItem(item)?.remaining_weight_kg ?? null" step="0.01" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" (input)="onDispatchTotalsChange()" />
                 </label>
                 <label>
                   Rate / kg (₹)
-                  <input formControlName="ratePerKg" type="number" min="0.01" step="0.01" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="ratePerKg" type="number" min="0" step="0.01" (input)="onDispatchTotalsChange()" />
                 </label>
               </div>
               <div class="line-summary">
@@ -296,18 +354,21 @@
           <strong>{{ formatMoney(grandTotal()) }}</strong>
         </div>
 
-        <div class="form-grid">
+        <div class="payment-fields-grid">
           <label>
             Payment status
-            <select formControlName="paymentStatus" (change)="onDispatchPaymentStatusChange()">
+            <select formControlName="paymentStatus" (change)="onDispatchPaymentStatusChange(dispatchAmountInput)">
               <option value="PENDING">Pending</option>
               <option value="PARTIAL">Partial</option>
               <option value="PAID">Paid</option>
             </select>
           </label>
           <label>
-            Amount received (₹)
-            <input formControlName="amountReceived" type="number" min="0" [max]="grandTotal()" step="0.01" />
+            <span class="payment-label-row">
+              <span>Amount received (₹)</span>
+              <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
+            </span>
+            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
           </label>
         </div>
         <label class="notes-field">
@@ -315,7 +376,7 @@
           <textarea formControlName="notes" rows="2" maxlength="2000"></textarea>
         </label>
         <div class="dialog-actions">
-          <button class="primary-action" type="submit" [disabled]="busy() || dispatchForm.invalid || !availableBatches().length">
+          <button class="primary-action" type="submit" [disabled]="busy()">
             {{ busy() ? 'Saving…' : 'Save Dispatch' }}
           </button>
         </div>
@@ -326,39 +387,66 @@
 
 @if (addCompanyModalOpen()) {
   <div class="exports-backdrop buyer-modal-backdrop">
-    <section class="exports-dialog buyer-dialog" role="dialog" aria-modal="true" aria-labelledby="buyer-dialog-title">
+    <section class="exports-dialog buyer-dialog companies-dialog" role="dialog" aria-modal="true" aria-labelledby="buyer-dialog-title">
       <header class="dialog-heading">
-        <h2 id="buyer-dialog-title">Add Company</h2>
+        <h2 id="buyer-dialog-title">Companies</h2>
         <button class="dialog-close" type="button" aria-label="Close" title="Close" [disabled]="busy()" (click)="closeAddCompanyModal()">×</button>
       </header>
-      <form class="dialog-form" [formGroup]="buyerForm" (ngSubmit)="saveCompany()">
-        <div class="form-grid">
-          <label class="form-span">
-            Company name
-            <input formControlName="companyName" type="text" maxlength="150" />
-          </label>
-          <label>
-            Contact name
-            <input formControlName="contactPerson" type="text" maxlength="150" />
-          </label>
-          <label>
-            Location
-            <input formControlName="location" type="text" maxlength="200" />
-          </label>
-          <label class="form-span">
-            Mobile (optional)
-            <input formControlName="contactMobile" type="tel" maxlength="32" />
-          </label>
+      <div class="companies-manager">
+        <form class="dialog-form company-manager-form" [formGroup]="buyerForm" (ngSubmit)="saveCompany()">
+          <h3>{{ editingBuyerId() ? 'Edit company details' : 'New company details' }}</h3>
+          <div class="form-grid">
+            <label class="form-span">
+              Company name
+              <input formControlName="companyName" type="text" maxlength="150" />
+            </label>
+            <label>
+              Contact name
+              <input formControlName="contactPerson" type="text" maxlength="150" />
+            </label>
+            <label>
+              Location
+              <input formControlName="location" type="text" maxlength="200" />
+            </label>
+            <label class="form-span">
+              Mobile (optional)
+              <input formControlName="contactMobile" type="tel" maxlength="32" />
+            </label>
+          </div>
+          @if (buyerFormError()) {
+            <div class="exports-error" role="alert">{{ buyerFormError() }}</div>
+          }
+          <div class="dialog-actions">
+            @if (editingBuyerId()) {
+              <button class="text-action" type="button" [disabled]="busy()" (click)="cancelCompanyEdit()">Cancel</button>
+            }
+            <button class="primary-action" type="submit" [disabled]="busy() || buyerForm.invalid">
+              {{ busy() ? 'Saving…' : editingBuyerId() ? 'Update Company' : 'Save Company' }}
+            </button>
+          </div>
+        </form>
+        <div class="company-manager-list">
+          <h3>Saved companies <span>{{ buyers().length }}</span></h3>
+          @for (buyer of buyers(); track buyer.id) {
+            <article class="company-manager-row">
+              <div>
+                <strong>{{ buyer.company_name | titlecase }} <span>•</span> {{ buyer.location | titlecase }}</strong>
+                <small>{{ buyer.contact_person | titlecase }}{{ buyer.contact_mobile ? ' • ' + buyer.contact_mobile : '' }}</small>
+              </div>
+              <button
+                type="button"
+                class="icon-action"
+                [attr.aria-label]="'Edit ' + buyer.company_name"
+                title="Edit company"
+                [disabled]="busy()"
+                (click)="editCompany(buyer, addCompanyFromDispatch())"
+              >✎</button>
+            </article>
+          } @empty {
+            <p class="company-list-empty">No saved companies yet.</p>
+          }
         </div>
-        @if (buyerFormError()) {
-          <div class="exports-error" role="alert">{{ buyerFormError() }}</div>
-        }
-        <div class="dialog-actions">
-          <button class="primary-action" type="submit" [disabled]="busy() || buyerForm.invalid">
-            {{ busy() ? 'Saving…' : 'Save Company' }}
-          </button>
-        </div>
-      </form>
+      </div>
     </section>
   </div>
 }

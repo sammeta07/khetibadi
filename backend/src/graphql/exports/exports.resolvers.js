@@ -8,6 +8,29 @@ const MAX_WEIGHT_CENTS = 9_999_999_999;
 const MAX_AMOUNT_CENTS = 999_999_999_999;
 const PAYMENT_STATUSES = new Set(['PENDING', 'PARTIAL', 'PAID']);
 
+function toTitleCase(value) {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function formatBuyerFields(buyer) {
+  if (!buyer) {
+    return buyer;
+  }
+  return {
+    ...buyer,
+    company_name: toTitleCase(buyer.company_name),
+    contact_person: toTitleCase(buyer.contact_person),
+    location: toTitleCase(buyer.location),
+  };
+}
+
 function amountInCents(value, label, maximum, { allowZero = false } = {}) {
   const amount = Number(value);
   const cents = Math.round(amount * 100);
@@ -44,6 +67,108 @@ function validateDate(value, label) {
     throw fail(`${label} must be a valid date.`);
   }
   return value;
+}
+
+function validatePastOrTodayDispatchDate(value) {
+  const dispatchDate = validateDate(value, 'Dispatch date');
+  const today = new Date().toISOString().slice(0, 10);
+  if (dispatchDate > today) {
+    throw fail('Dispatch date cannot be in the future.');
+  }
+  return dispatchDate;
+}
+
+function groupedStockKey(cropName, gradeName) {
+  return `${cropName.trim().toLowerCase()}\u0000${gradeName.trim().toLowerCase()}`;
+}
+
+function allocateBoxesFifo(batches, boxesSold) {
+  let boxesRemaining = boxesSold;
+  const slices = [];
+  for (const batch of batches) {
+    if (boxesRemaining === 0) {
+      break;
+    }
+    const boxes = Math.min(boxesRemaining, batch.remaining_boxes);
+    if (boxes > 0) {
+      slices.push({ batch, boxes, weightCents: 0 });
+      boxesRemaining -= boxes;
+    }
+  }
+  if (boxesRemaining > 0) {
+    throw fail('Insufficient boxes in the selected crop and grade stock.');
+  }
+  return slices;
+}
+
+function allocateWeightAcrossSlices(slices, totalWeightCents) {
+  const totalAvailableCents = slices.reduce(
+    (total, slice) => total + Math.round(Number(slice.batch.remaining_weight_kg) * 100),
+    0,
+  );
+  if (totalWeightCents > totalAvailableCents) {
+    throw fail('Insufficient weight in the selected crop and grade stock.');
+  }
+
+  let weightRemaining = totalWeightCents;
+  let eligible = slices.filter(
+    (slice) => Math.round(Number(slice.batch.remaining_weight_kg) * 100) > 0,
+  );
+  while (weightRemaining > 0 && eligible.length) {
+    const totalBoxes = eligible.reduce((total, slice) => total + slice.boxes, 0);
+    const capped = eligible.filter((slice) => {
+      const desired = Math.floor(weightRemaining * slice.boxes / totalBoxes);
+      const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
+      return desired > capacity;
+    });
+    if (capped.length) {
+      const cappedSet = new Set(capped);
+      for (const slice of capped) {
+        const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
+        slice.weightCents = capacity;
+        weightRemaining -= capacity;
+      }
+      eligible = eligible.filter((slice) => !cappedSet.has(slice));
+      continue;
+    }
+
+    let allocated = 0;
+    for (const slice of eligible) {
+      slice.weightCents = Math.floor(weightRemaining * slice.boxes / totalBoxes);
+      allocated += slice.weightCents;
+    }
+    let leftover = weightRemaining - allocated;
+    for (const slice of eligible) {
+      if (!leftover) break;
+      const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
+      if (slice.weightCents < capacity) {
+        slice.weightCents += 1;
+        leftover -= 1;
+      }
+    }
+    weightRemaining = leftover;
+  }
+  if (weightRemaining > 0) {
+    throw fail('Insufficient weight in the selected crop and grade stock.');
+  }
+  for (const slice of slices) {
+    if (slice.weightCents <= 0) {
+      throw fail('Selected stock batches must have remaining weight before dispatch.');
+    }
+  }
+  return slices;
+}
+
+function allocateLineAmount(slices, totalAmountCents) {
+  const totalWeightCents = slices.reduce((total, slice) => total + slice.weightCents, 0);
+  let remainingAmount = totalAmountCents;
+  return slices.map((slice, index) => {
+    const lineAmountCents = index === slices.length - 1
+      ? remainingAmount
+      : Math.floor(totalAmountCents * slice.weightCents / totalWeightCents);
+    remainingAmount -= lineAmountCents;
+    return { ...slice, lineAmountCents };
+  });
 }
 
 function paymentStatusFor(amountReceivedCents, totalAmountCents) {
@@ -132,7 +257,7 @@ async function loadExportDispatch(client, dispatchId) {
     throw fail('Dispatch was not found.', 'NOT_FOUND');
   }
   const [dispatch] = await attachDispatchItems(client, result.rows);
-  return dispatch;
+  return formatBuyerFields(dispatch);
 }
 
 export const exportsResolvers = {
@@ -159,6 +284,54 @@ export const exportsResolvers = {
       return result.rows;
     },
 
+    groupedAvailableStock: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const result = await pool.query(
+        `SELECT hb.crop_name, hb.grade_name, hb.chunk_id, p.chunk_code,
+                hb.remaining_boxes,
+                hb.remaining_weight_kg::float8 AS remaining_weight_kg
+         FROM harvest_batches hb
+         JOIN plots p ON p.id = hb.chunk_id
+         WHERE hb.farm_id = $1 AND hb.remaining_boxes > 0
+         ORDER BY LOWER(BTRIM(hb.crop_name)), LOWER(BTRIM(hb.grade_name)),
+                  hb.harvest_date ASC, hb.created_at ASC, hb.id ASC`,
+        [id],
+      );
+      const groups = new Map();
+      for (const batch of result.rows) {
+        const key = groupedStockKey(batch.crop_name, batch.grade_name);
+        let group = groups.get(key);
+        if (!group) {
+          group = {
+            cropName: toTitleCase(batch.crop_name),
+            gradeName: toTitleCase(batch.grade_name),
+            totalRemainingBoxes: 0,
+            totalRemainingWeightKg: 0,
+            chunkBreakdown: [],
+            chunks: new Map(),
+          };
+          groups.set(key, group);
+        }
+        group.totalRemainingBoxes += batch.remaining_boxes;
+        group.totalRemainingWeightKg += Number(batch.remaining_weight_kg);
+        let chunk = group.chunks.get(batch.chunk_id);
+        if (!chunk) {
+          chunk = {
+            chunkId: batch.chunk_id,
+            chunkName: batch.chunk_code,
+            remainingBoxes: 0,
+            remainingWeightKg: 0,
+          };
+          group.chunks.set(batch.chunk_id, chunk);
+          group.chunkBreakdown.push(chunk);
+        }
+        chunk.remainingBoxes += batch.remaining_boxes;
+        chunk.remainingWeightKg += Number(batch.remaining_weight_kg);
+      }
+      return [...groups.values()].map(({ chunks, ...group }) => group);
+    },
+
     exportDispatches: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);
@@ -174,7 +347,8 @@ export const exportsResolvers = {
          ORDER BY dispatch_date DESC, id DESC`,
         [id],
       );
-      return attachDispatchItems(pool, result.rows);
+      const dispatches = await attachDispatchItems(pool, result.rows);
+      return dispatches.map(formatBuyerFields);
     },
 
     dispatchBuyers: async (_, { farmId }, context) => {
@@ -188,7 +362,7 @@ export const exportsResolvers = {
          ORDER BY updated_at DESC, id DESC`,
         [id],
       );
-      return result.rows;
+      return result.rows.map(formatBuyerFields);
     },
   },
 
@@ -255,10 +429,10 @@ export const exportsResolvers = {
     createDispatchBuyer: async (_, { input }, context) => {
       const farmId = positiveId(input.farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, farmId);
-      const companyName = requiredText(input.companyName, 'Company name', 150);
-      const contactPerson = requiredText(input.contactPerson, 'Contact person', 150);
-      const location = requiredText(input.location, 'Location', 200);
-      const contactMobile = optionalText(input.contactMobile, 'Contact mobile', 32);
+      const companyName = requiredText(input.companyName, 'Company name', 150).trim().toLowerCase();
+      const contactPerson = requiredText(input.contactPerson, 'Contact person', 150).trim().toLowerCase();
+      const location = requiredText(input.location, 'Location', 200).trim().toLowerCase();
+      const contactMobile = optionalText(input.contactMobile, 'Contact mobile', 32)?.trim() ?? null;
       const result = await pool.query(
         `INSERT INTO dispatch_buyers
            (farm_id, company_name, contact_person, location, contact_mobile)
@@ -273,32 +447,92 @@ export const exportsResolvers = {
                    created_at::text AS created_at, updated_at::text AS updated_at`,
         [farmId, companyName, contactPerson, location, contactMobile],
       );
-      return result.rows[0];
+      return formatBuyerFields(result.rows[0]);
+    },
+
+    updateDispatchBuyer: async (_, { id: buyerId, input }, context) => {
+      const id = requiredUuid(buyerId, 'Buyer ID');
+      const companyName = requiredText(input.companyName, 'Company name', 150).trim().toLowerCase();
+      const contactPerson = requiredText(input.contactPerson, 'Contact person', 150).trim().toLowerCase();
+      const location = requiredText(input.location, 'Location', 200).trim().toLowerCase();
+      const contactMobile = optionalText(input.contactMobile, 'Contact mobile', 32)?.trim() ?? null;
+
+      try {
+        return await withTransaction(async (client) => {
+          const currentResult = await client.query(
+            `SELECT id, farm_id
+             FROM dispatch_buyers
+             WHERE id = $1
+             FOR UPDATE`,
+            [id],
+          );
+          const current = currentResult.rows[0];
+          if (!current) {
+            throw fail('Company was not found.', 'NOT_FOUND');
+          }
+          requireFarmSupervisorOrOwner(context, current.farm_id);
+
+          const result = await client.query(
+            `UPDATE dispatch_buyers
+             SET company_name = $2, contact_person = $3, location = $4,
+                 contact_mobile = $5, updated_at = NOW()
+             WHERE id = $1 AND farm_id = $6
+             RETURNING id, farm_id, company_name, contact_person, location, contact_mobile,
+                       created_at::text AS created_at, updated_at::text AS updated_at`,
+            [id, companyName, contactPerson, location, contactMobile, current.farm_id],
+          );
+          return formatBuyerFields(result.rows[0]);
+        });
+      } catch (error) {
+        if (error?.code === '23505') {
+          throw fail('A company with this name and contact already exists for this farm.');
+        }
+        throw error;
+      }
     },
 
     createExportDispatch: async (_, { input }, context) => {
       const farmId = positiveId(input.farmId, 'Farm ID');
       const user = requireFarmSupervisorOrOwner(context, farmId);
       const buyerId = requiredUuid(input.buyerId, 'Buyer ID');
-      const dispatchDate = validateDate(input.dispatchDate, 'Dispatch date');
+      const dispatchDate = validatePastOrTodayDispatchDate(input.dispatchDate);
       const notes = optionalText(input.notes, 'Notes', 2000);
       if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 100) {
         throw fail('Add between 1 and 100 dispatch items.');
       }
       const items = input.items.map((item) => {
-        const harvestBatchId = positiveId(item.harvestBatchId, 'Harvest batch ID');
         const boxesSold = Number(item.boxesSold);
         if (!Number.isSafeInteger(boxesSold) || boxesSold < 1) {
           throw fail('Boxes dispatched must be a positive whole number.');
         }
+        const weightCents = amountInCents(item.weightKg, 'Dispatched weight', MAX_WEIGHT_CENTS);
+        const rateCents = amountInCents(
+          item.ratePerKg,
+          'Rate per kg',
+          MAX_WEIGHT_CENTS,
+          { allowZero: true },
+        );
+        if (item.harvestBatchId != null) {
+          return {
+            harvestBatchId: positiveId(item.harvestBatchId, 'Harvest batch ID'),
+            cropName: null,
+            gradeName: null,
+            boxesSold,
+            weightCents,
+            rateCents,
+          };
+        }
         return {
-          harvestBatchId,
+          harvestBatchId: null,
+          cropName: requiredText(item.cropName, 'Crop name', 150),
+          gradeName: requiredText(item.gradeName, 'Grade name', 80),
           boxesSold,
-          weightCents: amountInCents(item.weightKg, 'Dispatched weight', MAX_WEIGHT_CENTS),
-          rateCents: amountInCents(item.ratePerKg, 'Rate per kg', MAX_WEIGHT_CENTS),
+          weightCents,
+          rateCents,
         };
       });
-      if (new Set(items.map((item) => item.harvestBatchId)).size !== items.length) {
+      const batchIds = items.filter((item) => item.harvestBatchId != null).map((item) => item.harvestBatchId);
+      if (new Set(batchIds).size !== batchIds.length) {
         throw fail('A stock batch can only be added once per dispatch.');
       }
 
@@ -322,34 +556,60 @@ export const exportsResolvers = {
         if (!buyer) {
           throw fail('Selected buyer was not found for this farm.', 'NOT_FOUND');
         }
-        const ids = items.map((item) => item.harvestBatchId);
-        const batchResult = await client.query(
-          `SELECT id, chunk_id, crop_name, grade_name, remaining_boxes,
-                  remaining_weight_kg::float8 AS remaining_weight_kg
-           FROM harvest_batches
-           WHERE farm_id = $1 AND id = ANY($2::int[])
-           ORDER BY id
-           FOR UPDATE`,
-          [farmId, ids],
-        );
-        const batches = new Map(batchResult.rows.map((batch) => [batch.id, batch]));
-        if (batches.size !== items.length) {
-          throw fail('One or more stock batches were not found for this farm.', 'NOT_FOUND');
-        }
-
-        const preparedItems = items.map((item) => {
-          const batch = batches.get(item.harvestBatchId);
-          const remainingWeightCents = Math.round(Number(batch.remaining_weight_kg) * 100);
-          if (item.boxesSold > batch.remaining_boxes || item.weightCents > remainingWeightCents) {
-            throw fail(`Insufficient stock in ${batch.crop_name} • ${batch.grade_name}.`);
+        const preparedItems = [];
+        for (const item of items) {
+          let batches;
+          if (item.harvestBatchId != null) {
+            const batchResult = await client.query(
+              `SELECT id, chunk_id, crop_name, grade_name, remaining_boxes,
+                      remaining_weight_kg::float8 AS remaining_weight_kg
+               FROM harvest_batches
+               WHERE farm_id = $1 AND id = $2
+               FOR UPDATE`,
+              [farmId, item.harvestBatchId],
+            );
+            batches = batchResult.rows;
+            if (!batches.length) {
+              throw fail('One or more stock batches were not found for this farm.', 'NOT_FOUND');
+            }
+            if (batches[0].remaining_boxes < item.boxesSold) {
+              throw fail(`Insufficient stock in ${batches[0].crop_name} • ${batches[0].grade_name}.`);
+            }
+          } else {
+            const batchResult = await client.query(
+              `SELECT id, chunk_id, crop_name, grade_name, remaining_boxes,
+                      remaining_weight_kg::float8 AS remaining_weight_kg
+               FROM harvest_batches
+               WHERE farm_id = $1
+                 AND LOWER(BTRIM(crop_name)) = LOWER(BTRIM($2))
+                 AND LOWER(BTRIM(grade_name)) = LOWER(BTRIM($3))
+                 AND remaining_boxes > 0
+               ORDER BY harvest_date ASC, created_at ASC, id ASC
+               FOR UPDATE`,
+              [farmId, item.cropName, item.gradeName],
+            );
+            batches = batchResult.rows;
+            if (!batches.length) {
+              throw fail(`No available stock for ${item.cropName} • ${item.gradeName}.`, 'NOT_FOUND');
+            }
           }
-          const lineAmountCents = Math.round((item.weightCents / 100) * (item.rateCents / 100) * 100);
-          return {
-            ...item,
-            batch,
-            lineAmountCents,
-          };
-        });
+
+          const slices = allocateBoxesFifo(batches, item.boxesSold);
+          allocateWeightAcrossSlices(slices, item.weightCents);
+          const totalLineAmountCents = Math.round(
+            (item.weightCents / 100) * (item.rateCents / 100) * 100,
+          );
+          for (const slice of allocateLineAmount(slices, totalLineAmountCents)) {
+            preparedItems.push({
+              harvestBatchId: slice.batch.id,
+              batch: slice.batch,
+              boxesSold: slice.boxes,
+              weightCents: slice.weightCents,
+              rateCents: item.rateCents,
+              lineAmountCents: slice.lineAmountCents,
+            });
+          }
+        }
         const totalBoxes = preparedItems.reduce((sum, item) => sum + item.boxesSold, 0);
         if (!Number.isSafeInteger(totalBoxes) || totalBoxes > 2_147_483_647) {
           throw fail('Total dispatch boxes are too large.');

@@ -20,6 +20,21 @@ export interface HarvestBatch {
   plantation_name: string | null;
 }
 
+export interface ChunkStockSummary {
+  chunkId: string;
+  chunkName: string;
+  remainingBoxes: number;
+  remainingWeightKg: number;
+}
+
+export interface GroupedStockItem {
+  cropName: string;
+  gradeName: string;
+  totalRemainingBoxes: number;
+  totalRemainingWeightKg: number;
+  chunkBreakdown: ChunkStockSummary[];
+}
+
 export type DispatchPaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID';
 
 export interface ExportDispatchItem {
@@ -75,6 +90,13 @@ export interface CreateDispatchBuyerInput {
   contactMobile: string | null;
 }
 
+export interface UpdateDispatchBuyerInput {
+  companyName: string;
+  contactPerson: string;
+  location: string;
+  contactMobile: string | null;
+}
+
 export interface CreateHarvestBatchInput {
   farmId: string;
   chunkId: string;
@@ -95,7 +117,8 @@ export interface CreateExportDispatchInput {
   paymentStatus: DispatchPaymentStatus;
   notes: string | null;
   items: Array<{
-    harvestBatchId: string;
+    cropName: string;
+    gradeName: string;
     boxesSold: number;
     weightKg: number;
     ratePerKg: number;
@@ -117,6 +140,18 @@ export class ExportDispatchService {
       }
     `, { farmId, onlyAvailable });
     return result.harvestBatches;
+  }
+
+  async getGroupedAvailableStock(farmId: string): Promise<GroupedStockItem[]> {
+    const result = await this.graphql.request<{ groupedAvailableStock: GroupedStockItem[] }>(`
+      query($farmId: ID!) {
+        groupedAvailableStock(farmId: $farmId) {
+          cropName gradeName totalRemainingBoxes totalRemainingWeightKg
+          chunkBreakdown { chunkId chunkName remainingBoxes remainingWeightKg }
+        }
+      }
+    `, { farmId });
+    return result.groupedAvailableStock;
   }
 
   async getExportDispatches(farmId: string): Promise<ExportDispatch[]> {
@@ -156,6 +191,17 @@ export class ExportDispatchService {
       }
     `, { input });
     return result.createDispatchBuyer;
+  }
+
+  async updateDispatchBuyer(id: string, input: UpdateDispatchBuyerInput): Promise<DispatchBuyer> {
+    const result = await this.graphql.request<{ updateDispatchBuyer: DispatchBuyer }>(`
+      mutation($id: ID!, $input: UpdateDispatchBuyerInput!) {
+        updateDispatchBuyer(id: $id, input: $input) {
+          id farm_id company_name location contact_person contact_mobile created_at updated_at
+        }
+      }
+    `, { id, input });
+    return result.updateDispatchBuyer;
   }
 
   async createHarvestBatch(input: CreateHarvestBatchInput): Promise<HarvestBatch> {

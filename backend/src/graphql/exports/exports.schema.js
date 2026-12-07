@@ -18,6 +18,21 @@ export const exportsTypeDefs = `
     plantation_name: String
   }
 
+  type ChunkStockSummary {
+    chunkId: ID!
+    chunkName: String!
+    remainingBoxes: Int!
+    remainingWeightKg: Float!
+  }
+
+  type GroupedStockItem {
+    cropName: String!
+    gradeName: String!
+    totalRemainingBoxes: Int!
+    totalRemainingWeightKg: Float!
+    chunkBreakdown: [ChunkStockSummary!]!
+  }
+
   type ExportDispatchItem {
     id: ID!
     dispatch_id: ID!
@@ -76,7 +91,9 @@ export const exportsTypeDefs = `
   }
 
   input CreateExportDispatchItemInput {
-    harvestBatchId: ID!
+    harvestBatchId: ID
+    cropName: String
+    gradeName: String
     boxesSold: Int!
     weightKg: Float!
     ratePerKg: Float!
@@ -100,8 +117,16 @@ export const exportsTypeDefs = `
     contactMobile: String
   }
 
+  input UpdateDispatchBuyerInput {
+    companyName: String!
+    contactPerson: String!
+    location: String!
+    contactMobile: String
+  }
+
   extend type Query {
     harvestBatches(farmId: ID!, onlyAvailable: Boolean): [HarvestBatch!]!
+    groupedAvailableStock(farmId: ID!): [GroupedStockItem!]!
     exportDispatches(farmId: ID!): [ExportDispatch!]!
     dispatchBuyers(farmId: ID!): [DispatchBuyer!]!
   }
@@ -109,6 +134,7 @@ export const exportsTypeDefs = `
   extend type Mutation {
     createHarvestBatch(input: CreateHarvestBatchInput!): HarvestBatch!
     createDispatchBuyer(input: CreateDispatchBuyerInput!): DispatchBuyer!
+    updateDispatchBuyer(id: ID!, input: UpdateDispatchBuyerInput!): DispatchBuyer!
     createExportDispatch(input: CreateExportDispatchInput!): ExportDispatch!
     updateDispatchPayment(
       dispatchId: ID!

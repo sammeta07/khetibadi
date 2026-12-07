@@ -12,12 +12,23 @@ import {
   DispatchPaymentStatus,
   ExportDispatch,
   ExportDispatchService,
+  GroupedStockItem,
   HarvestBatch,
+  UpdateDispatchBuyerInput,
 } from './export-dispatch.service';
 
 type ExportTab = 'stock' | 'dispatches';
+interface StockBatchGroup {
+  key: string;
+  cropName: string;
+  gradeName: string;
+  totalRemainingBoxes: number;
+  totalRemainingWeightKg: number;
+  batches: HarvestBatch[];
+}
+
 type DispatchItemForm = FormGroup<{
-  harvestBatchId: FormControl<string>;
+  stockGroupKey: FormControl<string>;
   boxesSold: FormControl<number>;
   weightKg: FormControl<number>;
   ratePerKg: FormControl<number>;
@@ -42,30 +53,59 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly activeTab = signal<ExportTab>('stock');
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly todayIsoDate = getTodayDate();
   protected readonly stockModalOpen = signal(false);
   protected readonly dispatchModalOpen = signal(false);
   protected readonly addCompanyModalOpen = signal(false);
   protected readonly addCompanyFromDispatch = signal(false);
+  protected readonly editingBuyerId = signal<string | null>(null);
   protected readonly paymentEditId = signal<string | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly buyerFormError = signal('');
   protected readonly buyers = signal<DispatchBuyer[]>([]);
   protected readonly batches = signal<HarvestBatch[]>([]);
+  protected readonly availableStockGroups = signal<GroupedStockItem[]>([]);
   protected readonly dispatches = signal<ExportDispatch[]>([]);
+  protected readonly expandedStockGroups = signal<Set<string>>(new Set());
+  protected readonly stockGroups = computed(() => {
+    const groups = new Map<string, StockBatchGroup>();
+    for (const batch of this.batches()) {
+      const key = this.stockGroupKey(batch.crop_name, batch.grade_name);
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          cropName: batch.crop_name,
+          gradeName: batch.grade_name,
+          totalRemainingBoxes: 0,
+          totalRemainingWeightKg: 0,
+          batches: [],
+        };
+        groups.set(key, group);
+      }
+      group.totalRemainingBoxes += batch.remaining_boxes;
+      group.totalRemainingWeightKg += batch.remaining_weight_kg;
+      group.batches.push(batch);
+    }
+    return [...groups.values()].sort((a, b) =>
+      a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }) ||
+      a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
+    );
+  });
   protected readonly activeChunks = computed(() =>
     this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled),
   );
-  protected readonly availableBatches = computed(() =>
-    this.batches().filter((batch) => batch.remaining_boxes > 0 && batch.remaining_weight_kg > 0),
-  );
   protected readonly availableBoxes = computed(() =>
-    this.availableBatches().reduce((total, batch) => total + batch.remaining_boxes, 0),
+    this.availableStockGroups().reduce((total, group) => total + group.totalRemainingBoxes, 0),
   );
   protected readonly availableWeight = computed(() =>
-    this.availableBatches().reduce((total, batch) => total + batch.remaining_weight_kg, 0),
+    this.availableStockGroups().reduce((total, group) => total + group.totalRemainingWeightKg, 0),
   );
   protected readonly totalDispatched = computed(() =>
     this.dispatches().reduce((total, dispatch) => total + dispatch.total_amount, 0),
+  );
+  protected readonly totalReceivedAmount = computed(() =>
+    this.dispatches().reduce((total, dispatch) => total + dispatch.amount_received, 0),
   );
   protected readonly pendingPayment = computed(() =>
     this.dispatches().reduce(
@@ -135,13 +175,26 @@ export class ExportDispatchComponent implements OnInit {
   protected openAddCompanyModal(fromDispatch = false): void {
     this.buyerFormError.set('');
     this.addCompanyFromDispatch.set(fromDispatch);
+    this.resetBuyerForm();
+    this.addCompanyModalOpen.set(true);
+  }
+
+  protected editCompany(buyer: DispatchBuyer, fromDispatch = false): void {
+    this.buyerFormError.set('');
+    this.addCompanyFromDispatch.set(fromDispatch);
+    this.editingBuyerId.set(buyer.id);
     this.buyerForm.reset({
-      companyName: '',
-      contactPerson: '',
-      location: '',
-      contactMobile: '',
+      companyName: buyer.company_name,
+      contactPerson: buyer.contact_person,
+      location: buyer.location,
+      contactMobile: buyer.contact_mobile ?? '',
     });
     this.addCompanyModalOpen.set(true);
+  }
+
+  protected cancelCompanyEdit(): void {
+    this.buyerFormError.set('');
+    this.resetBuyerForm();
   }
 
   protected closeAddCompanyModal(): void {
@@ -149,6 +202,7 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
     this.addCompanyModalOpen.set(false);
+    this.editingBuyerId.set(null);
     this.buyerFormError.set('');
   }
 
@@ -159,30 +213,36 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
     const value = this.buyerForm.getRawValue();
+    const buyerInput: UpdateDispatchBuyerInput = {
+      companyName: value.companyName.trim(),
+      contactPerson: value.contactPerson.trim(),
+      location: value.location.trim(),
+      contactMobile: value.contactMobile.trim() || null,
+    };
     this.busy.set(true);
     try {
-      const buyer = await this.exportService.createDispatchBuyer({
-        farmId: this.farmId(),
-        companyName: value.companyName.trim(),
-        contactPerson: value.contactPerson.trim(),
-        location: value.location.trim(),
-        contactMobile: value.contactMobile.trim() || null,
-      });
+      const editingBuyerId = this.editingBuyerId();
+      const buyer = editingBuyerId
+        ? await this.exportService.updateDispatchBuyer(editingBuyerId, buyerInput)
+        : await this.exportService.createDispatchBuyer({
+          farmId: this.farmId(),
+          ...buyerInput,
+        });
       this.buyers.update((buyers) => [
         buyer,
         ...buyers.filter((item) => item.id !== buyer.id),
       ]);
-      if (this.addCompanyFromDispatch()) {
+      if (!editingBuyerId && this.addCompanyFromDispatch()) {
         this.dispatchForm.controls.buyerId.setValue(buyer.id);
       }
-      this.addCompanyModalOpen.set(false);
-      this.addCompanyFromDispatch.set(false);
-      this.notifications.success('Company saved.');
+      this.resetBuyerForm();
+      this.notifications.success(editingBuyerId ? 'Company updated.' : 'Company saved.');
       try {
         this.buyers.set(await this.exportService.getDispatchBuyers(this.farmId()));
       } catch (error) {
         const detail = error instanceof Error ? error.message : 'Unknown refresh error.';
-        this.notifications.error(`Company saved, but the buyer list could not be refreshed: ${detail}`);
+        const action = editingBuyerId ? 'updated' : 'saved';
+        this.notifications.error(`Company ${action}, but the buyer list could not be refreshed: ${detail}`);
       }
     } catch (error) {
       this.buyerFormError.set(error instanceof Error ? error.message : 'Could not save this company.');
@@ -237,7 +297,7 @@ export class ExportDispatchComponent implements OnInit {
         chunkId: value.chunkId,
         plantationId: plantation.id,
         cropName: plantation.plant_name,
-        gradeName: value.gradeName.trim(),
+        gradeName: value.gradeName,
         harvestDate: value.harvestDate,
         totalBoxes: value.totalBoxes,
         totalWeightKg: value.totalWeightKg,
@@ -279,10 +339,10 @@ export class ExportDispatchComponent implements OnInit {
 
   protected addDispatchItem(): void {
     this.dispatchItems.push(new FormGroup({
-      harvestBatchId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      stockGroupKey: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       boxesSold: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
       weightKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0.01)] }),
-      ratePerKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0.01)] }),
+      ratePerKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
     }));
   }
 
@@ -293,15 +353,41 @@ export class ExportDispatchComponent implements OnInit {
     }
   }
 
-  protected batchForItem(item: DispatchItemForm): HarvestBatch | undefined {
-    const batchId = item.controls.harvestBatchId.value;
-    return this.availableBatches().find((batch) => batch.id === batchId);
+  protected stockGroupForItem(item: DispatchItemForm): GroupedStockItem | undefined {
+    const key = item.controls.stockGroupKey.value;
+    return this.availableStockGroups().find(
+      (group) => this.stockGroupKey(group.cropName, group.gradeName) === key,
+    );
   }
 
-  protected isBatchUsed(batchId: string, itemIndex: number): boolean {
+  protected isStockGroupUsed(key: string, itemIndex: number): boolean {
     return this.dispatchItems.controls.some(
-      (item, index) => index !== itemIndex && item.controls.harvestBatchId.value === batchId,
+      (item, index) => index !== itemIndex && item.controls.stockGroupKey.value === key,
     );
+  }
+
+  protected toggleStockGroup(groupKey: string): void {
+    this.expandedStockGroups.update((expanded) => {
+      const next = new Set(expanded);
+      if (next.has(groupKey)) {
+        next.delete(groupKey);
+      } else {
+        next.add(groupKey);
+      }
+      return next;
+    });
+  }
+
+  protected isStockGroupExpanded(groupKey: string): boolean {
+    return this.expandedStockGroups().has(groupKey);
+  }
+
+  protected groupKeyForItem(group: GroupedStockItem): string {
+    return this.stockGroupKey(group.cropName, group.gradeName);
+  }
+
+  private stockGroupKey(cropName: string, gradeName: string): string {
+    return JSON.stringify([cropName.trim().toLowerCase(), gradeName.trim().toLowerCase()]);
   }
 
   protected lineTotal(item: DispatchItemForm): number {
@@ -322,15 +408,25 @@ export class ExportDispatchComponent implements OnInit {
     return this.roundMoney(this.dispatchItems.controls.reduce((total, item) => total + item.controls.weightKg.value, 0));
   }
 
-  protected onDispatchPaymentStatusChange(): void {
+  protected onDispatchPaymentStatusChange(amountInput?: HTMLInputElement): void {
     const status = this.dispatchForm.controls.paymentStatus.value;
     const total = this.grandTotal();
     if (status === 'PENDING') {
       this.dispatchForm.controls.amountReceived.setValue(0);
     } else if (status === 'PAID') {
-      this.dispatchForm.controls.amountReceived.setValue(total);
-    } else if (total > 0.01) {
-      this.dispatchForm.controls.amountReceived.setValue(this.roundMoney(total / 2));
+      this.dispatchForm.controls.amountReceived.setValue(total > 0 ? total : 0);
+      if (total <= 0) {
+        this.dispatchForm.controls.paymentStatus.setValue('PENDING');
+      }
+    } else if (status === 'PARTIAL' && total > 0) {
+      const currentAmount = Number(this.dispatchForm.controls.amountReceived.value);
+      if (!(currentAmount > 0 && currentAmount < total)) {
+        this.dispatchForm.controls.amountReceived.setValue(0);
+      }
+      amountInput?.focus();
+    } else {
+      this.dispatchForm.controls.amountReceived.setValue(0);
+      this.dispatchForm.controls.paymentStatus.setValue('PENDING');
     }
   }
 
@@ -341,35 +437,95 @@ export class ExportDispatchComponent implements OnInit {
     if (status === 'PENDING') {
       amountControl.setValue(0);
     } else if (status === 'PAID') {
-      amountControl.setValue(total);
-    } else if (total > 0.01 && (amountControl.value <= 0 || amountControl.value >= total)) {
-      amountControl.setValue(this.roundMoney(total / 2));
+      amountControl.setValue(total > 0 ? total : 0);
+      if (total <= 0) {
+        this.dispatchForm.controls.paymentStatus.setValue('PENDING');
+      }
+    } else {
+      this.syncDispatchPaymentStatus();
     }
+  }
+
+  protected onDispatchAmountChange(): void {
+    this.syncDispatchPaymentStatus();
   }
 
   protected async saveDispatch(): Promise<void> {
     this.clearMessages();
-    if (this.dispatchForm.invalid) {
-      this.dispatchForm.markAllAsTouched();
+    const value = this.dispatchForm.getRawValue();
+    if (!value.buyerId || !this.buyers().some((buyer) => buyer.id === value.buyerId)) {
+      this.showDispatchError('Select a saved company before creating the dispatch.');
       return;
     }
-    const value = this.dispatchForm.getRawValue();
-    if (!this.selectedBuyer()) {
-      this.errorMessage.set('Select a saved company before creating the dispatch.');
+    if (!value.dispatchDate) {
+      this.showDispatchError('Enter a dispatch date.');
       return;
+    }
+    if (value.dispatchDate > this.todayIsoDate) {
+      this.showDispatchError('Dispatch date cannot be in the future.');
+      return;
+    }
+    if (!this.dispatchItems.length) {
+      this.showDispatchError('Add at least one dispatch item.');
+      return;
+    }
+    const selectedItems: Array<{
+      stockGroup: GroupedStockItem;
+      boxesSold: number;
+      weightKg: number;
+      ratePerKg: number;
+    }> = [];
+    for (const [index, item] of this.dispatchItems.controls.entries()) {
+      const group = this.stockGroupForItem(item);
+      if (!group) {
+        this.showDispatchError(`Select available crop and grade stock for item ${index + 1}.`);
+        return;
+      }
+      const boxesSold = Number(item.controls.boxesSold.value);
+      if (!Number.isSafeInteger(boxesSold) || boxesSold < 1) {
+        this.showDispatchError(`Enter at least one whole box for item ${index + 1}.`);
+        return;
+      }
+      if (boxesSold > group.totalRemainingBoxes) {
+        this.showDispatchError(`Boxes exceed available stock for ${group.cropName} • ${group.gradeName}.`);
+        return;
+      }
+      const weightKg = Number(item.controls.weightKg.value);
+      if (!Number.isFinite(weightKg) || weightKg <= 0) {
+        this.showDispatchError(`Enter a weight greater than zero for item ${index + 1}.`);
+        return;
+      }
+      if (weightKg > group.totalRemainingWeightKg) {
+        this.showDispatchError(`Weight exceeds available stock for ${group.cropName} • ${group.gradeName}.`);
+        return;
+      }
+      const ratePerKg = Number(item.controls.ratePerKg.value);
+      if (!Number.isFinite(ratePerKg) || ratePerKg < 0) {
+        this.showDispatchError(`Enter a non-negative rate for item ${index + 1}.`);
+        return;
+      }
+      selectedItems.push({
+        stockGroup: group,
+        boxesSold,
+        weightKg,
+        ratePerKg,
+      });
     }
     const total = this.grandTotal();
-    const amountReceived = this.roundMoney(value.amountReceived);
-    if (this.expectedPaymentStatus(amountReceived, total) !== value.paymentStatus) {
-      this.errorMessage.set('Payment status must match the amount received and dispatch total.');
+    const amountReceived = this.roundMoney(Number(value.amountReceived));
+    if (!Number.isFinite(Number(value.amountReceived)) || amountReceived < 0 || amountReceived > total) {
+      this.showDispatchError('Amount received must be between zero and the dispatch total.');
       return;
     }
-    const items = this.dispatchItems.controls.map((item) => ({
-      harvestBatchId: item.controls.harvestBatchId.value,
-      boxesSold: item.controls.boxesSold.value,
-      weightKg: item.controls.weightKg.value,
-      ratePerKg: item.controls.ratePerKg.value,
-    }));
+    if (this.expectedPaymentStatus(amountReceived, total) !== value.paymentStatus) {
+      this.showDispatchError('Payment status must match the amount received and dispatch total.');
+      return;
+    }
+    if (this.dispatchForm.invalid) {
+      this.dispatchForm.markAllAsTouched();
+      this.showDispatchError('Please complete all required dispatch fields with valid values.');
+      return;
+    }
     this.busy.set(true);
     try {
       const input: CreateExportDispatchInput = {
@@ -379,7 +535,13 @@ export class ExportDispatchComponent implements OnInit {
         amountReceived,
         paymentStatus: value.paymentStatus,
         notes: value.notes.trim() || null,
-        items,
+        items: selectedItems.map(({ stockGroup, ...item }) => ({
+          cropName: stockGroup.cropName,
+          gradeName: stockGroup.gradeName,
+          boxesSold: item.boxesSold,
+          weightKg: item.weightKg,
+          ratePerKg: item.ratePerKg,
+        })),
       };
       await this.exportService.createExportDispatch(input);
       this.dispatchModalOpen.set(false);
@@ -388,7 +550,7 @@ export class ExportDispatchComponent implements OnInit {
         this.notifications.success('Dispatch saved and stock updated.');
       }
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this dispatch.');
+      this.showDispatchError(error instanceof Error ? error.message : 'Could not save this dispatch.');
     } finally {
       this.busy.set(false);
     }
@@ -398,29 +560,63 @@ export class ExportDispatchComponent implements OnInit {
     this.errorMessage.set('');
     this.paymentEditId.set(dispatch.id);
     this.paymentForm.reset({
-      amountReceived: dispatch.amount_received,
+      amountReceived: 0,
       paymentStatus: dispatch.payment_status,
     });
+  }
+
+  protected dueAmount(dispatch: ExportDispatch): number {
+    return this.roundMoney(Math.max(0, dispatch.total_amount - dispatch.amount_received));
+  }
+
+  protected onPaymentAmountChange(dispatch: ExportDispatch): void {
+    const additionalPayment = this.clampAdditionalPayment(
+      this.paymentForm.controls.amountReceived.value,
+      this.dueAmount(dispatch),
+    );
+    this.paymentForm.controls.amountReceived.setValue(additionalPayment, { emitEvent: false });
+    this.syncPaymentEditStatus(dispatch, additionalPayment);
   }
 
   protected cancelPaymentEdit(): void {
     this.paymentEditId.set(null);
   }
 
-  protected onPaymentEditStatusChange(dispatch: ExportDispatch): void {
+  protected onPaymentEditStatusChange(dispatch: ExportDispatch, amountInput?: HTMLInputElement): void {
     const status = this.paymentForm.controls.paymentStatus.value;
+    const due = this.dueAmount(dispatch);
     if (status === 'PENDING') {
       this.paymentForm.controls.amountReceived.setValue(0);
     } else if (status === 'PAID') {
-      this.paymentForm.controls.amountReceived.setValue(dispatch.total_amount);
+      this.paymentForm.controls.amountReceived.setValue(due);
+    } else if (status === 'PARTIAL') {
+      const current = this.clampAdditionalPayment(
+        this.paymentForm.controls.amountReceived.value,
+        due,
+      );
+      const newTotal = Math.min(dispatch.total_amount, dispatch.amount_received + current);
+      if (!(newTotal > 0 && newTotal < dispatch.total_amount)) {
+        this.paymentForm.controls.amountReceived.setValue(0);
+      }
+      amountInput?.focus();
+      return;
     }
+    this.onPaymentAmountChange(dispatch);
   }
 
   protected async savePayment(dispatch: ExportDispatch): Promise<void> {
     this.errorMessage.set('');
+    this.onPaymentAmountChange(dispatch);
     const value = this.paymentForm.getRawValue();
-    const amountReceived = this.roundMoney(value.amountReceived);
-    if (this.paymentForm.invalid || this.expectedPaymentStatus(amountReceived, dispatch.total_amount) !== value.paymentStatus) {
+    const additionalPayment = this.clampAdditionalPayment(value.amountReceived, this.dueAmount(dispatch));
+    const amountReceived = this.roundMoney(Math.min(
+      dispatch.total_amount,
+      dispatch.amount_received + additionalPayment,
+    ));
+    if (
+      this.paymentForm.invalid ||
+      this.expectedPaymentStatus(amountReceived, dispatch.total_amount) !== value.paymentStatus
+    ) {
       this.errorMessage.set('Payment status must match the amount received and dispatch total.');
       return;
     }
@@ -443,6 +639,24 @@ export class ExportDispatchComponent implements OnInit {
     }
   }
 
+  private syncPaymentEditStatus(dispatch: ExportDispatch, additionalPayment: number): void {
+    const newTotalReceived = this.roundMoney(Math.min(
+      dispatch.total_amount,
+      dispatch.amount_received + additionalPayment,
+    ));
+    this.paymentForm.controls.paymentStatus.setValue(
+      this.expectedPaymentStatus(newTotalReceived, dispatch.total_amount),
+      { emitEvent: false },
+    );
+  }
+
+  private clampAdditionalPayment(value: number, due: number): number {
+    const amount = Number(value);
+    return this.roundMoney(
+      Number.isFinite(amount) ? Math.min(Math.max(amount, 0), due) : 0,
+    );
+  }
+
   protected formatMoney(amount: number): string {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -455,15 +669,26 @@ export class ExportDispatchComponent implements OnInit {
     return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(weight);
   }
 
+  private resetBuyerForm(): void {
+    this.editingBuyerId.set(null);
+    this.buyerForm.reset({
+      companyName: '',
+      contactPerson: '',
+      location: '',
+      contactMobile: '',
+    });
+  }
+
   private async loadData(): Promise<boolean> {
     const requestId = ++this.loadRequestId;
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const [batches, dispatches, buyers] = await Promise.all([
+      const [batches, dispatches, buyers, availableStock] = await Promise.all([
         this.exportService.getHarvestBatches(this.farmId()),
         this.exportService.getExportDispatches(this.farmId()),
         this.exportService.getDispatchBuyers(this.farmId()),
+        this.exportService.getGroupedAvailableStock(this.farmId()),
       ]);
       if (requestId !== this.loadRequestId) {
         return false;
@@ -471,6 +696,7 @@ export class ExportDispatchComponent implements OnInit {
       this.batches.set(batches);
       this.dispatches.set(dispatches);
       this.buyers.set(buyers);
+      this.availableStockGroups.set(availableStock);
       return true;
     } catch (error) {
       if (requestId === this.loadRequestId) {
@@ -489,6 +715,32 @@ export class ExportDispatchComponent implements OnInit {
       return 'PENDING';
     }
     return amountReceived >= total ? 'PAID' : 'PARTIAL';
+  }
+
+  private syncDispatchPaymentStatus(): void {
+    const total = this.grandTotal();
+    const amountControl = this.dispatchForm.controls.amountReceived;
+    const statusControl = this.dispatchForm.controls.paymentStatus;
+    if (total <= 0) {
+      amountControl.setValue(0, { emitEvent: false });
+      statusControl.setValue('PENDING', { emitEvent: false });
+      return;
+    }
+
+    const rawAmount = Number(amountControl.value);
+    const amount = Number.isFinite(rawAmount)
+      ? this.roundMoney(Math.min(Math.max(rawAmount, 0), total))
+      : 0;
+    amountControl.setValue(amount, { emitEvent: false });
+    statusControl.setValue(
+      amount <= 0 ? 'PENDING' : amount >= total ? 'PAID' : 'PARTIAL',
+      { emitEvent: false },
+    );
+  }
+
+  private showDispatchError(message: string): void {
+    this.errorMessage.set(message);
+    this.notifications.error(message);
   }
 
   private roundMoney(value: number): number {
