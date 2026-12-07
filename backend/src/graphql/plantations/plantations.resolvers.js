@@ -7,7 +7,7 @@ import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
 import { normalizeLower } from '../../utils/sanitize.js';
 
-const yieldUnits = new Set(['kg', 'quintal', 'ton', 'litre', 'pieces', 'crates']);
+const yieldUnits = new Set(['kg', 'quintal', 'ton', 'litre', 'pieces', 'crates', 'box']);
 
 function validatePlantationInput(input) {
   const plantName = requiredText(normalizeLower(input.plantName), 'Plant name', 100);
@@ -30,7 +30,7 @@ function validatePlantationInput(input) {
     throw fail('Expected yield must be non-negative with at most two decimal places.');
   }
   if (!yieldUnits.has(expectedYieldUnit)) {
-    throw fail('Expected yield unit must be kg, quintal, ton, litre, pieces, or crates.');
+    throw fail('Expected yield unit must be kg, quintal, ton, litre, pieces, crates, or box.');
   }
   if (plantedDate !== null && !isValidDate(plantedDate)) {
     throw fail('Enter a valid planted date.');

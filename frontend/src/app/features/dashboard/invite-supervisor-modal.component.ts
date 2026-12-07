@@ -18,7 +18,7 @@ import { DashboardService } from './dashboard.service';
             <p class="eyebrow">Invite Supervisor</p>
             <h2>{{ farm?.farm_name | smartTitleCase }}</h2>
           </div>
-          <button class="modal-close" type="button" aria-label="Close" (click)="close()">×</button>
+          <button class="modal-close" type="button" aria-label="Close" title="Close" (click)="close()">×</button>
         </header>
         <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
           <label>

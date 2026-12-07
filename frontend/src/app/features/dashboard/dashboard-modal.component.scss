@@ -52,16 +52,20 @@
 }
 
 .modal-close {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: #f1f6f2;
   color: #68756c;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .modal-form {

@@ -21,30 +21,31 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
         (click)="$event.stopPropagation()"
       >
         <header class="account-dialog-header">
-          <div>
-            <p class="account-eyebrow">Account settings</p>
-            <h2 id="account-dialog-title">Account Details</h2>
-          </div>
-          <button class="account-close" type="button" aria-label="Close Account Details" (click)="close()">×</button>
+          <h2 id="account-dialog-title">Account Details</h2>
+          <button class="account-close" type="button" aria-label="Close" title="Close" (click)="close()">×</button>
         </header>
 
         <div class="account-dialog-body">
           <section class="account-section">
             <h3>Profile</h3>
             <label class="account-field">
-              <span>Email</span>
+              <span class="account-email-label">
+                <span>Email</span>
+                <small>🔒 Email cannot be changed</small>
+              </span>
               <input type="email" [value]="user.email ?? ''" disabled />
-              <small>🔒 Email cannot be changed</small>
             </label>
             <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="account-form">
-              <label class="account-field">
-                <span>Name</span>
-                <input type="text" formControlName="name" appNormalizeText autocomplete="name" />
-              </label>
-              <label class="account-field">
-                <span>Mobile Number</span>
-                <input type="tel" formControlName="mobile" autocomplete="tel" />
-              </label>
+              <div class="account-fields-grid">
+                <label class="account-field">
+                  <span>Name</span>
+                  <input type="text" formControlName="name" appNormalizeText autocomplete="name" />
+                </label>
+                <label class="account-field">
+                  <span>Mobile Number</span>
+                  <input type="tel" formControlName="mobile" autocomplete="tel" />
+                </label>
+              </div>
               @if (profileError()) {
                 <p class="account-error" role="alert">{{ profileError() }}</p>
               }
@@ -81,54 +82,56 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
                   </button>
                 </span>
               </label>
-              <label class="account-field">
-                <span>New Password</span>
-                <span class="account-password">
-                  <input
-                    formControlName="newPassword"
-                    [type]="showNewPassword() ? 'text' : 'password'"
-                    autocomplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    [attr.aria-label]="showNewPassword() ? 'Hide new password' : 'Show new password'"
-                    [attr.aria-pressed]="showNewPassword()"
-                    (click)="toggleNewPassword()"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                      <circle cx="12" cy="12" r="3" />
-                      @if (showNewPassword()) {
-                        <path d="m3 3 18 18" />
-                      }
-                    </svg>
-                  </button>
-                </span>
-              </label>
-              <label class="account-field">
-                <span>Confirm New Password</span>
-                <span class="account-password">
-                  <input
-                    formControlName="confirmPassword"
-                    [type]="showConfirmPassword() ? 'text' : 'password'"
-                    autocomplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
-                    [attr.aria-pressed]="showConfirmPassword()"
-                    (click)="toggleConfirmPassword()"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                      <circle cx="12" cy="12" r="3" />
-                      @if (showConfirmPassword()) {
-                        <path d="m3 3 18 18" />
-                      }
-                    </svg>
-                  </button>
-                </span>
-              </label>
+              <div class="account-fields-grid">
+                <label class="account-field">
+                  <span>New Password</span>
+                  <span class="account-password">
+                    <input
+                      formControlName="newPassword"
+                      [type]="showNewPassword() ? 'text' : 'password'"
+                      autocomplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      [attr.aria-label]="showNewPassword() ? 'Hide new password' : 'Show new password'"
+                      [attr.aria-pressed]="showNewPassword()"
+                      (click)="toggleNewPassword()"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="3" />
+                        @if (showNewPassword()) {
+                          <path d="m3 3 18 18" />
+                        }
+                      </svg>
+                    </button>
+                  </span>
+                </label>
+                <label class="account-field">
+                  <span>Confirm New Password</span>
+                  <span class="account-password">
+                    <input
+                      formControlName="confirmPassword"
+                      [type]="showConfirmPassword() ? 'text' : 'password'"
+                      autocomplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
+                      [attr.aria-pressed]="showConfirmPassword()"
+                      (click)="toggleConfirmPassword()"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="3" />
+                        @if (showConfirmPassword()) {
+                          <path d="m3 3 18 18" />
+                        }
+                      </svg>
+                    </button>
+                  </span>
+                </label>
+              </div>
               @if (passwordError()) {
                 <p class="account-error" role="alert">{{ passwordError() }}</p>
               }

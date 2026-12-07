@@ -68,9 +68,6 @@
                 <div class="chunk-card-heading">
                   <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
                   <div class="chunk-card-badges">
-                    @if (chunk.isDisabled) {
-                      <span class="disabled-label">Disabled</span>
-                    }
                     @if (!chunk.is_active) {
                       <span class="inactive-label">Inactive</span>
                     }
@@ -81,6 +78,8 @@
                     }
                     <button
                       class="workspace-button secondary-button chunk-status-toggle"
+                      [class.chunk-status-enable]="chunk.isDisabled"
+                      [class.chunk-status-disable]="!chunk.isDisabled"
                       type="button"
                       [disabled]="busy()"
                       (click)="toggleChunkStatus(chunk, !chunk.isDisabled)"
@@ -164,9 +163,6 @@
                   <div class="chunk-card-heading">
                     <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
                     <div class="chunk-card-badges">
-                      @if (chunk.isDisabled) {
-                        <span class="disabled-label">Disabled</span>
-                      }
                       @if (chunkPlantations.length) {
                         <span class="crop-count-badge">
                           {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
@@ -174,6 +170,8 @@
                       }
                       <button
                         class="workspace-button secondary-button chunk-status-toggle"
+                        [class.chunk-status-enable]="chunk.isDisabled"
+                        [class.chunk-status-disable]="!chunk.isDisabled"
                         type="button"
                         [disabled]="busy()"
                         (click)="toggleChunkStatus(chunk, !chunk.isDisabled)"
@@ -261,9 +259,11 @@
             <div class="fertilizer-list">
               @for (fertilizer of fertilizers(); track fertilizer.id) {
                 <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
-                  <span>{{ fertilizer.name | smartTitleCase }} <small>{{ fertilizer.default_unit }}</small></span>
+                  <span class="fertilizer-name">{{ fertilizer.name | smartTitleCase }}</span>
                   <button
-                    class="workspace-button secondary-button"
+                    class="workspace-button secondary-button fertilizer-action"
+                    [class.fertilizer-action-activate]="!fertilizer.is_active"
+                    [class.fertilizer-action-deactivate]="fertilizer.is_active"
                     type="button"
                     (click)="setFertilizerActive(fertilizer, !fertilizer.is_active)"
                     [disabled]="busy()"
@@ -316,7 +316,13 @@
     >
       <div class="panel-heading">
         <h2 id="plantation-title">{{ editingPlantation() ? 'Edit Plantation' : 'Add Plantation' }} · {{ selectedChunkCode() | smartTitleCase:'uppercase' }}</h2>
-        <button class="workspace-button secondary-button" type="button" (click)="closePlantationForm()">Close</button>
+        <button
+          class="workspace-button secondary-button plantation-close"
+          type="button"
+          aria-label="Close"
+          title="Close"
+          (click)="closePlantationForm()"
+        >×</button>
       </div>
       <form class="plantation-form" [formGroup]="plantationForm" (ngSubmit)="savePlantation()">
       <div class="plantation-fields">
@@ -338,7 +344,7 @@
             </label>
           </div>
           <label>
-            Count
+            {{ plantationForm.controls.plantCategory.value | titlecase }} Count
             <input formControlName="plantCount" appDigitsOnly type="number" min="0" step="1" required />
           </label>
         </section>
@@ -370,6 +376,7 @@
                 <option value="litre">Litre</option>
                 <option value="pieces">Pieces</option>
                 <option value="crates">Crates</option>
+                <option value="box">Box</option>
               </select>
             </label>
           </div>

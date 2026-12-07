@@ -519,19 +519,20 @@
 }
 
 .create-account-close {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #eef4f0;
   color: #34493b;
-  font-size: 1.7rem;
+  font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
-  flex: 0 0 36px;
 
   &:hover:not(:disabled) {
     background: #e2ede6;

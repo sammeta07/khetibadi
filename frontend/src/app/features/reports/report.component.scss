@@ -359,13 +359,15 @@
 }
 
 .report-viewer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
   width: 32px;
   height: 32px;
-  flex: 0 0 32px;
-  display: grid;
-  place-items: center;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: #f1f6f2;
   color: #1b4332;
   font-size: 1.35rem;

@@ -39,7 +39,7 @@
   flex: 1 1 0%;
   flex-direction: column;
   overflow: hidden;
-  gap: 10px;
+  gap: 12px;
 }
 
 .compact-label {
@@ -126,15 +126,29 @@
   min-height: 22px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-  border-top: 1px solid #e6ede8;
-  padding: 0.35rem 0 0;
+  gap: 10px;
+  padding: 0;
   margin-bottom: 0.4rem;
   color: #173a2a;
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2;
+}
+
+.choice-heading > span:first-child,
+.select-all-toggle {
+  white-space: nowrap;
+}
+
+.choice-heading > span:first-child {
+  flex: 0 0 auto;
+}
+
+.header-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1px;
+  background: #d1e2d5;
 }
 
 .select-all-toggle {

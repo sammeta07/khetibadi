@@ -14,7 +14,7 @@ import { DashboardService } from './dashboard.service';
       <section class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Add farm" (click)="$event.stopPropagation()">
         <header>
           <h2>Add New Farm</h2>
-          <button class="modal-close" type="button" aria-label="Close" (click)="close(false)">×</button>
+          <button class="modal-close" type="button" aria-label="Close" title="Close" (click)="close(false)">×</button>
         </header>
         <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
           <label>

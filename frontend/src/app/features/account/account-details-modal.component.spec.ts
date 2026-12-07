@@ -48,6 +48,10 @@ describe('AccountDetailsModalComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
+    expect(fixture.nativeElement.querySelector('.account-eyebrow')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.account-dialog-header h2')?.textContent?.trim())
+      .toBe('Account Details');
+    expect(fixture.nativeElement.querySelectorAll('.account-fields-grid')).toHaveLength(2);
     const email = fixture.nativeElement.querySelector('input[type="email"]') as HTMLInputElement;
     expect(email.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Email cannot be changed');
