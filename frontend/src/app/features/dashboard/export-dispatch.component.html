@@ -134,7 +134,11 @@
               </div>
               <div class="dispatch-financial-summary">
                 <strong>{{ formatMoney(dispatch.total_amount) }}</strong>
-                <small>Rec: {{ formatMoney(dispatch.amount_received) }} • Due: {{ formatMoney(dispatch.total_amount - dispatch.amount_received) }}</small>
+                <small class="payment-breakdown">
+                  <span>Rec: <strong class="payment-received">{{ formatMoney(dispatch.amount_received) }}</strong></span>
+                  <span class="payment-breakdown-separator" aria-hidden="true">•</span>
+                  <span>Due: <strong class="payment-due">{{ formatMoney(dispatch.total_amount - dispatch.amount_received) }}</strong></span>
+                </small>
               </div>
             </div>
             @if (paymentEditId() === dispatch.id) {
@@ -151,7 +155,7 @@
                   <label class="payment-received-field">
                     <span class="payment-label-row">
                       <span>Amt Received (₹)</span>
-                      <small>Max: ₹{{ dueAmount(dispatch) | number:'1.2-2' }}</small>
+                      <small class="payment-limit">Max: ₹{{ dueAmount(dispatch) | number:'1.2-2' }}</small>
                     </span>
                     <input
                       #paymentAmountInput

@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
@@ -60,7 +60,7 @@ export class FarmWorkspaceComponent implements OnInit {
       [...(user?.ownedFarms ?? []), ...(user?.managedFarms ?? [])].map((farm) => [farm.id, farm]),
     ).values()];
   });
-  public readonly activeChunks = computed(() => this.chunks().filter((chunk) => chunk.is_active));
+  public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
   );
@@ -155,9 +155,11 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      await this.workspaceService.addChunks(this.requireValidFarmId(), chunkCodes);
+      const farmId = this.requireValidFarmId();
+      await this.workspaceService.addChunks(farmId, chunkCodes);
       this.chunkCodes.set('');
-      await this.loadWorkspace();
+      const freshMaster = await this.workspaceService.getMasterData(farmId);
+      this.applyMasterData(freshMaster);
       this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not add chunks.');
@@ -308,9 +310,11 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      await this.workspaceService.addFertilizer(this.requireValidFarmId(), name, this.fertilizerUnit());
+      const farmId = this.requireValidFarmId();
+      await this.workspaceService.addFertilizer(farmId, name, this.fertilizerUnit());
       this.fertilizerName.set('');
-      await this.loadWorkspace();
+      const freshMaster = await this.workspaceService.getMasterData(farmId);
+      this.applyMasterData(freshMaster);
       this.notifications.success('Fertilizer added.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not add this fertilizer.');

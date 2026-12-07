@@ -550,6 +550,38 @@
   font-size: 0.58rem;
 }
 
+.dispatch-financial-summary .payment-breakdown {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #f1b8b8;
+  border-radius: 6px;
+  padding: 3px 5px;
+  background: #fff5f5;
+  color: #7f1d1d;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.payment-breakdown > span {
+  flex: 0 0 auto;
+}
+
+.payment-breakdown strong {
+  color: #166534;
+  font-size: inherit;
+}
+
+.payment-breakdown .payment-due {
+  color: #b91c1c;
+}
+
+.payment-breakdown-separator {
+  color: #a16207;
+}
+
 .payment-open {
   border: 1px solid #dce8df;
   border-radius: 999px;
@@ -614,6 +646,16 @@
   font-size: 0.58rem;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.payment-label-row .payment-limit {
+  border: 1px solid #f1d28c;
+  border-radius: 6px;
+  padding: 2px 5px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.6rem;
+  font-weight: 700;
 }
 
 .payment-edit-actions {
