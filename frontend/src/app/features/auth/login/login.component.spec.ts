@@ -4,6 +4,7 @@ import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { DashboardService } from '../../dashboard/dashboard.service';
 import { LoginService } from './login.service';
 import { LoginComponent } from './login.component';
 
@@ -83,7 +84,7 @@ describe('LoginComponent', () => {
     const fixture = await createFixture({
       login: vi.fn().mockResolvedValue({
         login: {
-          token: 'token',
+          token: validTestToken(),
           user: {
             id: '1',
             name: 'Test User',
@@ -158,6 +159,8 @@ async function createFixture(loginService: {
           setAccessToken: vi.fn(),
           setUser: vi.fn(),
           setActiveFarmId: vi.fn(),
+          markAuthenticatedSessionReady: vi.fn(),
+          clear: vi.fn(),
         },
       },
       {
@@ -165,9 +168,14 @@ async function createFixture(loginService: {
         useValue: {
           available: () => false,
           hasSavedSession: () => false,
+          clearBiometricPending: vi.fn(),
           refreshAvailability: vi.fn().mockResolvedValue(undefined),
           saveSessionIfEnabled: vi.fn().mockResolvedValue(undefined),
         },
+      },
+      {
+        provide: DashboardService,
+        useValue: { refreshCurrentUser: vi.fn() },
       },
       {
         provide: CredentialStorageService,
@@ -186,4 +194,9 @@ async function createFixture(loginService: {
   const fixture = TestBed.createComponent(LoginComponent);
   fixture.detectChanges();
   return fixture;
+}
+
+function validTestToken(): string {
+  const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `header.${payload}.signature`;
 }

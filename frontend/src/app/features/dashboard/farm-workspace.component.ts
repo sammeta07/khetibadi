@@ -16,6 +16,7 @@ import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
 import { ReportComponent } from '../reports/report.component';
 import { ExportDispatchComponent } from './export-dispatch.component';
+import { FarmAnalyticsComponent } from './farm-analytics.component';
 import {
   ChunkPlantation,
   FarmWorkspaceService,
@@ -36,6 +37,7 @@ type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports' 
     SkeletonLoaderComponent,
     DailyEntryComponent,
     ExportDispatchComponent,
+    FarmAnalyticsComponent,
     ReportComponent,
     DigitsOnlyDirective,
     NormalizeTextDirective,

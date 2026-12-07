@@ -80,7 +80,10 @@ describe('ExportDispatchComponent', () => {
   it('keeps packing and dispatch actions separate and submits packed stock', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
-      getGroupedAvailableStock: vi.fn().mockResolvedValue(groupedStock),
+      getGroupedAvailableStock: vi.fn().mockResolvedValue([
+        ...groupedStock,
+        { ...groupedStock[0], gradeName: 'Grade D', totalRemainingBoxes: 3, totalRemainingWeightKg: 30 },
+      ]),
       getExportDispatches: vi.fn().mockResolvedValue([]),
       getDispatchBuyers: vi.fn().mockResolvedValue([]),
       createDispatchBuyer: vi.fn(),
@@ -112,6 +115,7 @@ describe('ExportDispatchComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
+    expect(component['availableStockGroups']().map((group) => group.gradeName)).toEqual(['Grade A']);
     component['dispatches'].set([{
       id: '61',
       farm_id: '1',
@@ -158,6 +162,14 @@ describe('ExportDispatchComponent', () => {
       { ...batch, id: '53', crop_name: 'Jaam', grade_name: 'Grade B' },
       { ...batch, id: '54', crop_name: 'Dragon', grade_name: 'Grade A' },
       { ...batch, id: '55', crop_name: 'Jaam', grade_name: 'Grade A' },
+      {
+        ...batch,
+        id: '56',
+        crop_name: 'Exhausted',
+        remaining_boxes: 0,
+        remaining_weight_kg: 0,
+      },
+      { ...batch, id: '57', grade_name: 'Grade D' },
     ]);
     expect(component['stockGroups']().map((group) => `${group.cropName} • ${group.gradeName}`)).toEqual([
       'Dragon • Grade A',
@@ -175,9 +187,10 @@ describe('ExportDispatchComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Save Stock');
     expect(fixture.nativeElement.querySelector('[formControlName="gradeName"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.grade-chips button.active').textContent.trim()).toBe('Grade A');
+    expect(fixture.nativeElement.querySelectorAll('.grade-chips button')).toHaveLength(3);
     expect(fixture.nativeElement.textContent).not.toContain('Save & Dispatch');
     expect(fixture.nativeElement.textContent).toContain('Grade C');
-    expect(fixture.nativeElement.textContent).toContain('Grade D');
+    expect(fixture.nativeElement.textContent).not.toContain('Grade D');
     expect(fixture.nativeElement.textContent).not.toContain('Type 1');
     expect(fixture.nativeElement.textContent).not.toContain('Type 2');
 

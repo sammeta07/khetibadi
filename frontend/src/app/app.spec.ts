@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { appRoutes } from './app.routes';
+import { AuthStateService } from './core/auth/auth-state.service';
 import { apiErrorInterceptor } from './core/interceptors/api-error.interceptor';
 import { authHeaderInterceptor } from './core/interceptors/auth-header.interceptor';
 import { graphqlEndpointInterceptor } from './core/interceptors/graphql-endpoint.interceptor';
@@ -28,6 +29,41 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('does not mount authenticated chrome while restored credentials are unverified', () => {
+    const fixture = TestBed.createComponent(App);
+    const authState = TestBed.inject(AuthStateService);
+    authState.setAccessToken('restored-token');
+    authState.setUser({
+      id: 'user-1',
+      name: 'Supervisor',
+      mobile: null,
+      email: 'supervisor@example.com',
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+    vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-toast-notifications')).toBeNull();
+  });
+
+  it('renders only the login route when no authenticated session is ready', async () => {
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.auth-layout')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
   });
 
   it('should render title', async () => {

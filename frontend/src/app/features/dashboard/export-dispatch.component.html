@@ -144,7 +144,7 @@
               <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch)">
                 <div class="payment-fields-grid">
                   <label>
-                    Payment status
+                    Status
                     <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch, paymentAmountInput)">
                       <option value="PENDING">Pending</option>
                       <option value="PARTIAL">Partial</option>
@@ -153,7 +153,7 @@
                   </label>
                   <label class="payment-received-field">
                     <span class="payment-label-row">
-                      <span>Amount received (₹)</span>
+                      <span>Amt Received (₹)</span>
                       <small>Max: ₹{{ dueAmount(dispatch) | number:'1.2-2' }}</small>
                     </span>
                     <input
@@ -176,7 +176,7 @@
             @if (dispatch.items.length) {
               <div class="dispatch-items">
                 @for (item of dispatch.items; track item.id) {
-                  <span>{{ item.crop_name | titlecase }} • {{ item.grade_name | titlecase }} • {{ item.boxes_sold }} Boxes ({{ formatWeight(item.weight_kg) }} kg) &#64; {{ formatMoney(item.rate_per_kg) }}/kg</span>
+                  <span>{{ item.crop_name | titlecase }}@if (supportedGradeName(item.grade_name); as grade) { • {{ grade }} } • {{ item.boxes_sold }} Boxes ({{ formatWeight(item.weight_kg) }} kg) &#64; {{ formatMoney(item.rate_per_kg) }}/kg</span>
                 }
               </div>
             }
@@ -226,7 +226,7 @@
           <label class="form-span">
             Grade / Type
             <span class="grade-chips">
-              @for (grade of ['Grade A', 'Grade B', 'Grade C', 'Grade D']; track grade) {
+              @for (grade of ['Grade A', 'Grade B', 'Grade C']; track grade) {
                 <button type="button" [class.active]="stockForm.controls.gradeName.value === grade" (click)="setGrade(grade)">{{ grade }}</button>
               }
             </span>
@@ -356,7 +356,7 @@
 
         <div class="payment-fields-grid">
           <label>
-            Payment status
+            Status
             <select formControlName="paymentStatus" (change)="onDispatchPaymentStatusChange(dispatchAmountInput)">
               <option value="PENDING">Pending</option>
               <option value="PARTIAL">Partial</option>
@@ -365,7 +365,7 @@
           </label>
           <label>
             <span class="payment-label-row">
-              <span>Amount received (₹)</span>
+              <span>Amt Received (₹)</span>
               <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
             </span>
             <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />

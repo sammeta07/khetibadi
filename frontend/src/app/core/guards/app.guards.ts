@@ -1,11 +1,15 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthStateService } from '../auth/auth-state.service';
+import { BiometricAuthService } from '../auth/biometric-auth.service';
 
 export const signedInGuard: CanActivateFn = () => {
   const auth = inject(AuthStateService);
+  const biometric = inject(BiometricAuthService);
   const router = inject(Router);
-  return auth.user() ? true : router.createUrlTree(['/login']);
+  return auth.isAuthenticatedSessionReady() && !biometric.isBiometricPending()
+    ? true
+    : router.createUrlTree(['/login']);
 };
 
 export const ownerGuard: CanActivateFn = () => {
@@ -24,8 +28,9 @@ export const managedFarmGuard: CanActivateFn = () => {
 
 export const guestGuard: CanActivateFn = (route) => {
   const auth = inject(AuthStateService);
+  const biometric = inject(BiometricAuthService);
   const router = inject(Router);
-  if (!auth.user()) {
+  if (!auth.isAuthenticatedSessionReady() || biometric.isBiometricPending()) {
     return true;
   }
   return router.createUrlTree(['/dashboard'], { queryParams: route.queryParams });

@@ -1,5 +1,9 @@
-@if (authState.user(); as user) {
-  <div class="app-frame">
+<div class="app-frame">
+  @if (
+    authState.isAuthenticatedSessionReady() &&
+    !biometricAuth.isBiometricPending() &&
+    !isLoginRoute
+  ) {
     <header class="topbar">
       <a
         class="brand-small"
@@ -37,34 +41,53 @@
         </div>
       </div>
     </header>
+  }
 
-    <main class="dashboard" [class.farm-dashboard]="isFarmRoute">
-      @if (authState.activeFarm(); as farm) {
-        @if (!isDashboardRoute) {
-          @if (!isFarmRoute) {
-            <section class="welcome-row">
-              <div>
-                <p class="eyebrow">{{ farm.role | farmRoleLabel }}</p>
-                <h1>{{ farm.farm_name | smartTitleCase }}</h1>
-              </div>
-            </section>
-          }
-          @if (!isFarmRoute) {
-            <nav class="tabs" aria-label="Main navigation">
-              <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
-              <a routerLink="/entries" routerLinkActive="active">Daily entry</a>
-              <a routerLink="/reports" routerLinkActive="active">Reports</a>
-            </nav>
-          }
-        }
-      }
-      <router-outlet />
-    </main>
-    @if (accountDetailsOpen) {
-      <app-account-details-modal [user]="user" (closed)="accountDetailsOpen = false" />
+  <main
+    [class.dashboard]="
+      authState.isAuthenticatedSessionReady() &&
+      !biometricAuth.isBiometricPending() &&
+      !isLoginRoute
+    "
+    [class.farm-dashboard]="isFarmRoute"
+    [class.auth-screen]="isLoginRoute"
+    [class.auth-blocked]="
+      !isLoginRoute &&
+      (!authState.isAuthenticatedSessionReady() || biometricAuth.isBiometricPending())
+    "
+  >
+    @if (
+      authState.isAuthenticatedSessionReady() &&
+      !biometricAuth.isBiometricPending() &&
+      !isDashboardRoute &&
+      !isFarmRoute &&
+      authState.activeFarm(); as farm
+    ) {
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow">{{ farm.role | farmRoleLabel }}</p>
+          <h1>{{ farm.farm_name | smartTitleCase }}</h1>
+        </div>
+      </section>
+      <nav class="tabs" aria-label="Main navigation">
+        <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
+        <a routerLink="/entries" routerLinkActive="active">Daily entry</a>
+        <a routerLink="/reports" routerLinkActive="active">Reports</a>
+      </nav>
     }
-  </div>
-} @else {
-  <router-outlet />
-}
-<app-toast-notifications />
+    <router-outlet />
+  </main>
+
+  @if (
+    authState.isAuthenticatedSessionReady() &&
+    !biometricAuth.isBiometricPending() &&
+    !isLoginRoute
+  ) {
+    @if (accountDetailsOpen) {
+      @if (authState.user(); as user) {
+        <app-account-details-modal [user]="user" (closed)="accountDetailsOpen = false" />
+      }
+    }
+    <app-toast-notifications />
+  }
+</div>

@@ -4,8 +4,9 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
-import { BiometricAuthService } from './core/auth/biometric-auth.service';
+import { BiometricAuthService, isJwtExpired } from './core/auth/biometric-auth.service';
 import { NotificationService } from './core/notifications/notification.service';
+import { DashboardService } from './features/dashboard/dashboard.service';
 import { FarmRoleLabelPipe } from './shared/pipes/farm-role-label.pipe';
 import { SmartTitleCasePipe } from './shared/pipes/smart-title-case.pipe';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
@@ -35,15 +36,14 @@ export class App implements OnInit, OnDestroy {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly location = inject(Location);
   private readonly notifications = inject(NotificationService);
+  private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private backButtonListener: PluginListenerHandle | null = null;
   private destroyed = false;
   protected accountDetailsOpen = false;
 
   ngOnInit(): void {
-    void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
-      console.warn('Could not check fingerprint availability.', error);
-    });
+    void this.initializeStoredSession();
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
       this.handleBackButton(canGoBack);
     }).then((listener) => {
@@ -88,6 +88,11 @@ export class App implements OnInit, OnDestroy {
     return this.router.url.startsWith('/farms/');
   }
 
+  protected get isLoginRoute(): boolean {
+    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+    return path === '/login';
+  }
+
   private handleBackButton(canGoBack: boolean): void {
     if (this.closeOpenOverlay()) {
       return;
@@ -111,7 +116,72 @@ export class App implements OnInit, OnDestroy {
       return;
     }
 
-    void this.router.navigateByUrl(this.authState.user() ? '/dashboard' : '/login');
+    void this.router.navigateByUrl(
+      this.authState.isAuthenticatedSessionReady() ? '/dashboard' : '/login',
+    );
+  }
+
+  private async initializeStoredSession(): Promise<void> {
+    const user = this.authState.user();
+    const token = this.authState.accessToken;
+    if (!user || !token) {
+      return;
+    }
+
+    if (isJwtExpired(token)) {
+      this.authState.clear();
+      return;
+    }
+
+    try {
+      await this.biometricAuth.refreshAvailability();
+    } catch (error) {
+      console.warn('Could not check fingerprint availability; keeping the session locked.', error);
+      return;
+    }
+
+    if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
+      return;
+    }
+
+    if (this.biometricAuth.available() && this.biometricAuth.hasSavedSession()) {
+      this.biometricAuth.requireBiometricUnlock();
+      if (!this.router.url.startsWith('/login')) {
+        await this.router.navigate(['/login']);
+      }
+      return;
+    }
+
+    this.biometricAuth.clearBiometricPending();
+    try {
+      const verifiedUser = await this.dashboardService.refreshCurrentUser();
+      if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
+        return;
+      }
+      if (
+        verifiedUser.id !== user.id ||
+        isJwtExpired(token)
+      ) {
+        throw new Error('The saved session is no longer valid. Please sign in again.');
+      }
+      this.authState.markAuthenticatedSessionReady();
+      if (this.router.url.startsWith('/login') || this.router.url === '/') {
+        await this.router.navigate(['/dashboard'], {
+          queryParams: this.router.parseUrl(this.router.url).queryParams,
+        });
+      }
+    } catch (error) {
+      if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
+        return;
+      }
+      this.notifications.dismissAll();
+      this.authState.clear();
+      this.biometricAuth.clearBiometricPending();
+      console.warn('Could not verify the saved session; sign-in is required.', error);
+      if (!this.router.url.startsWith('/login')) {
+        await this.router.navigate(['/login']);
+      }
+    }
   }
 
   private closeOpenOverlay(): boolean {

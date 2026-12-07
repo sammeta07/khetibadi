@@ -1,0 +1,170 @@
+<section class="analytics-view" aria-label="Farm analytics dashboard">
+  <header class="analytics-toolbar">
+    <div>
+      <h2>Farm Analytics</h2>
+      <p>Harvest, sales, collections and farm activity</p>
+    </div>
+    <div class="range-filter" role="group" aria-label="Analytics date range">
+      @for (option of rangeOptions; track option.value) {
+        <button
+          type="button"
+          [class.active]="selectedRange() === option.value"
+          [attr.aria-pressed]="selectedRange() === option.value"
+          (click)="selectRange(option.value)"
+        >{{ option.label }}</button>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="analytics-error" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="retry()">Retry</button>
+    </div>
+  }
+
+  <div class="analytics-kpis" aria-label="Farm performance summary">
+    <article class="analytics-kpi">
+      <span>Total Revenue</span>
+      <strong>{{ totalRevenue() | currency:'INR':'symbol':'1.2-2' }}</strong>
+    </article>
+    <article class="analytics-kpi">
+      <span>Collection Rate</span>
+      <strong>{{ collectionRate() | number:'1.0-1' }}%</strong>
+      <small>{{ totalReceived() | currency:'INR':'symbol':'1.0-2' }} collected</small>
+    </article>
+    <article class="analytics-kpi">
+      <span>Total Harvested</span>
+      <strong>{{ harvestedBoxes() | number }} Boxes</strong>
+      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg packed</small>
+    </article>
+    <article class="analytics-kpi">
+      <span>Active Plantations</span>
+      <strong>{{ activePlantCount() | number }}</strong>
+      <small>plants / trees</small>
+    </article>
+  </div>
+
+  @if (loading()) {
+    <div class="analytics-loading" role="status">Loading farm analytics…</div>
+  } @else {
+    <div class="analytics-chart-grid">
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Revenue vs Collections</h3>
+            <p>Dispatched value and received amount by date</p>
+          </div>
+        </header>
+        @if (hasRevenueData) {
+          <app-analytics-chart
+            type="line"
+            [data]="revenueChartData()"
+            [options]="revenueChartOptions()"
+            [height]="195"
+          />
+        } @else {
+          <div class="chart-empty">No dispatch data for this period.</div>
+        }
+      </article>
+
+      <article class="analytics-card grade-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Grade Quality Distribution</h3>
+            <p>Harvest boxes by grade</p>
+          </div>
+        </header>
+        @if (hasGradeData) {
+          <div class="grade-chart-layout">
+            <div class="grade-donut">
+              <app-analytics-chart type="doughnut" [data]="gradeChartData()" [options]="gradeChartOptions()" [height]="195">
+                <div class="donut-center">
+                  <strong>{{ totalGradeBoxes() | number }}</strong>
+                  <span>Boxes</span>
+                </div>
+              </app-analytics-chart>
+            </div>
+            <ul class="grade-legend">
+              @for (grade of gradeSummary(); track grade.name) {
+                <li>
+                  <span class="legend-swatch" [style.background]="grade.color"></span>
+                  <span class="legend-name">{{ grade.name }}</span>
+                  <strong>{{ grade.boxes | number }}</strong>
+                  <small>{{ grade.share | number:'1.0-1' }}%</small>
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <div class="chart-empty">No graded harvest recorded for this period.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Chunk Productivity &amp; Grade Mix</h3>
+            <p>Packed boxes by chunk</p>
+          </div>
+        </header>
+        @if (hasChunkData) {
+          <app-analytics-chart type="bar" [data]="chunkChartData()" [options]="chunkChartOptions()" [height]="195" />
+        } @else {
+          <div class="chart-empty">No chunk harvest data for this period.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Top Buyers &amp; Payment Health</h3>
+            <p>Collections vs pending due by buyer</p>
+          </div>
+        </header>
+        @if (hasBuyerData) {
+          <app-analytics-chart type="bar" [data]="buyerChartData()" [options]="buyerChartOptions()" [height]="195" />
+        } @else {
+          <div class="chart-empty">No buyer dispatches for this period.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Expected vs Actual Harvest Yield</h3>
+            <p>Expected values converted to kg where units are comparable</p>
+          </div>
+        </header>
+        @if (hasExpectedOutput) {
+          <p class="yield-helper">Set Expected Output in Chunks &rarr; Plantations to compare targets</p>
+        }
+        @if (hasYieldData) {
+          <app-analytics-chart type="bar" [data]="yieldChartData()" [options]="yieldChartOptions()" [height]="195" />
+        } @else {
+          <div class="chart-empty">No comparable expected or actual crop yield data.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Fertilizer Use &amp; Chunk Care</h3>
+            <p>Fertilizer frequency in recorded chunk entries</p>
+          </div>
+        </header>
+        @if (dailyEntriesLoading()) {
+          <div class="chart-empty">Loading entry activity…</div>
+        } @else if (hasFertilizerData) {
+          <app-analytics-chart type="bar" [data]="fertilizerChartData()" [options]="fertilizerChartOptions()" [height]="195" />
+        } @else {
+          <div class="chart-empty">No fertilizer application data for this period.</div>
+        }
+        <div class="chunk-care-summary">
+          <span><strong>{{ entryDayCount() | number }}</strong> entry days</span>
+          <span><strong>{{ activeChunkCount() | number }}</strong> active chunks</span>
+        </div>
+      </article>
+    </div>
+  }
+</section>

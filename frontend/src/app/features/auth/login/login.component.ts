@@ -2,7 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
-import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
+import { BiometricAuthService, isJwtExpired } from '../../../core/auth/biometric-auth.service';
 import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
@@ -10,6 +10,7 @@ import { NormalizeTextDirective } from '../../../shared/directives/normalize-tex
 import { AppUser } from '../../../shared/models/domain.models';
 import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge.component';
 import { LoginService } from './login.service';
+import { DashboardService } from '../../dashboard/dashboard.service';
 
 @Component({
   selector: 'app-login',
@@ -29,6 +30,7 @@ export class LoginComponent implements OnInit {
   private readonly authState = inject(AuthStateService);
   private readonly credentialStorage = inject(CredentialStorageService);
   protected readonly biometricAuth = inject(BiometricAuthService);
+  private readonly dashboardService = inject(DashboardService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly invitationEmail = this.route.snapshot.queryParamMap.get('email') ?? '';
@@ -175,8 +177,9 @@ export class LoginComponent implements OnInit {
     this.isFingerprintLoading = true;
     try {
       const session = await this.biometricAuth.unlockSession();
-      await this.applyAuthenticatedUser(session.token, session.user, false, false);
+      await this.applyAuthenticatedUser(session.token, session.user, false, false, true);
     } catch (error) {
+      this.notifications.dismissAll();
       const message =
         error instanceof Error ? error.message : 'Fingerprint sign-in failed. Please try again.';
       this.errorMessage = /cancel|dismiss/i.test(message)
@@ -237,10 +240,27 @@ export class LoginComponent implements OnInit {
     user: AppUser,
     rememberMe = false,
     saveBiometricSession = true,
+    verifyExistingSession = false,
   ): Promise<void> {
+    if (isJwtExpired(token)) {
+      throw new Error('The sign-in session is invalid or expired. Please sign in again.');
+    }
+
     this.authState.setRememberMe(rememberMe);
     this.authState.setAccessToken(token);
     this.authState.setUser(user);
+    this.biometricAuth.clearBiometricPending();
+    if (verifyExistingSession) {
+      try {
+        const verifiedUser = await this.dashboardService.refreshCurrentUser();
+        if (verifiedUser.id !== user.id || this.authState.accessToken !== token) {
+          throw new Error('The saved session could not be verified. Please sign in again.');
+        }
+      } catch (error) {
+        this.authState.clear();
+        throw error;
+      }
+    }
     if (saveBiometricSession) {
       try {
         await this.biometricAuth.saveSessionIfEnabled(token, user);
@@ -254,6 +274,7 @@ export class LoginComponent implements OnInit {
       user.workerFarms[0]?.id ??
       '';
     this.authState.setActiveFarmId(activeFarmId);
+    this.authState.markAuthenticatedSessionReady();
     await this.router.navigate(['/dashboard'], {
       queryParams: this.invitationToken
         ? {

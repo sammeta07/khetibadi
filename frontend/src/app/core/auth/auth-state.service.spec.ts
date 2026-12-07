@@ -28,6 +28,30 @@ describe('AuthStateService', () => {
 
     expect(restored.user()).toEqual(user);
     expect(restored.activeFarmId()).toBe(farm.id);
+    expect(restored.isAuthenticatedSessionReady()).toBe(false);
+  });
+
+  it('keeps restored credentials locked until a verified session is marked ready', () => {
+    const state = new AuthStateService();
+    state.setAccessToken('verified-token');
+    state.setUser({
+      id: '3',
+      name: 'Owner',
+      mobile: '+919876543210',
+      email: null,
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+
+    expect(state.isAuthenticatedSessionReady()).toBe(false);
+
+    state.markAuthenticatedSessionReady();
+    expect(state.isAuthenticatedSessionReady()).toBe(true);
+
+    state.clear();
+    expect(state.isAuthenticatedSessionReady()).toBe(false);
   });
 
   it('stores the auth session only in session storage', () => {

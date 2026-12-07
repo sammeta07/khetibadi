@@ -75,13 +75,16 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .exports-toolbar-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  min-width: 0;
   gap: 6px;
 }
 
@@ -90,6 +93,7 @@
 }
 
 .exports-subtabs {
+  flex: 0 0 auto;
   min-width: 0;
   display: inline-flex;
   align-items: center;
@@ -207,11 +211,30 @@
   align-content: start;
   flex: 1 1 0%;
   min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
   gap: 7px;
   overflow-y: auto;
   padding: 1px 3px 4px 1px;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+.stock-list {
+  max-height: calc(100dvh - 280px);
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dispatch-list,
+.dispatch-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  overflow: hidden;
 }
 
 .stock-card,
@@ -391,18 +414,32 @@
 
 .dispatch-card {
   display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: 0;
+  margin-right: 0;
   gap: 6px;
   padding: 10px 12px;
+  overflow: hidden;
 }
 
 .dispatch-card-heading {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
+.dispatch-card-heading > *,
+.dispatch-summary-row > * {
+  min-width: 0;
+}
+
 .dispatch-heading-main {
+  flex: 1 1 0%;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
@@ -428,6 +465,7 @@
 .dispatch-heading-actions {
   flex: 0 0 auto;
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
 }
@@ -458,12 +496,14 @@
 
 .dispatch-summary-row {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
 .dispatch-contact-summary {
+  flex: 1 1 0%;
   min-width: 0;
   display: grid;
   gap: 3px;
@@ -484,8 +524,10 @@
 }
 
 .dispatch-financial-summary {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   display: grid;
+  min-width: 0;
+  max-width: 50%;
   justify-items: end;
   gap: 2px;
 }
@@ -496,6 +538,9 @@
 }
 
 .dispatch-financial-summary small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   color: #64756a;
   font-size: 0.58rem;
@@ -528,19 +573,28 @@
 
 .payment-fields-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: end;
-  gap: 10px;
+  gap: 8px;
 }
 
 .payment-label-row {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: 0.58rem;
+}
+
+.payment-label-row > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .payment-label-row small {
+  flex: 0 0 auto;
   color: #64756a;
   font-size: 0.58rem;
   font-weight: 500;
@@ -556,6 +610,8 @@
 
 .dispatch-items {
   display: flex;
+  min-width: 0;
+  overflow: hidden;
   flex-wrap: wrap;
   gap: 4px;
   border-top: 1px solid #eef2ef;
@@ -563,6 +619,8 @@
 }
 
 .dispatch-items span {
+  max-width: 100%;
+  min-width: 0;
   border-radius: 5px;
   padding: 3px 5px;
   background: #f3f7f4;
@@ -962,28 +1020,20 @@ textarea {
 
 @media (max-width: 420px) {
   .exports-subtabs button {
-    padding: 0 7px;
-    font-size: 0.65rem;
-  }
-
-  .exports-toolbar > .primary-action {
-    padding: 0 7px;
-    font-size: 0.65rem;
-  }
-
-  .exports-toolbar {
-    flex-wrap: wrap;
+    padding: 6px 5px;
+    font-size: 11px;
   }
 
   .exports-toolbar-actions {
-    margin-left: auto;
     gap: 4px;
   }
 
   .exports-toolbar-actions .primary-action,
   .add-company-action {
-    padding: 0 7px;
-    font-size: 0.63rem;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    border-radius: 8px;
+    white-space: nowrap;
   }
 
   .stock-card {

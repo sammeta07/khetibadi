@@ -18,6 +18,8 @@ import {
 } from './export-dispatch.service';
 
 type ExportTab = 'stock' | 'dispatches';
+const SUPPORTED_GRADES = new Set(['grade a', 'grade b', 'grade c']);
+
 interface StockBatchGroup {
   key: string;
   cropName: string;
@@ -70,6 +72,9 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly stockGroups = computed(() => {
     const groups = new Map<string, StockBatchGroup>();
     for (const batch of this.batches()) {
+      if (!this.isSupportedGrade(batch.grade_name)) {
+        continue;
+      }
       const key = this.stockGroupKey(batch.crop_name, batch.grade_name);
       let group = groups.get(key);
       if (!group) {
@@ -87,10 +92,12 @@ export class ExportDispatchComponent implements OnInit {
       group.totalRemainingWeightKg += batch.remaining_weight_kg;
       group.batches.push(batch);
     }
-    return [...groups.values()].sort((a, b) =>
-      a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }) ||
-      a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
-    );
+    return [...groups.values()]
+      .filter((group) => group.totalRemainingBoxes > 0)
+      .sort((a, b) =>
+        a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }) ||
+        a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
+      );
   });
   protected readonly activeChunks = computed(() =>
     this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled),
@@ -118,7 +125,10 @@ export class ExportDispatchComponent implements OnInit {
     harvestDate: new FormControl(getTodayDate(), { nonNullable: true, validators: [Validators.required] }),
     chunkId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     plantationId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    gradeName: new FormControl('Grade A', { nonNullable: true, validators: [Validators.required, Validators.maxLength(80)] }),
+    gradeName: new FormControl('Grade A', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^Grade [ABC]$/)],
+    }),
     totalBoxes: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
     totalWeightKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0.01)] }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
@@ -252,7 +262,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected setGrade(grade: string): void {
-    this.stockForm.controls.gradeName.setValue(grade);
+    if (this.isSupportedGrade(grade)) {
+      this.stockForm.controls.gradeName.setValue(grade);
+    }
   }
 
   protected openStockModal(): void {
@@ -284,6 +296,10 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
     const value = this.stockForm.getRawValue();
+    if (!this.isSupportedGrade(value.gradeName)) {
+      this.errorMessage.set('Select Grade A, Grade B, or Grade C.');
+      return;
+    }
     const plantation = this.plantations().find((item) => item.id === value.plantationId);
     const chunk = this.activeChunks().find((item) => item.id === value.chunkId);
     if (!plantation || !chunk) {
@@ -386,8 +402,17 @@ export class ExportDispatchComponent implements OnInit {
     return this.stockGroupKey(group.cropName, group.gradeName);
   }
 
+  protected supportedGradeName(value: string): string | null {
+    const grade = value.trim().replace(/\s+/g, ' ').toLowerCase();
+    return grade === 'grade a' ? 'Grade A' : grade === 'grade b' ? 'Grade B' : grade === 'grade c' ? 'Grade C' : null;
+  }
+
   private stockGroupKey(cropName: string, gradeName: string): string {
     return JSON.stringify([cropName.trim().toLowerCase(), gradeName.trim().toLowerCase()]);
+  }
+
+  private isSupportedGrade(value: string): boolean {
+    return this.supportedGradeName(value) !== null;
   }
 
   protected lineTotal(item: DispatchItemForm): number {
@@ -696,7 +721,9 @@ export class ExportDispatchComponent implements OnInit {
       this.batches.set(batches);
       this.dispatches.set(dispatches);
       this.buyers.set(buyers);
-      this.availableStockGroups.set(availableStock);
+      this.availableStockGroups.set(
+        availableStock.filter((group) => this.isSupportedGrade(group.gradeName)),
+      );
       return true;
     } catch (error) {
       if (requestId === this.loadRequestId) {

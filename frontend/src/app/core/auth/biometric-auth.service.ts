@@ -37,11 +37,13 @@ export class BiometricAuthService {
   private readonly availableState = signal(false);
   private readonly enabledState = signal(localStorage.getItem(BIOMETRIC_ENABLED_KEY) === 'true');
   private readonly savedSessionState = signal(false);
+  private readonly biometricPendingState = signal(false);
   private availabilityCheck?: Promise<void>;
 
   readonly available = this.availableState.asReadonly();
   readonly enabled = this.enabledState.asReadonly();
   readonly hasSavedSession = this.savedSessionState.asReadonly();
+  readonly isBiometricPending = this.biometricPendingState.asReadonly();
 
   async refreshAvailability(): Promise<void> {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
@@ -87,58 +89,73 @@ export class BiometricAuthService {
       localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
       this.enabledState.set(false);
       this.savedSessionState.set(false);
+      this.biometricPendingState.set(false);
     }
   }
 
   async unlockSession(): Promise<BiometricSession> {
-    await this.refreshAvailability();
-    if (!this.available() || !this.hasSavedSession()) {
-      throw new Error('Fingerprint sign-in is not set up on this device.');
-    }
-
-    let credentials: { username: string; password: string };
+    this.biometricPendingState.set(true);
     try {
-      credentials = await NativeBiometric.getSecureCredentials({
-        server: CREDENTIAL_SERVER,
-        title: 'Fingerprint Sign In',
-        subtitle: 'Unlock KhetiBadi',
-        description: 'Authenticate to restore your saved session.',
-        negativeButtonText: 'Cancel',
-      });
-    } catch (error) {
-      if (this.hasErrorCode(error, 21)) {
-        await this.clearSavedSession();
-        throw new Error('Fingerprint sign-in is no longer available. Sign in and enable it again.');
+      await this.refreshAvailability();
+      if (!this.available() || !this.hasSavedSession()) {
+        throw new Error('Fingerprint sign-in is not set up on this device.');
       }
-      throw error;
-    }
 
-    let session: unknown;
-    try {
-      session = JSON.parse(credentials.password) as unknown;
-    } catch {
-      await this.clearSavedSession();
-      throw new Error('Saved fingerprint session is invalid. Please sign in again.');
-    }
-    if (
-      !isRecord(session) ||
-      typeof session['token'] !== 'string' ||
-      !isAppUser(session['user'])
-    ) {
-      await this.clearSavedSession();
-      throw new Error('Saved fingerprint session is invalid. Please sign in again.');
-    }
-
-    const restored = { token: session['token'], user: session['user'] };
-    if (isJwtExpired(restored.token)) {
+      let credentials: { username: string; password: string };
       try {
-        await this.clearSavedSession();
+        credentials = await NativeBiometric.getSecureCredentials({
+          server: CREDENTIAL_SERVER,
+          title: 'Fingerprint Sign In',
+          subtitle: 'Unlock KhetiBadi',
+          description: 'Authenticate to restore your saved session.',
+          negativeButtonText: 'Cancel',
+        });
       } catch (error) {
-        console.error('Could not clear the expired fingerprint session.', error);
+        if (this.hasErrorCode(error, 21)) {
+          await this.clearSavedSession();
+          throw new Error('Fingerprint sign-in is no longer available. Sign in and enable it again.');
+        }
+        throw error;
       }
-      throw new Error(SESSION_EXPIRED_MESSAGE);
+
+      let session: unknown;
+      try {
+        session = JSON.parse(credentials.password) as unknown;
+      } catch {
+        await this.clearSavedSession();
+        throw new Error('Saved fingerprint session is invalid. Please sign in again.');
+      }
+
+      if (
+        !isRecord(session) ||
+        typeof session['token'] !== 'string' ||
+        !isAppUser(session['user'])
+      ) {
+        await this.clearSavedSession();
+        throw new Error('Saved fingerprint session is invalid. Please sign in again.');
+      }
+
+      const restored = { token: session['token'], user: session['user'] };
+      if (isJwtExpired(restored.token)) {
+        try {
+          await this.clearSavedSession();
+        } catch (error) {
+          console.error('Could not clear the expired fingerprint session.', error);
+        }
+        throw new Error(SESSION_EXPIRED_MESSAGE);
+      }
+      return restored;
+    } finally {
+      this.biometricPendingState.set(false);
     }
-    return restored;
+  }
+
+  requireBiometricUnlock(): void {
+    this.biometricPendingState.set(true);
+  }
+
+  clearBiometricPending(): void {
+    this.biometricPendingState.set(false);
   }
 
   private async saveCredentials(token: string, user: AppUser): Promise<void> {
@@ -164,6 +181,7 @@ export class BiometricAuthService {
       localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
       this.enabledState.set(false);
       this.savedSessionState.set(false);
+      this.biometricPendingState.set(false);
     }
   }
 

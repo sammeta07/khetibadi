@@ -75,9 +75,11 @@ export class AuthStateService {
   private persistentSession = false;
   private readonly userState = signal<AppUser | null>(null);
   private readonly activeFarmIdState = signal('');
+  private readonly authenticatedSessionReadyState = signal(false);
 
   readonly user = this.userState.asReadonly();
   readonly activeFarmId = this.activeFarmIdState.asReadonly();
+  readonly isAuthenticatedSessionReady = this.authenticatedSessionReadyState.asReadonly();
   readonly farms = computed<FarmOption[]>(() => {
     const user = this.userState();
     if (!user) {
@@ -118,6 +120,9 @@ export class AuthStateService {
   }
 
   setUser(user: AppUser): void {
+    if (this.userState()?.id !== user.id) {
+      this.authenticatedSessionReadyState.set(false);
+    }
     const storage = this.authStorage;
     storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     this.removeLegacyAuthKeys(storage);
@@ -130,6 +135,14 @@ export class AuthStateService {
     storage.setItem(TOKEN_STORAGE_KEY, token.trim());
     this.removeLegacyAuthKeys(storage);
     this.clearStorage(this.otherStorage);
+    this.authenticatedSessionReadyState.set(false);
+  }
+
+  markAuthenticatedSessionReady(): void {
+    if (!this.userState() || !this.accessToken) {
+      throw new Error('Cannot mark a session ready without an authenticated user and token.');
+    }
+    this.authenticatedSessionReadyState.set(true);
   }
 
   get accessToken(): string {
@@ -174,6 +187,7 @@ export class AuthStateService {
     this.persistentSession = false;
     this.userState.set(null);
     this.activeFarmIdState.set('');
+    this.authenticatedSessionReadyState.set(false);
     this.registrationMobile = '';
   }
 
