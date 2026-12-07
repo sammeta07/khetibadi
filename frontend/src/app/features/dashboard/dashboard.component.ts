@@ -33,17 +33,21 @@ export class FarmsHubComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
 
-  public pendingInvitations: FarmInvitation[] = [];
+  public receivedInvitations: FarmInvitation[] = [];
   public sentInvitations: FarmInvitation[] = [];
   public farmStats: Record<string, FarmCardStats> = {};
   public addFarmOpen = false;
   public inviteFarm: Farm | null = null;
-  public invitationSubTab: 'all' | 'received' | 'sent' = 'all';
+  public invitationSubTab: 'received' | 'sent' = 'received';
   public readonly loading = signal(true);
   public invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
   public sentInvitationActionId: string | null = null;
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
+
+  public get showFarmsHeader(): boolean {
+    return this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/farms/my-farms';
+  }
 
   async ngOnInit(): Promise<void> {
     await this.loadDashboard();
@@ -53,11 +57,23 @@ export class FarmsHubComponent implements OnInit {
     return this.authState.user()?.ownedFarms ?? [];
   }
 
-  public get managedFarms(): Farm[] {
-    return this.authState.user()?.managedFarms ?? [];
+  public get allFarms(): Farm[] {
+    const user = this.authState.user();
+    return [...new Map([
+      ...(user?.ownedFarms ?? []),
+      ...(user?.managedFarms ?? []),
+    ].map((farm) => [farm.id, farm])).values()];
   }
 
-  public selectInvitationSubTab(tab: 'all' | 'received' | 'sent'): void {
+  public isFarmOwner(farm: Farm): boolean {
+    return this.ownedFarms.some((ownedFarm) => ownedFarm.id === farm.id);
+  }
+
+  public get pendingInvitations(): FarmInvitation[] {
+    return this.receivedInvitations.filter((invitation) => invitation.status === 'PENDING');
+  }
+
+  public selectInvitationSubTab(tab: 'received' | 'sent'): void {
     this.invitationSubTab = tab;
   }
 
@@ -81,7 +97,7 @@ export class FarmsHubComponent implements OnInit {
           return;
         }
         this.authState.setUser(fresh.me);
-        this.pendingInvitations = fresh.pendingInvitations;
+        this.receivedInvitations = fresh.receivedInvitations;
         this.sentInvitations = fresh.sentInvitations ?? [];
         this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       });
@@ -89,7 +105,7 @@ export class FarmsHubComponent implements OnInit {
         return;
       }
       this.authState.setUser(dashboardData.user);
-      this.pendingInvitations = dashboardData.pendingInvitations;
+      this.receivedInvitations = dashboardData.receivedInvitations;
       this.sentInvitations = dashboardData.sentInvitations ?? [];
       this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       const farms = [
@@ -172,11 +188,13 @@ export class FarmsHubComponent implements OnInit {
     this.invitationAction = { id: invitation.id, action: accept ? 'accept' : 'reject' };
     try {
       const token = invitation.id === this.invitationId ? this.invitationToken : null;
-      await this.dashboardService.respondToInvitation(invitation.id, accept, token);
-      this.pendingInvitations = this.pendingInvitations.filter((item) => item.id !== invitation.id);
+      const updatedInvitation = await this.dashboardService.respondToInvitation(invitation.id, accept, token);
+      this.receivedInvitations = this.receivedInvitations.map((item) =>
+        item.id === invitation.id ? updatedInvitation : item,
+      );
       this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       if (accept) {
-        await this.router.navigate(['/farms', 'managed']);
+        await this.router.navigate(['/farms', 'my-farms']);
       }
       this.notifications.success(accept ? 'Invitation accepted.' : 'Invitation rejected.');
       if (invitation.id === this.invitationId) {

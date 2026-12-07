@@ -156,6 +156,38 @@
             </button>
           </div>
         </article>
+        <article class="report-action-card">
+          <div class="report-action-card-heading">
+            <h2>Export Logs</h2>
+            <span class="report-count-badge">{{ exportLogs().length }} entries</span>
+          </div>
+          <div class="report-card-actions">
+            <button
+              class="report-view-button"
+              type="button"
+              [disabled]="loading() || !exportLogs().length"
+              (click)="openReportViewer('exports')"
+            >
+              View
+            </button>
+            <button
+              class="report-download-button"
+              type="button"
+              [disabled]="loading() || !exportLogs().length || isActionActive('download-exports')"
+              (click)="downloadReport('exports')"
+            >
+              {{ isActionActive('download-exports') ? 'Saving...' : 'Download' }}
+            </button>
+            <button
+              class="report-share-button"
+              type="button"
+              [disabled]="loading() || !exportLogs().length || isActionActive('share-exports')"
+              (click)="shareReport('exports')"
+            >
+              {{ isActionActive('share-exports') ? 'Sharing...' : 'Share' }}
+            </button>
+          </div>
+        </article>
       </div>
     }
 
@@ -223,7 +255,7 @@
               subtitle="No plantation records match the selected date range and chunk."
             />
           }
-        } @else {
+        } @else if (report === 'fertilizer') {
           @if (groupedRows().length) {
             <div class="report-record-list">
               @for (row of groupedRows(); track row.entry_date + row.chunk_code) {
@@ -255,6 +287,40 @@
             <app-empty-state
               title="No fertilizer logs found"
               subtitle="No fertilizer records match the selected date range and chunk."
+            />
+          }
+        } @else {
+          @if (exportLogs().length) {
+            <div class="report-record-list">
+              @for (dispatch of exportLogs(); track dispatch.id) {
+                <article class="report-record-card export-record-card">
+                  <div class="report-record-top">
+                    <div class="report-record-inline-meta">
+                      <strong>{{ formatDisplayDate(dispatch.dispatch_date) }}</strong>
+                      <span class="report-record-subtle">• {{ dispatch.payment_status }}</span>
+                    </div>
+                    <span class="report-chunk-pill">{{ formatMoney(dispatch.total_amount) }}</span>
+                  </div>
+                  <h2>{{ dispatch.company_name | smartTitleCase }}</h2>
+                  <div class="export-record-metrics">
+                    <span>{{ dispatch.total_boxes }} boxes</span>
+                    <span>{{ formatQuantity(dispatch.total_weight_kg) }} kg</span>
+                    <span>Received {{ formatMoney(dispatch.amount_received) }}</span>
+                  </div>
+                  <div class="fertilizer-pills">
+                    @for (item of dispatch.items; track item.id) {
+                      <span class="fertilizer-log-pill">
+                        {{ item.crop_name | smartTitleCase }} · {{ item.grade_name | smartTitleCase }}
+                      </span>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              title="No export logs found"
+              subtitle="No dispatches match the selected date range."
             />
           }
         }

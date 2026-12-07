@@ -8,15 +8,15 @@
       <strong>{{ availableBoxes() }} Boxes</strong>
     </article>
     <article class="kpi-pill">
-      <span>Total Dispatched</span>
+      <span>Total</span>
       <strong>{{ formatMoney(totalDispatched()) }}</strong>
     </article>
     <article class="kpi-pill">
-      <span>Received Amount</span>
+      <span>Received</span>
       <strong>{{ formatMoney(totalReceivedAmount()) }}</strong>
     </article>
     <article class="kpi-pill">
-      <span>Pending Payment</span>
+      <span>Pending</span>
       <strong>{{ formatMoney(pendingPayment()) }}</strong>
     </article>
   </div>
@@ -39,9 +39,6 @@
       >Dispatches</button>
     </div>
     <div class="exports-toolbar-actions">
-      <button class="secondary-action add-company-action" type="button" [disabled]="busy() || loading()" (click)="openAddCompanyModal()">
-        Add / Edit Company
-      </button>
       <button
         class="primary-action"
         type="button"

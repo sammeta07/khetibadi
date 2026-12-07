@@ -40,6 +40,7 @@ export const invitationTypeDefs = `
 
   extend type Query {
     myFarmInvitations: [FarmInvitation!]!
+    myReceivedInvitations: [FarmInvitation!]!
     myPendingInvitations: [FarmInvitation!]!
     mySentInvitations: [FarmInvitation!]!
     farmInvitations(farmId: ID!): [FarmInvitation!]!

@@ -53,6 +53,12 @@ button:disabled {
   opacity: 0.6;
 }
 
+select {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Fixed Full-Viewport App Shell */
 .app-frame {
   display: flex;
@@ -205,7 +211,7 @@ button:disabled {
   max-width: 720px;
   min-height: 0;
   margin: 0 auto;
-  padding: 12px 12px calc(68px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 
@@ -291,6 +297,17 @@ button:disabled {
   white-space: nowrap;
 }
 
+.farm-switcher-menu a strong,
+.farm-switcher-menu a small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+select option {
+  white-space: nowrap;
+}
+
 .context-chips::-webkit-scrollbar {
   display: none;
 }
@@ -346,7 +363,7 @@ button:disabled {
   right: 0;
   bottom: 0;
   left: 0;
-  height: calc(60px + env(safe-area-inset-bottom, 0px));
+  height: calc(58px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -362,7 +379,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   color: #64748b;
   font-size: 11px;
   font-weight: 500;
@@ -376,10 +393,10 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
-  min-height: 30px;
+  min-width: 42px;
+  min-height: 28px;
   border-radius: 999px;
-  padding: 4px 16px;
+  padding: 3px 10px;
   background: transparent;
   color: #64748b;
 }
@@ -428,9 +445,9 @@ button:disabled {
 
 .panel {
   border: 1px solid rgba(226, 233, 226, 0.92);
-  border-radius: 0.9rem;
+  border-radius: 10px;
   background: var(--surface);
-  padding: 12px 14px;
+  padding: 8px 10px;
   box-shadow: 0 0.35rem 1rem rgba(32, 54, 38, 0.045);
 }
 
@@ -501,7 +518,7 @@ button:disabled {
   }
 
   .dashboard {
-    padding: 12px 12px calc(68px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
   }
 
   .brand-small {
@@ -555,6 +572,6 @@ button:disabled {
 
 @media (min-width: 768px) {
   .dashboard {
-    padding: 16px 16px calc(68px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
   }
 }

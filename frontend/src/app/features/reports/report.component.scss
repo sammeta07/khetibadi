@@ -15,9 +15,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid #e3e9e3;
-  border-radius: 0.85rem;
+  border-radius: 10px;
   background: #ffffff;
-  padding: 12px 14px;
+  padding: 8px 10px;
   box-shadow: 0 0.35rem 1rem rgba(32, 54, 38, 0.045);
   overscroll-behavior: contain;
 }
@@ -57,7 +57,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 6px;
 }
 
 .report-filter-fields {
@@ -128,7 +128,8 @@
 
 .report-filter-fields select {
   width: 100%;
-  min-height: 38px;
+  height: 36px;
+  min-height: 36px;
   border: 1px solid #d5dfd5;
   border-radius: 0.55rem;
   background: #fff;
@@ -186,18 +187,18 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .report-action-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
   border: 1.5px solid #d5e2d8;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #f8fbf9;
-  padding: 14px;
+  padding: 8px 10px;
 }
 
 .report-action-card-heading {
@@ -473,6 +474,23 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px;
+
+  span {
+    border-radius: 999px;
+    background: #e8f2ec;
+    padding: 2px 7px;
+    color: #1b4332;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.export-record-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
 
   span {
     border-radius: 999px;

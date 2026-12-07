@@ -140,9 +140,9 @@ describe('ExportDispatchComponent', () => {
     const kpiPills = [...fixture.nativeElement.querySelectorAll('.kpi-pill')] as HTMLElement[];
     expect(kpiPills.map((pill) => pill.querySelector('span')?.textContent?.trim())).toEqual([
       'Available Stock',
-      'Total Dispatched',
-      'Received Amount',
-      'Pending Payment',
+      'Total',
+      'Received',
+      'Pending',
     ]);
     expect(kpiPills[0].querySelector('.kpi-weight')?.textContent?.trim()).toBe('150 kg');
     expect(kpiPills[0].querySelectorAll(':scope > *')).toHaveLength(2);

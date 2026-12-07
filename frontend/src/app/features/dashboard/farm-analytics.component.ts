@@ -271,45 +271,15 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
       .sort((first, second) => (second.collected + second.due) - (first.collected + first.due))
       .slice(0, 8);
   });
-  protected readonly buyerChartData = computed<ChartData<'bar'>>(() => ({
-    labels: this.buyerSummary().map((buyer) => buyer.name),
-    datasets: [
-      {
-        label: 'Paid',
-        data: this.buyerSummary().map((buyer) => buyer.collected),
-        backgroundColor: '#16A34A',
-        borderRadius: 3,
-        stack: 'payment',
-      },
-      {
-        label: 'Pending Due',
-        data: this.buyerSummary().map((buyer) => buyer.due),
-        backgroundColor: '#E11D48',
-        borderRadius: 3,
-        stack: 'payment',
-      },
-    ],
-  }));
-  protected readonly buyerChartOptions = computed<ChartOptions<'bar'>>(() => ({
-    indexAxis: 'y',
-    plugins: {
-      legend: { position: 'bottom', labels: { boxWidth: 9, boxHeight: 9, usePointStyle: true, font: { size: 11 } } },
-      tooltip: {
-        callbacks: {
-          label: (context) => `${context.dataset.label}: ${this.formatMoney(this.numericValue(context.parsed.x))}`,
-        },
-      },
-    },
-    scales: {
-      x: {
-        stacked: true,
-        beginAtZero: true,
-        grid: { color: '#EEF2EF' },
-        ticks: { color: CHART_COLORS.slate, font: { size: 11 }, callback: (value) => this.compactMoney(Number(value)) },
-      },
-      y: { stacked: true, grid: { display: false }, ticks: { color: CHART_COLORS.slate, font: { size: 11 } } },
-    },
-  }));
+  protected buyerPaidPercent(buyer: BuyerSummary): number {
+    const total = buyer.collected + buyer.due;
+    return total > 0 ? (buyer.collected / total) * 100 : 0;
+  }
+
+  protected buyerDuePercent(buyer: BuyerSummary): number {
+    const total = buyer.collected + buyer.due;
+    return total > 0 ? (buyer.due / total) * 100 : 0;
+  }
   protected readonly yieldChartData = computed<ChartData<'bar'>>(() => {
     const expected = new Map<string, number>();
     const cropNames = new Map<string, string>();

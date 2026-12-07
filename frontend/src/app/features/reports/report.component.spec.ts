@@ -5,9 +5,10 @@ import { AppUser, Farm } from '../../shared/models/domain.models';
 import { formatDateForDisplay, getMonthStartDate, getTodayDate } from '../../shared/utils/local-date.util';
 import { ReportService } from './report.service';
 import { ReportComponent } from './report.component';
+import { ExportDispatchService } from '../dashboard/export-dispatch.service';
 
 describe('ReportComponent', () => {
-  it('disables report actions and ignores action handlers when both reports are empty', async () => {
+  it('disables report actions and ignores action handlers when reports are empty', async () => {
     const farm: Farm = { id: '1', farm_name: 'North Farm', location: null, owner_id: '2' };
     const user: AppUser = {
       id: '2',
@@ -32,6 +33,7 @@ describe('ReportComponent', () => {
       providers: [
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
+        { provide: ExportDispatchService, useValue: { getExportDispatches: vi.fn().mockResolvedValue([]) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -50,7 +52,7 @@ describe('ReportComponent', () => {
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.report-card-actions button'),
     );
-    expect(buttons).toHaveLength(6);
+    expect(buttons).toHaveLength(9);
     expect(buttons.every((button) => button.disabled)).toBe(true);
 
     await fixture.componentInstance['downloadReport']('plantation');
@@ -112,6 +114,39 @@ describe('ReportComponent', () => {
         }],
       }),
     };
+    const exportDispatchService = {
+      getExportDispatches: vi.fn().mockResolvedValue([{
+        id: 'dispatch-1',
+        farm_id: farm.id,
+        buyer_id: null,
+        dispatch_date: toDate,
+        company_name: 'Lulu Mall And Fruits',
+        location: 'Durg',
+        contact_person: 'Ravi',
+        contact_mobile: null,
+        total_boxes: 10,
+        total_weight_kg: 50,
+        total_amount: 2500,
+        amount_received: 1500,
+        payment_status: 'PARTIAL',
+        notes: null,
+        created_by: user.id,
+        created_at: `${toDate}T12:00:00Z`,
+        items: [{
+          id: 'dispatch-item-1',
+          dispatch_id: 'dispatch-1',
+          harvest_batch_id: null,
+          chunk_id: null,
+          crop_name: 'Jaam',
+          grade_name: 'Grade A',
+          boxes_sold: 10,
+          weight_kg: 50,
+          rate_per_kg: 50,
+          line_amount: 2500,
+          chunk_code: 'C1',
+        }],
+      }]),
+    };
     const authState = new AuthStateService();
     authState.setUser(user);
     authState.setActiveFarmId(farm.id);
@@ -121,6 +156,7 @@ describe('ReportComponent', () => {
       providers: [
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
+        { provide: ExportDispatchService, useValue: exportDispatchService },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -149,7 +185,7 @@ describe('ReportComponent', () => {
     expect(dateInputs.every((input) => input.disabled)).toBe(true);
     expect(Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.report-count-badge'),
-    ).map((badge) => badge.textContent?.trim())).toEqual(['1 entries', '1 entries']);
+    ).map((badge) => badge.textContent?.trim())).toEqual(['1 entries', '1 entries', '1 entries']);
 
     component['openReportViewer']('fertilizer');
     fixture.detectChanges();
@@ -165,5 +201,11 @@ describe('ReportComponent', () => {
     expect(component['activeReport']()).toBe('fertilizer');
     backdrop?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(component['activeReport']()).toBeNull();
+
+    component['openReportViewer']('exports');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.export-record-card')?.textContent)
+      .toContain('Lulu Mall And Fruits');
+    expect(exportDispatchService.getExportDispatches).toHaveBeenCalledWith(farm.id);
   });
 });

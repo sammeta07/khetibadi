@@ -1,20 +1,14 @@
 <section class="analytics-view" aria-label="Farm analytics dashboard">
-  <header class="analytics-toolbar">
-    <div>
-      <h2>Farm Analytics</h2>
-      <p>Harvest, sales, collections and farm activity</p>
-    </div>
-    <div class="range-filter" role="group" aria-label="Analytics date range">
-      @for (option of rangeOptions; track option.value) {
-        <button
-          type="button"
-          [class.active]="selectedRange() === option.value"
-          [attr.aria-pressed]="selectedRange() === option.value"
-          (click)="selectRange(option.value)"
-        >{{ option.label }}</button>
-      }
-    </div>
-  </header>
+  <div class="range-filter" role="group" aria-label="Analytics date range">
+    @for (option of rangeOptions; track option.value) {
+      <button
+        type="button"
+        [class.active]="selectedRange() === option.value"
+        [attr.aria-pressed]="selectedRange() === option.value"
+        (click)="selectRange(option.value)"
+      >{{ option.label }}</button>
+    }
+  </div>
 
   @if (errorMessage()) {
     <div class="analytics-error" role="alert">
@@ -29,19 +23,16 @@
       <strong>{{ totalRevenue() | currency:'INR':'symbol':'1.2-2' }}</strong>
     </article>
     <article class="analytics-kpi">
-      <span>Collection Rate</span>
-      <strong>{{ collectionRate() | number:'1.0-1' }}%</strong>
-      <small>{{ totalReceived() | currency:'INR':'symbol':'1.0-2' }} collected</small>
+      <span>Collected</span>
+      <strong>{{ totalReceived() | currency:'INR':'symbol':'1.2-2' }}</strong>
     </article>
     <article class="analytics-kpi">
       <span>Total Harvested</span>
       <strong>{{ harvestedBoxes() | number }} Boxes</strong>
-      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg packed</small>
     </article>
     <article class="analytics-kpi">
       <span>Active Plantations</span>
       <strong>{{ activePlantCount() | number }}</strong>
-      <small>plants / trees</small>
     </article>
   </div>
 
@@ -88,10 +79,14 @@
             <ul class="grade-legend">
               @for (grade of gradeSummary(); track grade.name) {
                 <li>
-                  <span class="legend-swatch" [style.background]="grade.color"></span>
-                  <span class="legend-name">{{ grade.name }}</span>
+                  <span class="legend-description">
+                    <span class="legend-swatch" [style.background]="grade.color"></span>
+                    <span class="legend-copy">
+                      <span class="legend-name">{{ grade.name }}</span>
+                      <small>{{ grade.share | number:'1.0-1' }}%</small>
+                    </span>
+                  </span>
                   <strong>{{ grade.boxes | number }}</strong>
-                  <small>{{ grade.share | number:'1.0-1' }}%</small>
                 </li>
               }
             </ul>
@@ -123,7 +118,27 @@
           </div>
         </header>
         @if (hasBuyerData) {
-          <app-analytics-chart type="bar" [data]="buyerChartData()" [options]="buyerChartOptions()" [height]="195" />
+          <div class="buyer-summary-list">
+            @for (buyer of buyerSummary(); track buyer.name) {
+              <article class="buyer-summary-row">
+                <div class="buyer-summary-heading">
+                  <strong class="buyer-name" [title]="buyer.name">{{ buyer.name }}</strong>
+                  <div class="buyer-summary-payments">
+                    <span><b>Paid</b> {{ buyer.collected | currency:'INR':'symbol':'1.2-2' }}</span>
+                    <span><b>Pending Due</b> {{ buyer.due | currency:'INR':'symbol':'1.2-2' }}</span>
+                  </div>
+                </div>
+                <div
+                  class="buyer-payment-bar"
+                  role="img"
+                  [attr.aria-label]="buyer.name + ': Paid ' + (buyer.collected | currency:'INR':'symbol':'1.2-2') + ', Pending Due ' + (buyer.due | currency:'INR':'symbol':'1.2-2')"
+                >
+                  <span class="buyer-payment-paid" [style.width.%]="buyerPaidPercent(buyer)"></span>
+                  <span class="buyer-payment-due" [style.width.%]="buyerDuePercent(buyer)"></span>
+                </div>
+              </article>
+            }
+          </div>
         } @else {
           <div class="chart-empty">No buyer dispatches for this period.</div>
         }

@@ -52,10 +52,28 @@ async function loadMyPendingInvitations(context) {
   return result.rows;
 }
 
+async function loadMyReceivedInvitations(context) {
+  const user = requireAuth(context);
+  if (!user.email) {
+    return [];
+  }
+  const result = await pool.query(
+    `${invitationSelect}
+     WHERE LOWER(TRIM(i.invitee_email)) = LOWER(TRIM($1))
+       AND i.status IN ('PENDING', 'ACCEPTED', 'REJECTED')
+     ORDER BY CASE WHEN i.status = 'PENDING' THEN 0 ELSE 1 END,
+              COALESCE(i.responded_at, i.created_at) DESC,
+              i.created_at DESC, i.id DESC`,
+    [user.email],
+  );
+  return result.rows;
+}
+
 export const invitationResolvers = {
   Query: {
     myFarmInvitations: async (_, __, context) => loadMyPendingInvitations(context),
     myPendingInvitations: async (_, __, context) => loadMyPendingInvitations(context),
+    myReceivedInvitations: async (_, __, context) => loadMyReceivedInvitations(context),
 
     mySentInvitations: async (_, __, context) => {
       const user = requireAuth(context);

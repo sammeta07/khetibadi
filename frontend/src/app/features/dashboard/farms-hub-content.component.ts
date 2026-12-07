@@ -8,7 +8,7 @@ import { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { FarmsHubComponent } from './dashboard.component';
 
-type FarmsHubTab = 'owned' | 'managed' | 'invitations';
+type FarmsHubTab = 'owned' | 'invitations';
 
 @Component({
   selector: 'app-farms-hub-content',
@@ -22,7 +22,7 @@ export class FarmsHubContentComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly hub = inject(FarmsHubComponent);
 
-  protected readonly activeTab = signal<FarmsHubTab>('managed');
+  protected readonly activeTab = signal<FarmsHubTab>('owned');
   protected readonly loading = this.hub.loading;
 
   protected get invitationAction(): FarmsHubComponent['invitationAction'] {
@@ -43,8 +43,16 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.ownedFarms;
   }
 
-  protected get managedFarms(): Farm[] {
-    return this.hub.managedFarms;
+  protected get allFarms(): Farm[] {
+    return this.hub.allFarms;
+  }
+
+  protected isFarmOwner(farm: Farm): boolean {
+    return this.hub.isFarmOwner(farm);
+  }
+
+  protected get receivedInvitations(): FarmInvitation[] {
+    return this.hub.receivedInvitations;
   }
 
   protected get pendingInvitations(): FarmInvitation[] {
@@ -55,7 +63,7 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.sentInvitations;
   }
 
-  protected get invitationSubTab(): 'all' | 'received' | 'sent' {
+  protected get invitationSubTab(): 'received' | 'sent' {
     return this.hub.invitationSubTab;
   }
 
@@ -79,7 +87,7 @@ export class FarmsHubContentComponent implements OnInit {
     this.hub.openFarm(farm);
   }
 
-  protected selectInvitationSubTab(tab: 'all' | 'received' | 'sent'): void {
+  protected selectInvitationSubTab(tab: 'received' | 'sent'): void {
     this.hub.selectInvitationSubTab(tab);
   }
 

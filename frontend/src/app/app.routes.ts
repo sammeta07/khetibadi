@@ -8,8 +8,8 @@ export const appRoutes: Routes = [
     loadComponent: () =>
       import('./features/auth/login/login.component').then((module) => module.LoginComponent),
   },
-  { path: 'owner/register', redirectTo: 'farms/managed' },
-  { path: 'owner/manage', redirectTo: 'farms/managed' },
+  { path: 'owner/register', redirectTo: 'farms/my-farms' },
+  { path: 'owner/manage', redirectTo: 'farms/my-farms' },
   {
     path: 'farms',
     canActivate: [signedInGuard],
@@ -17,7 +17,8 @@ export const appRoutes: Routes = [
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((module) => module.FarmsHubComponent),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'managed' },
+      { path: '', pathMatch: 'full', redirectTo: 'my-farms' },
+      { path: 'managed', pathMatch: 'full', redirectTo: 'my-farms' },
       {
         path: 'my-farms',
         data: { hubTab: 'owned' },
@@ -111,7 +112,7 @@ export const appRoutes: Routes = [
       },
     ],
   },
-  { path: 'dashboard', pathMatch: 'full', redirectTo: 'farms/managed' },
+  { path: 'dashboard', pathMatch: 'full', redirectTo: 'farms/my-farms' },
   {
     path: 'entries',
     canActivate: [signedInGuard],
@@ -124,6 +125,6 @@ export const appRoutes: Routes = [
     loadComponent: () =>
       import('./features/reports/report.component').then((module) => module.ReportComponent),
   },
-  { path: '', pathMatch: 'full', redirectTo: 'farms/managed' },
-  { path: '**', redirectTo: '/farms/managed' },
+  { path: '', pathMatch: 'full', redirectTo: 'farms/my-farms' },
+  { path: '**', redirectTo: '/farms/my-farms' },
 ];

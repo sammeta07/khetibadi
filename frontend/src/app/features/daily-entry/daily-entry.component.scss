@@ -14,9 +14,9 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #e3e9e3;
-  border-radius: 0.85rem;
+  border-radius: 10px;
   background: #fff;
-  padding: 12px 14px;
+  padding: 8px 10px;
   box-shadow: 0 0.35rem 1rem rgba(32, 54, 38, 0.045);
 }
 
@@ -39,7 +39,7 @@
   flex: 1 1 0%;
   flex-direction: column;
   overflow: hidden;
-  gap: 12px;
+  gap: 6px;
 }
 
 .compact-label {
@@ -53,11 +53,12 @@
 
 .entry-date-trigger {
   position: relative;
-  min-height: 38px;
+  height: 36px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   border: 1px solid #d5dfd5;
   border-radius: 0.55rem;
   padding: 0.35rem 0.6rem;
@@ -109,7 +110,7 @@
   flex-direction: column;
   overflow: hidden;
   margin: 0;
-  padding: 0.45rem;
+  padding: 6px;
   border: 1px solid #e6ede6;
   border-radius: 0.7rem;
   background: #fbfdfb;
@@ -244,7 +245,7 @@
   box-sizing: border-box;
   flex: 0 0 auto;
   min-width: 84px;
-  height: 34px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -317,7 +318,8 @@
   gap: 5px;
   border: 1px solid #dce5dc;
   border-radius: 0.55rem;
-  padding: 6px;
+  min-height: 36px;
+  padding: 7px 10px;
   background: #ffffff;
   transition: border-color 0.12s ease, background 0.12s ease;
 
@@ -398,15 +400,16 @@
 
 @media (max-width: 767px) {
   .daily-entry-panel {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .entry-form {
-    gap: 16px;
+    gap: 6px;
   }
 
   .entry-date-trigger {
-    min-height: 42px;
+    height: 36px;
+    min-height: 36px;
     border-radius: 10px;
   }
 
@@ -432,15 +435,16 @@
   }
 
   .fertilizer-list {
-    gap: 10px;
+    gap: 6px;
   }
 
   .fertilizer-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    gap: 4px;
     border-color: #e2e8f0;
     border-radius: 10px;
-    padding: 12px;
+    min-height: 36px;
+    padding: 7px 10px;
   }
 
   .fertilizer-select {
@@ -454,8 +458,8 @@
   }
 
   .button-wide {
-    min-height: 46px;
-    border-radius: 12px;
+    min-height: 36px;
+    border-radius: 8px;
     margin-top: auto;
   }
 }

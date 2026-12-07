@@ -29,3 +29,35 @@ test('mySentInvitations returns all invitation statuses owned by the authenticat
     pool.query = originalQuery;
   }
 });
+
+test('myReceivedInvitations returns pending and response history with pending first', async () => {
+  const originalQuery = pool.query;
+  const invitations = [
+    { id: 13, status: 'PENDING' },
+    { id: 12, status: 'ACCEPTED' },
+    { id: 11, status: 'REJECTED' },
+  ];
+  let query = '';
+  let values;
+  pool.query = async (sql, params) => {
+    query = sql;
+    values = params;
+    return { rows: invitations };
+  };
+
+  try {
+    const result = await invitationResolvers.Query.myReceivedInvitations(
+      null,
+      {},
+      { user: { id: 9, email: '  user@example.com ' } },
+    );
+
+    assert.deepEqual(result, invitations);
+    assert.deepEqual(values, ['  user@example.com ']);
+    assert.match(query, /i\.status IN \('PENDING', 'ACCEPTED', 'REJECTED'\)/);
+    assert.match(query, /CASE WHEN i\.status = 'PENDING' THEN 0 ELSE 1 END/);
+    assert.match(query, /COALESCE\(i\.responded_at, i\.created_at\) DESC/);
+  } finally {
+    pool.query = originalQuery;
+  }
+});

@@ -89,10 +89,50 @@
             <legend class="choice-heading">
               <span>Fertilizers used</span>
               <span class="header-line" aria-hidden="true"></span>
+              <div class="chunk-header-actions">
+                <div class="chunk-sort-controls" role="group" aria-label="Sort fertilizers">
+                  <button
+                    type="button"
+                    title="Default Order"
+                    aria-label="Default Order"
+                    [attr.aria-pressed]="fertilizerSortOrder() === 'default'"
+                    [class.active]="fertilizerSortOrder() === 'default'"
+                    (click)="setFertilizerSortOrder('default')"
+                  >Default</button>
+                  <button
+                    type="button"
+                    title="Sort A to Z"
+                    aria-label="Sort A to Z"
+                    [attr.aria-pressed]="fertilizerSortOrder() === 'asc'"
+                    [class.active]="fertilizerSortOrder() === 'asc'"
+                    (click)="setFertilizerSortOrder('asc')"
+                  >A-Z</button>
+                  <button
+                    type="button"
+                    title="Sort Z to A"
+                    aria-label="Sort Z to A"
+                    [attr.aria-pressed]="fertilizerSortOrder() === 'desc'"
+                    [class.active]="fertilizerSortOrder() === 'desc'"
+                    (click)="setFertilizerSortOrder('desc')"
+                  >Z-A</button>
+                </div>
+                <label class="select-all-toggle">
+                  <input
+                    #fertilizerSelectAll
+                    type="checkbox"
+                    [checked]="allFertilizersSelected()"
+                    [indeterminate]="someFertilizersSelected()"
+                    [disabled]="!selectableFertilizerControls().length"
+                    aria-label="Select all fertilizers"
+                    (change)="toggleAllFertilizers()"
+                  />
+                  <span>All</span>
+                </label>
+              </div>
             </legend>
             @if (fertilizerControls().length) {
               <div class="fertilizer-list">
-                @for (control of fertilizerControls(); track control.fertilizer.id) {
+                @for (control of sortedFertilizerControls(); track control.fertilizer.id) {
                   <div
                     class="fertilizer-row"
                     [class.selected]="control.selected.value"

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, signal, untracked, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -32,6 +32,7 @@ type ChunkSortOrder = 'default' | 'asc' | 'desc';
   styleUrl: './daily-entry.component.scss',
 })
 export class DailyEntryComponent {
+  @ViewChild('fertilizerSelectAll') private fertilizerSelectAll?: ElementRef<HTMLInputElement>;
   private readonly entryService = inject(DailyEntryService);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
@@ -72,6 +73,20 @@ export class DailyEntryComponent {
   });
   protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
   protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
+  protected readonly fertilizerSortOrder = signal<ChunkSortOrder>('default');
+  protected readonly sortedFertilizerControls = computed(() => {
+    const controls = this.fertilizerControls();
+    const order = this.fertilizerSortOrder();
+    if (order === 'default') {
+      return controls;
+    }
+
+    const compareFertilizers = (a: FertilizerControl, b: FertilizerControl): number =>
+      a.fertilizer.name.localeCompare(b.fertilizer.name, undefined, { sensitivity: 'base' });
+    return [...controls].sort(order === 'asc'
+      ? compareFertilizers
+      : (a, b) => compareFertilizers(b, a));
+  });
   protected readonly selectableFertilizerControls = computed(() =>
     this.fertilizerControls().filter((control) => control.fertilizer.is_active),
   );
@@ -165,6 +180,7 @@ export class DailyEntryComponent {
 
   protected onFertilizerChange(): void {
     this.formRevision.update((revision) => revision + 1);
+    this.syncFertilizerSelectAllIndeterminate();
   }
 
   protected allChunksSelected(): boolean {
@@ -182,8 +198,30 @@ export class DailyEntryComponent {
     this.refreshFormState();
   }
 
+  protected allFertilizersSelected(): boolean {
+    const controls = this.selectableFertilizerControls();
+    return controls.length > 0 && controls.every((control) => control.selected.value);
+  }
+
+  protected someFertilizersSelected(): boolean {
+    const controls = this.selectableFertilizerControls();
+    return controls.some((control) => control.selected.value) && !this.allFertilizersSelected();
+  }
+
+  protected toggleAllFertilizers(): void {
+    const selected = !this.allFertilizersSelected();
+    for (const control of this.selectableFertilizerControls()) {
+      control.selected.setValue(selected);
+    }
+    this.onFertilizerChange();
+  }
+
   protected setChunkSortOrder(order: ChunkSortOrder): void {
     this.chunkSortOrder.set(order);
+  }
+
+  protected setFertilizerSortOrder(order: ChunkSortOrder): void {
+    this.fertilizerSortOrder.set(order);
   }
 
   protected refreshFormState(): void {
@@ -260,5 +298,13 @@ export class DailyEntryComponent {
       }, { nonNullable: true }),
     })));
     this.formRevision.update((revision) => revision + 1);
+    this.syncFertilizerSelectAllIndeterminate();
+  }
+
+  private syncFertilizerSelectAllIndeterminate(): void {
+    const checkbox = this.fertilizerSelectAll?.nativeElement;
+    if (checkbox) {
+      checkbox.indeterminate = this.someFertilizersSelected();
+    }
   }
 }

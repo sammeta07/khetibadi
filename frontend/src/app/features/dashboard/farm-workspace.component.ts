@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { Fertilizer, Farm, Plot } from '../../shared/models/domain.models';
-import { formatDateForDisplay } from '../../shared/utils/local-date.util';
+import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 import {
@@ -15,6 +15,8 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
+const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'reports', 'exports']);
+
 @Component({
   selector: 'app-farm-workspace',
   standalone: true,
@@ -43,8 +45,8 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly plantations = signal<ChunkPlantation[]>([]);
   public readonly loading = signal(true);
   public readonly busy = signal(false);
-  public readonly chunkStatusChangingId = signal<string | null>(null);
-  public readonly chunkStatusTargetDisabled = signal<boolean | null>(null);
+  public readonly chunkStatusChangingIds = signal<ReadonlySet<string>>(new Set());
+  public readonly fertilizerStatusChangingIds = signal<ReadonlySet<string>>(new Set());
   public readonly errorMessage = signal('');
   public readonly chunkCodes = signal('');
   public readonly fertilizerName = signal('');
@@ -120,6 +122,14 @@ export class FarmWorkspaceComponent implements OnInit {
     this.farmSwitcherOpen.set(false);
   }
 
+  public get showWorkspaceTabs(): boolean {
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    return segments.length === 3 &&
+      segments[0] === 'farms' &&
+      normalizeFarmId(segments[1]) !== null &&
+      WORKSPACE_SECTIONS.has(segments[2]);
+  }
+
   public navigateToDashboard(): void {
     void this.router.navigate(['/farms', 'managed']);
   }
@@ -170,7 +180,7 @@ export class FarmWorkspaceComponent implements OnInit {
       expectedYieldType: plantation?.expected_yield_type ?? 'FRUIT',
       expectedYieldQty: plantation?.expected_yield_qty ?? 0,
       expectedYieldUnit: plantation?.expected_yield_unit ?? 'kg',
-      plantedDate: plantation?.planted_date ?? '',
+      plantedDate: plantation?.planted_date ?? getTodayDate(),
     });
   }
 
@@ -184,34 +194,41 @@ export class FarmWorkspaceComponent implements OnInit {
       expectedYieldType: 'FRUIT',
       expectedYieldQty: 0,
       expectedYieldUnit: 'kg',
-      plantedDate: '',
+      plantedDate: getTodayDate(),
     });
   }
 
   public async toggleChunkStatus(chunk: Plot, isDisabled: boolean): Promise<void> {
-    if (this.busy()) {
+    if (this.chunkStatusChangingIds().has(chunk.id)) {
       return;
     }
-    this.clearMessages();
-    const previousChunks = this.chunks();
+    const previousDisabled = this.chunks().find((current) => current.id === chunk.id)?.isDisabled ?? chunk.isDisabled;
     this.chunks.update((chunks) =>
       chunks.map((current) =>
         current.id === chunk.id ? { ...current, isDisabled } : current,
       ),
     );
-    this.chunkStatusChangingId.set(chunk.id);
-    this.chunkStatusTargetDisabled.set(isDisabled);
-    this.busy.set(true);
+    this.chunkStatusChangingIds.update((ids) => new Set(ids).add(chunk.id));
     try {
-      await this.workspaceService.toggleChunkStatus(chunk.id, isDisabled);
-      this.notifications.success(isDisabled ? 'Chunk disabled.' : 'Chunk enabled.');
+      const updatedChunk = await this.workspaceService.toggleChunkStatus(chunk.id, isDisabled);
+      this.chunks.update((chunks) =>
+        chunks.map((current) =>
+          current.id === updatedChunk.id ? { ...current, isDisabled: updatedChunk.isDisabled } : current,
+        ),
+      );
     } catch (error) {
-      this.chunks.set(previousChunks);
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this chunk.');
+      this.chunks.update((chunks) =>
+        chunks.map((current) =>
+          current.id === chunk.id ? { ...current, isDisabled: previousDisabled } : current,
+        ),
+      );
+      this.notifications.error(error instanceof Error ? error.message : 'Could not update this chunk.');
     } finally {
-      this.chunkStatusChangingId.set(null);
-      this.chunkStatusTargetDisabled.set(null);
-      this.busy.set(false);
+      this.chunkStatusChangingIds.update((ids) => {
+        const remaining = new Set(ids);
+        remaining.delete(chunk.id);
+        return remaining;
+      });
     }
   }
 
@@ -235,18 +252,49 @@ export class FarmWorkspaceComponent implements OnInit {
     this.busy.set(true);
     try {
       const editingPlantation = this.editingPlantation();
-      if (editingPlantation) {
-        await this.workspaceService.updatePlantation(this.requireValidFarmId(), editingPlantation.id, input);
-      } else {
-        await this.workspaceService.addPlantation(this.requireValidFarmId(), input);
-      }
+      const savedPlantation = editingPlantation
+        ? await this.workspaceService.updatePlantation(this.requireValidFarmId(), editingPlantation.id, input)
+        : await this.workspaceService.addPlantation(this.requireValidFarmId(), input);
+      this.plantations.update((plantations) => {
+        if (editingPlantation) {
+          return plantations.map((plantation) =>
+            plantation.id === savedPlantation.id ? savedPlantation : plantation,
+          );
+        }
+        return [...plantations, savedPlantation];
+      });
       this.closePlantationForm();
-      await this.loadWorkspace();
       this.notifications.success('Plantation saved.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this plantation.');
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  public async deletePlantation(plantation: ChunkPlantation): Promise<void> {
+    const currentPlantations = this.plantations();
+    const index = currentPlantations.findIndex((current) => current.id === plantation.id);
+    if (index < 0) {
+      return;
+    }
+    this.plantations.update((items) => items.filter((item) => item.id !== plantation.id));
+    try {
+      const deleted = await this.workspaceService.deletePlantation(this.requireValidFarmId(), plantation.id);
+      if (!deleted) {
+        throw new Error('Could not delete this plantation.');
+      }
+      this.notifications.success('Plantation deleted.');
+    } catch (error) {
+      this.plantations.update((items) => {
+        if (items.some((item) => item.id === plantation.id)) {
+          return items;
+        }
+        const restored = [...items];
+        restored.splice(Math.min(index, restored.length), 0, plantation);
+        return restored;
+      });
+      this.notifications.error(error instanceof Error ? error.message : 'Could not delete this plantation.');
     }
   }
 
@@ -275,23 +323,44 @@ export class FarmWorkspaceComponent implements OnInit {
     fertilizer: Fertilizer,
     isActive: boolean,
   ): Promise<void> {
-    this.clearMessages();
-    const previousFertilizers = this.fertilizers();
+    if (this.fertilizerStatusChangingIds().has(fertilizer.id)) {
+      return;
+    }
+    const previousIsActive = this.fertilizers().find((current) => current.id === fertilizer.id)?.is_active
+      ?? fertilizer.is_active;
     this.fertilizers.update((fertilizers) =>
       fertilizers.map((current) =>
         current.id === fertilizer.id ? { ...current, is_active: isActive } : current,
       ),
     );
-    this.busy.set(true);
+    this.fertilizerStatusChangingIds.update((ids) => new Set(ids).add(fertilizer.id));
     try {
-      await this.workspaceService.setFertilizerActive(this.requireValidFarmId(), fertilizer.id, isActive);
-      await this.loadWorkspace();
-      this.notifications.success(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
+      const updated = await this.workspaceService.setFertilizerActive(
+        this.requireValidFarmId(),
+        fertilizer.id,
+        isActive,
+      );
+      if (!updated) {
+        throw new Error('Could not update this fertilizer.');
+      }
+      this.fertilizers.update((fertilizers) =>
+        fertilizers.map((current) =>
+          current.id === fertilizer.id ? { ...current, is_active: isActive } : current,
+        ),
+      );
     } catch (error) {
-      this.fertilizers.set(previousFertilizers);
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this fertilizer.');
+      this.fertilizers.update((fertilizers) =>
+        fertilizers.map((current) =>
+          current.id === fertilizer.id ? { ...current, is_active: previousIsActive } : current,
+        ),
+      );
+      this.notifications.error(error instanceof Error ? error.message : 'Could not update this fertilizer.');
     } finally {
-      this.busy.set(false);
+      this.fertilizerStatusChangingIds.update((ids) => {
+        const remaining = new Set(ids);
+        remaining.delete(fertilizer.id);
+        return remaining;
+      });
     }
   }
 

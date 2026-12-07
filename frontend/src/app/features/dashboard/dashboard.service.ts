@@ -6,7 +6,7 @@ import { RegisterFarmInput } from '../farm-setup/farm-setup.models';
 
 interface DashboardData {
   me: AppUser;
-  pendingInvitations: FarmInvitation[];
+  receivedInvitations: FarmInvitation[];
   sentInvitations: FarmInvitation[];
 }
 
@@ -42,7 +42,7 @@ export class DashboardService {
 
   async getDashboardData(onRefresh?: (data: DashboardData) => void): Promise<{
     user: AppUser;
-    pendingInvitations: FarmInvitation[];
+    receivedInvitations: FarmInvitation[];
     sentInvitations: FarmInvitation[];
   }> {
     const result = await this.graphql.request<DashboardData>(`
@@ -54,7 +54,7 @@ export class DashboardService {
           workerFarms { id farm_name location total_area }
           farmMemberships { role farm { id farm_name location total_area } }
         }
-        pendingInvitations: myPendingInvitations {
+        receivedInvitations: myReceivedInvitations {
           id farm_id farm_name location owner_name owner_email owner_mobile
           invited_by_name invitee_email invitee_name role status created_at responded_at
         }
@@ -66,7 +66,7 @@ export class DashboardService {
     `, {}, onRefresh);
     return {
       user: result.me,
-      pendingInvitations: result.pendingInvitations,
+      receivedInvitations: result.receivedInvitations,
       sentInvitations: result.sentInvitations,
     };
   }

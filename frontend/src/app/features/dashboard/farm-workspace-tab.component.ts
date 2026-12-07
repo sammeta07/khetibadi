@@ -11,6 +11,7 @@ import { ExportDispatchComponent } from './export-dispatch.component';
 import { FarmAnalyticsComponent } from './farm-analytics.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
+import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
@@ -32,6 +33,7 @@ type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' |
     FarmAnalyticsComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
+    ConfirmDialogComponent,
     DigitsOnlyDirective,
     NormalizeTextDirective,
     SmartTitleCasePipe,
@@ -60,8 +62,8 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly plantations = this.workspace.plantations;
   readonly loading = this.workspace.loading;
   readonly busy = this.workspace.busy;
-  readonly chunkStatusChangingId = this.workspace.chunkStatusChangingId;
-  readonly chunkStatusTargetDisabled = this.workspace.chunkStatusTargetDisabled;
+  readonly chunkStatusChangingIds = this.workspace.chunkStatusChangingIds;
+  readonly fertilizerStatusChangingIds = this.workspace.fertilizerStatusChangingIds;
   readonly errorMessage = this.workspace.errorMessage;
   readonly chunkCodes = this.workspace.chunkCodes;
   readonly fertilizerName = this.workspace.fertilizerName;
@@ -74,6 +76,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly totalPlants = this.workspace.totalPlants;
   readonly expectedYieldSummary = this.workspace.expectedYieldSummary;
   readonly selectedChunkCode = this.workspace.selectedChunkCode;
+  readonly plantationToDelete = signal<ChunkPlantation | null>(null);
 
   ngOnInit(): void {
     const parentParamMap: Observable<ParamMap | null> = this.route.parent?.paramMap ?? of(null);
@@ -100,11 +103,24 @@ export class FarmWorkspaceTabComponent implements OnInit {
   addChunks = (event: SubmitEvent): Promise<void> => this.workspace.addChunks(event);
   toggleChunkStatus = (chunk: Parameters<FarmWorkspaceComponent['toggleChunkStatus']>[0], isDisabled: boolean): Promise<void> =>
     this.workspace.toggleChunkStatus(chunk, isDisabled);
+  toggleChunkFromCheckbox = (
+    chunk: Parameters<FarmWorkspaceComponent['toggleChunkStatus']>[0],
+    event: Event,
+  ): Promise<void> =>
+    this.toggleChunkStatus(chunk, !(event.target as HTMLInputElement).checked);
   openPlantationForm = (chunkId: string, plantation?: ChunkPlantation): void =>
     this.workspace.openPlantationForm(chunkId, plantation);
+  requestPlantationDelete = (plantation: ChunkPlantation): void => this.plantationToDelete.set(plantation);
+  cancelPlantationDelete = (): void => this.plantationToDelete.set(null);
+  confirmPlantationDelete = (plantation: ChunkPlantation): void => {
+    this.plantationToDelete.set(null);
+    void this.workspace.deletePlantation(plantation);
+  };
   closePlantationForm = (): void => this.workspace.closePlantationForm();
   savePlantation = (): Promise<void> => this.workspace.savePlantation();
   addFertilizer = (event: SubmitEvent): Promise<void> => this.workspace.addFertilizer(event);
   setFertilizerActive = (fertilizer: Fertilizer, isActive: boolean): Promise<void> =>
     this.workspace.setFertilizerActive(fertilizer, isActive);
+  setFertilizerActiveFromCheckbox = (fertilizer: Fertilizer, event: Event): Promise<void> =>
+    this.setFertilizerActive(fertilizer, (event.target as HTMLInputElement).checked);
 }

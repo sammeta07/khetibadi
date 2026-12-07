@@ -40,7 +40,7 @@ describe('DashboardComponent', () => {
     const dashboardService = {
       getDashboardData: vi.fn().mockResolvedValue({
         user,
-        pendingInvitations: [],
+        receivedInvitations: [],
         sentInvitations: [invitation],
       }),
       getFarmCardStats: vi.fn().mockResolvedValue({ chunksCount: 0, activeSupervisorCount: 0 }),
@@ -77,7 +77,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
-    expect(component.invitationSubTab).toBe('all');
+    expect(component.invitationSubTab).toBe('received');
     component['selectInvitationSubTab']('sent');
     fixture.detectChanges();
 
@@ -115,7 +115,7 @@ describe('DashboardComponent', () => {
     const dashboardService = {
       getDashboardData: vi.fn().mockResolvedValue({
         user,
-        pendingInvitations: [],
+        receivedInvitations: [],
         sentInvitations: [],
       }),
       getFarmCardStats: vi.fn().mockResolvedValue({
@@ -185,8 +185,8 @@ describe('DashboardComponent', () => {
     };
     let currentUser: AppUser | null = user;
     let currentToken = 'signed-token';
-    let resolveDashboard!: (value: { user: AppUser; pendingInvitations: []; sentInvitations: [] }) => void;
-    const dashboardResponse = new Promise<{ user: AppUser; pendingInvitations: []; sentInvitations: [] }>((resolve) => {
+    let resolveDashboard!: (value: { user: AppUser; receivedInvitations: []; sentInvitations: [] }) => void;
+    const dashboardResponse = new Promise<{ user: AppUser; receivedInvitations: []; sentInvitations: [] }>((resolve) => {
       resolveDashboard = resolve;
     });
     const dashboardService = {
@@ -230,7 +230,7 @@ describe('DashboardComponent', () => {
 
     currentUser = null;
     currentToken = '';
-    resolveDashboard({ user, pendingInvitations: [], sentInvitations: [] });
+    resolveDashboard({ user, receivedInvitations: [], sentInvitations: [] });
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
 
     expect(authState.setUser).not.toHaveBeenCalled();

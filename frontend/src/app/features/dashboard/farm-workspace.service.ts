@@ -107,38 +107,52 @@ export class FarmWorkspaceService {
     `, { farmId, chunkCodes });
   }
 
-  async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<void> {
-    await this.graphql.request<{ toggleChunkStatus: Pick<Plot, 'id' | 'isDisabled'> }>(`
+  async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<Pick<Plot, 'id' | 'isDisabled'>> {
+    const response = await this.graphql.request<{ toggleChunkStatus: Pick<Plot, 'id' | 'isDisabled'> }>(`
       mutation($chunkId: ID!, $isDisabled: Boolean!) {
         toggleChunkStatus(chunkId: $chunkId, isDisabled: $isDisabled) {
           id isDisabled
         }
       }
     `, { chunkId, isDisabled });
+    return response.toggleChunkStatus;
   }
 
-  async addPlantation(farmId: string, input: PlantationInput): Promise<void> {
-    await this.graphql.request<{ addChunkPlantation: ChunkPlantation }>(`
+  async addPlantation(farmId: string, input: PlantationInput): Promise<ChunkPlantation> {
+    const response = await this.graphql.request<{ addChunkPlantation: ChunkPlantation }>(`
       mutation($farmId: ID!, $input: ChunkPlantationInput!) {
         addChunkPlantation(farmId: $farmId, input: $input) {
-          id
+          id chunk_id farm_id plant_name plant_category plant_count
+          expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
         }
       }
     `, { farmId, input });
+    return response.addChunkPlantation;
   }
 
   async updatePlantation(
     farmId: string,
     plantationId: string,
     input: PlantationInput,
-  ): Promise<void> {
-    await this.graphql.request<{ updateChunkPlantation: ChunkPlantation }>(`
+  ): Promise<ChunkPlantation> {
+    const response = await this.graphql.request<{ updateChunkPlantation: ChunkPlantation }>(`
       mutation($farmId: ID!, $plantationId: ID!, $input: ChunkPlantationInput!) {
         updateChunkPlantation(farmId: $farmId, plantationId: $plantationId, input: $input) {
-          id
+          id chunk_id farm_id plant_name plant_category plant_count
+          expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
         }
       }
     `, { farmId, plantationId, input });
+    return response.updateChunkPlantation;
+  }
+
+  async deletePlantation(farmId: string, plantationId: string): Promise<boolean> {
+    const response = await this.graphql.request<{ deleteChunkPlantation: boolean }>(`
+      mutation($farmId: ID!, $plantationId: ID!) {
+        deleteChunkPlantation(farmId: $farmId, plantationId: $plantationId)
+      }
+    `, { farmId, plantationId });
+    return response.deleteChunkPlantation;
   }
 
   async addFertilizer(farmId: string, name: string, defaultUnit: string): Promise<void> {
@@ -155,11 +169,12 @@ export class FarmWorkspaceService {
     farmId: string,
     fertilizerId: string,
     isActive: boolean,
-  ): Promise<void> {
-    await this.graphql.request<{ setFertilizerActive: boolean }>(`
+  ): Promise<boolean> {
+    const response = await this.graphql.request<{ setFertilizerActive: boolean }>(`
       mutation($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
         setFertilizerActive(farmId: $farmId, fertilizerId: $fertilizerId, isActive: $isActive)
       }
     `, { farmId, fertilizerId, isActive });
+    return response.setFertilizerActive;
   }
 }

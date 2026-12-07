@@ -1,13 +1,15 @@
 <div class="dashboard-page">
-  <header class="dashboard-header">
-    <div class="welcome-copy">
-      <span class="welcome-label">Welcome,</span>
-      <h1>{{ authState.user()?.name | smartTitleCase }}</h1>
-    </div>
-    <button class="button button-primary add-farm-button" type="button" (click)="openAddFarm()">
-      + Add Farm
-    </button>
-  </header>
+  @if (showFarmsHeader) {
+    <header class="dashboard-header">
+      <div class="welcome-copy">
+        <span class="welcome-label">Welcome,</span>
+        <h1>{{ authState.user()?.name | smartTitleCase }}</h1>
+      </div>
+      <button class="button button-primary add-farm-button" type="button" (click)="openAddFarm()">
+        + Add Farm
+      </button>
+    </header>
+  }
 
   <router-outlet />
 </div>

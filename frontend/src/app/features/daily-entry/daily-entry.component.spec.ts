@@ -68,6 +68,65 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-select')[1].classList).toContain('disabled');
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-select input')[1].disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('C2');
+    fixture.componentRef.setInput('farmFertilizers', [
+      { id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true },
+      { id: '23', farm_id: '1', name: 'Potassium', default_unit: 'kg', is_active: true },
+      { id: '24', farm_id: '1', name: 'Calcium Ammonium Nitrate', default_unit: 'kg', is_active: false },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const fertilizerSelectAll = fixture.nativeElement.querySelector(
+      '.fertilizer-choice .select-all-toggle input',
+    ) as HTMLInputElement;
+    const component = fixture.componentInstance;
+    const fertilizerControls = fixture.componentInstance['fertilizerControls']();
+    expect(component['sortedFertilizerControls']().map((control) => control.fertilizer.name)).toEqual([
+      'Urea',
+      'Potassium',
+      'Calcium Ammonium Nitrate',
+    ]);
+    component['setFertilizerSortOrder']('asc');
+    expect(component['sortedFertilizerControls']().map((control) => control.fertilizer.name)).toEqual([
+      'Calcium Ammonium Nitrate',
+      'Potassium',
+      'Urea',
+    ]);
+    component['setFertilizerSortOrder']('desc');
+    expect(component['sortedFertilizerControls']().map((control) => control.fertilizer.name)).toEqual([
+      'Urea',
+      'Potassium',
+      'Calcium Ammonium Nitrate',
+    ]);
+    component['setFertilizerSortOrder']('default');
+    expect(fertilizerSelectAll.checked).toBe(false);
+    expect(fertilizerSelectAll.indeterminate).toBe(false);
+    fertilizerControls[0].selected.setValue(true);
+    fixture.componentInstance['onFertilizerChange']();
+    fixture.detectChanges();
+    component['setFertilizerSortOrder']('asc');
+    expect(component['sortedFertilizerControls']().find(
+      (control) => control.fertilizer.id === '21',
+    )?.selected.value).toBe(true);
+    component['setFertilizerSortOrder']('default');
+    fixture.detectChanges();
+    expect(fixture.componentInstance['someFertilizersSelected']()).toBe(true);
+    expect(fertilizerSelectAll.checked).toBe(false);
+    expect(fertilizerSelectAll.indeterminate).toBe(true);
+    fertilizerSelectAll.click();
+    fixture.detectChanges();
+    expect(fertilizerControls[0].selected.value).toBe(true);
+    expect(fertilizerControls[1].selected.value).toBe(true);
+    expect(fertilizerControls[2].selected.value).toBe(false);
+    expect(fertilizerSelectAll.checked).toBe(true);
+    expect(fertilizerSelectAll.indeterminate).toBe(false);
+    fertilizerSelectAll.click();
+    fixture.detectChanges();
+    expect(fertilizerControls[0].selected.value).toBe(false);
+    expect(fertilizerControls[1].selected.value).toBe(false);
+    expect(fertilizerControls[2].selected.value).toBe(false);
+    fixture.componentRef.setInput('farmFertilizers', masterData.fertilizers);
+    fixture.detectChanges();
     fixture.componentInstance['toggleAllChunks']();
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(true);
     expect(fixture.componentInstance['plotSelection']()['13'].value).toBe(false);
@@ -131,7 +190,6 @@ describe('DailyEntryComponent', () => {
       { id: '33', farm_id: '1', plot_code: 'C3', is_active: true, isDisabled: true },
     ];
     fixture.componentInstance['applyMasterData']({ ...masterData, plots: savedPlots });
-    const component = fixture.componentInstance;
     expect(component['sortedPlots']().map((plot) => plot.plot_code)).toEqual(['C2', 'C10', 'C1', 'C3']);
 
     component['setChunkSortOrder']('asc');

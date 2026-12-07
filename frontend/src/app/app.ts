@@ -86,6 +86,21 @@ export class App implements OnInit, OnDestroy {
     return normalizeFarmId(path.split('/')[2]) !== null;
   }
 
+  protected get isCoreWorkspaceRoute(): boolean {
+    return this.isWorkspaceRoute && !this.isFarmSectionRoute('workers') &&
+      !this.isFarmSectionRoute('analytics');
+  }
+
+  protected activeFarmLink(section: string): string[] {
+    const farm = this.authState.activeFarm();
+    return farm ? ['/farms', farm.id, section] : ['/farms', 'my-farms'];
+  }
+
+  protected isFarmSectionRoute(section: string): boolean {
+    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+    return path.endsWith(`/${section}`);
+  }
+
   protected get isLoginRoute(): boolean {
     const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
     return path === '/login';
@@ -101,7 +116,8 @@ export class App implements OnInit, OnDestroy {
     const isHomeRoute = normalizedPath === '/' ||
       normalizedPath === '/login' ||
       normalizedPath === '/farms' ||
-      normalizedPath === '/farms/managed';
+      normalizedPath === '/farms/managed' ||
+      normalizedPath === '/farms/my-farms';
 
     if (isHomeRoute) {
       void CapacitorApp.exitApp().catch((error: unknown) => {
@@ -116,7 +132,7 @@ export class App implements OnInit, OnDestroy {
     }
 
     void this.router.navigateByUrl(
-      this.authState.isAuthenticatedSessionReady() ? '/farms/managed' : '/login',
+      this.authState.isAuthenticatedSessionReady() ? '/farms/my-farms' : '/login',
     );
   }
 
@@ -165,7 +181,7 @@ export class App implements OnInit, OnDestroy {
       }
       this.authState.markAuthenticatedSessionReady();
       if (this.router.url.startsWith('/login') || this.router.url === '/') {
-        await this.router.navigate(['/farms', 'managed'], {
+        await this.router.navigate(['/farms', 'my-farms'], {
           queryParams: this.router.parseUrl(this.router.url).queryParams,
         });
       }

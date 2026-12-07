@@ -37,15 +37,15 @@
       <div class="workspace-message error-message" role="alert">{{ errorMessage() }}</div>
     }
 
-    <nav class="workspace-tabs context-chips" aria-label="Farm workspace sections">
-      <a class="context-chip" routerLink="entry" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Entry</a>
-      <a class="context-chip" routerLink="chunks" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chunks</a>
-      <a class="context-chip" routerLink="fertilizers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Fertilizers</a>
-      <a class="context-chip" routerLink="reports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Reports</a>
-      <a class="context-chip" routerLink="exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Exports</a>
-      <a class="context-chip" routerLink="workers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Workers</a>
-      <a class="context-chip" routerLink="analytics" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Analytics</a>
-    </nav>
+    @if (showWorkspaceTabs) {
+      <nav class="workspace-tabs context-chips" aria-label="Farm workspace sections">
+        <a class="context-chip" routerLink="entry" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Entry</a>
+        <a class="context-chip" routerLink="chunks" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chunks</a>
+        <a class="context-chip" routerLink="fertilizers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Fertilizers</a>
+        <a class="context-chip" routerLink="reports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Reports</a>
+        <a class="context-chip" routerLink="exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Exports</a>
+      </nav>
+    }
   }
 
   <router-outlet />
