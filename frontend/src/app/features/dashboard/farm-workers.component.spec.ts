@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { FarmWorker, FarmWorkersService, WorkerAttendance } from './farm-workers.service';
+import {
+  FarmWorker,
+  FarmWorkersService,
+  WorkerAttendance,
+  WorkerAttendanceRecord,
+} from './farm-workers.service';
 import { FarmWorkersComponent } from './farm-workers.component';
 
 describe('FarmWorkersComponent', () => {
@@ -16,10 +21,14 @@ describe('FarmWorkersComponent', () => {
     createdAt: '2026-12-07T10:00:00Z',
   };
 
-  async function createComponent(markAttendance: () => Promise<WorkerAttendance>) {
+  async function createComponent(
+    markAttendance: () => Promise<WorkerAttendance>,
+    monthlyAttendance: WorkerAttendanceRecord[] = [],
+  ) {
     const workersService = {
       getFarmWorkers: vi.fn().mockResolvedValue([worker]),
       getAttendance: vi.fn().mockResolvedValue([]),
+      getAttendanceMonth: vi.fn().mockResolvedValue(monthlyAttendance),
       getLedger: vi.fn().mockResolvedValue([]),
       markAttendance: vi.fn(markAttendance),
       markAllPresent: vi.fn().mockResolvedValue([]),
@@ -69,6 +78,61 @@ describe('FarmWorkersComponent', () => {
     resolveAttendance(saved);
     await saving;
     expect(component.attendanceFor(worker.id)?.id).toBe('saved-attendance-id');
+  });
+
+  it('loads the monthly register and optimistically updates its summary and due KPI', async () => {
+    let resolveAttendance!: (value: WorkerAttendance) => void;
+    const pending = new Promise<WorkerAttendance>((resolve) => {
+      resolveAttendance = resolve;
+    });
+    const { fixture, workersService } = await createComponent(() => pending);
+    const component = fixture.componentInstance;
+    component.selectedMonth.set('2026-12');
+    const date = component.todayDate;
+    workersService.getAttendanceMonth.mockResolvedValue([{
+      id: 'existing-month-row',
+      workerId: worker.id,
+      date,
+      status: 'HALF_DAY',
+      wageEarned: 175,
+    }]);
+    component.ledger.set([{
+      workerId: worker.id,
+      name: worker.name,
+      mobile: null,
+      roleTag: worker.roleTag,
+      paymentCycle: 'WEEKLY',
+      earned: 175,
+      paid: 0,
+      due: 175,
+    }]);
+
+    await component.loadAttendanceMonth();
+    expect(component.registerDays()[0]).toEqual({
+      date: '2026-12-01',
+      number: '01',
+      name: 'Tue',
+      isSunday: false,
+    });
+    expect(component.registerDays()).toHaveLength(31);
+    expect(component.registerMonthSummary(worker.id)).toBe('0P • 1H • 0A');
+
+    const saving = component.cycleRegisterAttendance(worker, date);
+    expect(component.registerAttendanceFor(worker.id, date)?.status).toBe('ABSENT');
+    expect(component.registerMonthSummary(worker.id)).toBe('0P • 0H • 1A');
+    expect(component.todaysWage()).toBe(0);
+    expect(component.pendingDue()).toBe(0);
+
+    resolveAttendance({
+      id: 'saved-month-row',
+      farmId: '24',
+      workerId: worker.id,
+      date,
+      status: 'ABSENT',
+      wageEarned: 0,
+      note: null,
+    });
+    await saving;
   });
 
   it('reverts only the failed worker attendance row', async () => {

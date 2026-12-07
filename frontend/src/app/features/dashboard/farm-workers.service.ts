@@ -30,6 +30,14 @@ export interface WorkerAttendance {
   note: string | null;
 }
 
+export interface WorkerAttendanceRecord {
+  id: string;
+  workerId: string;
+  date: string;
+  status: WorkerAttendanceStatus;
+  wageEarned: number;
+}
+
 export interface WorkerLedgerEntry {
   workerId: string;
   name: string;
@@ -83,6 +91,17 @@ export class FarmWorkersService {
       }
     `, { farmId, date });
     return response.workerAttendance;
+  }
+
+  async getAttendanceMonth(farmId: string, month: string): Promise<WorkerAttendanceRecord[]> {
+    const response = await this.graphql.request<{ workerAttendanceMonth: WorkerAttendanceRecord[] }>(`
+      query($farmId: ID!, $month: String!) {
+        workerAttendanceMonth(farmId: $farmId, month: $month) {
+          id workerId date status wageEarned
+        }
+      }
+    `, { farmId, month });
+    return response.workerAttendanceMonth;
   }
 
   async getLedger(farmId: string, cycleFilter: WorkerCycleFilter): Promise<WorkerLedgerEntry[]> {

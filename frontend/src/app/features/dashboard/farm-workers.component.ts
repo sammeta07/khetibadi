@@ -10,6 +10,7 @@ import {
   FarmWorker,
   FarmWorkersService,
   WorkerAttendance,
+  WorkerAttendanceRecord,
   WorkerAttendanceStatus,
   WorkerCycleFilter,
   WorkerLedgerEntry,
@@ -19,7 +20,14 @@ import {
   WorkerRoleTag,
 } from './farm-workers.service';
 
-type WorkersSection = 'attendance' | 'ledger' | 'workers';
+type WorkersSection = 'attendance' | 'ledger' | 'workers' | 'register';
+
+interface AttendanceRegisterDay {
+  date: string;
+  number: string;
+  name: string;
+  isSunday: boolean;
+}
 
 @Component({
   selector: 'app-farm-workers',
@@ -44,11 +52,15 @@ export class FarmWorkersComponent implements OnInit {
   readonly ledgerFilter = signal<WorkerCycleFilter>('WEEKLY');
   readonly todayDate = getTodayDate();
   readonly selectedDate = signal(this.todayDate);
+  readonly selectedMonth = signal(this.todayDate.slice(0, 7));
   readonly workers = signal<FarmWorker[]>([]);
   readonly attendance = signal<WorkerAttendance[]>([]);
+  readonly monthAttendance = signal<WorkerAttendanceRecord[]>([]);
+  readonly loadedAttendanceMonth = signal('');
   readonly ledger = signal<WorkerLedgerEntry[]>([]);
   readonly loading = signal(true);
   readonly attendanceLoading = signal(false);
+  readonly monthAttendanceLoading = signal(false);
   readonly markAllSaving = signal(false);
   readonly workerSaving = signal(false);
   readonly paymentSaving = signal(false);
@@ -81,6 +93,33 @@ export class FarmWorkersComponent implements OnInit {
       (entry) => filter === 'ALL' || entry.paymentCycle === filter,
     );
   });
+  readonly registerDays = computed<AttendanceRegisterDay[]>(() => {
+    const [year, month] = this.selectedMonth().split('-').map(Number);
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return Array.from({ length: daysInMonth }, (_, index) => {
+      const dayNumber = index + 1;
+      const date = `${this.selectedMonth()}-${String(dayNumber).padStart(2, '0')}`;
+      const dateValue = new Date(Date.UTC(year, month - 1, dayNumber));
+      return {
+        date,
+        number: String(dayNumber).padStart(2, '0'),
+        name: new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(dateValue),
+        isSunday: dateValue.getUTCDay() === 0,
+      };
+    });
+  });
+  readonly registerAttendanceByWorker = computed(() => {
+    const byWorker = new Map<string, Map<string, WorkerAttendanceRecord>>();
+    for (const row of this.monthAttendance()) {
+      let byDate = byWorker.get(row.workerId);
+      if (!byDate) {
+        byDate = new Map<string, WorkerAttendanceRecord>();
+        byWorker.set(row.workerId, byDate);
+      }
+      byDate.set(row.date, row);
+    }
+    return byWorker;
+  });
 
   readonly workerForm = new FormGroup({
     name: new FormControl('', {
@@ -110,6 +149,105 @@ export class FarmWorkersComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadInitialData();
+  }
+
+  openRegister(): void {
+    this.section.set('register');
+    void this.loadAttendanceMonth();
+  }
+
+  async loadAttendanceMonth(): Promise<void> {
+    const month = this.selectedMonth();
+    if (this.loadedAttendanceMonth() === month || this.monthAttendanceLoading()) {
+      return;
+    }
+    this.monthAttendanceLoading.set(true);
+    this.errorMessage.set('');
+    try {
+      const rows = await this.workersService.getAttendanceMonth(this.farmId, month);
+      if (this.selectedMonth() !== month) {
+        return;
+      }
+      this.monthAttendance.set(rows);
+      this.loadedAttendanceMonth.set(month);
+      if (month === this.todayDate.slice(0, 7)) {
+        this.attendance.update((current) => [
+          ...current.filter((row) => !row.date.startsWith(`${month}-`)),
+          ...rows.map((row) => this.toWorkerAttendance(row)),
+        ]);
+      }
+    } catch (error) {
+      if (this.selectedMonth() === month) {
+        this.errorMessage.set(this.errorText(error, 'Could not load the monthly attendance register.'));
+      }
+    } finally {
+      if (this.selectedMonth() === month) {
+        this.monthAttendanceLoading.set(false);
+      }
+    }
+  }
+
+  changeAttendanceMonth(offset: -1 | 1): void {
+    if (this.monthAttendanceLoading()) {
+      return;
+    }
+    const [year, month] = this.selectedMonth().split('-').map(Number);
+    const nextMonth = new Date(Date.UTC(year, month - 1 + offset, 1));
+    const monthValue = `${nextMonth.getUTCFullYear()}-${String(nextMonth.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (monthValue > this.todayDate.slice(0, 7)) {
+      return;
+    }
+    this.selectedMonth.set(monthValue);
+    this.monthAttendance.set([]);
+    this.loadedAttendanceMonth.set('');
+    void this.loadAttendanceMonth();
+  }
+
+  attendanceMonthLabel(): string {
+    const [year, month] = this.selectedMonth().split('-').map(Number);
+    return new Intl.DateTimeFormat('en', {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, 1)));
+  }
+
+  nextAttendanceMonthDisabled(): boolean {
+    return this.monthAttendanceLoading() || this.selectedMonth() >= this.todayDate.slice(0, 7);
+  }
+
+  isRegisterDateFuture(date: string): boolean {
+    return date > this.todayDate;
+  }
+
+  registerAttendanceFor(workerId: string, date: string): WorkerAttendanceRecord | undefined {
+    return this.registerAttendanceByWorker().get(workerId)?.get(date);
+  }
+
+  registerMonthSummary(workerId: string): string {
+    const records = this.registerAttendanceByWorker().get(workerId)?.values() ?? [];
+    let present = 0;
+    let halfDay = 0;
+    let absent = 0;
+    for (const row of records) {
+      if (row.status === 'PRESENT') present += 1;
+      else if (row.status === 'HALF_DAY') halfDay += 1;
+      else absent += 1;
+    }
+    return `${present}P • ${halfDay}H • ${absent}A`;
+  }
+
+  async cycleRegisterAttendance(worker: FarmWorker, date: string): Promise<void> {
+    if (this.isRegisterDateFuture(date)) {
+      return;
+    }
+    const current = this.registerAttendanceFor(worker.id, date)?.status;
+    const next: WorkerAttendanceStatus = current === 'PRESENT'
+      ? 'HALF_DAY'
+      : current === 'HALF_DAY'
+        ? 'ABSENT'
+        : 'PRESENT';
+    await this.saveAttendance(worker, next, date, true);
   }
 
   async loadInitialData(): Promise<void> {
@@ -153,6 +291,12 @@ export class FarmWorkersComponent implements OnInit {
           ...current.filter((row) => row.date !== date),
           ...rows,
         ]);
+        if (this.loadedAttendanceMonth() === date.slice(0, 7)) {
+          this.monthAttendance.update((current) => [
+            ...current.filter((row) => row.date !== date),
+            ...rows.map((row) => this.toAttendanceRecord(row)),
+          ]);
+        }
       }
     } catch (error) {
       this.errorMessage.set(this.errorText(error, 'Could not load attendance for this date.'));
@@ -162,40 +306,49 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async setAttendance(worker: FarmWorker, status: WorkerAttendanceStatus): Promise<void> {
+    await this.saveAttendance(worker, status, this.selectedDate(), false);
+  }
+
+  private async saveAttendance(
+    worker: FarmWorker,
+    status: WorkerAttendanceStatus,
+    date: string,
+    fromRegister: boolean,
+  ): Promise<void> {
     if (this.attendanceSavingIds().has(worker.id)) {
       return;
     }
-    const date = this.selectedDate();
-    const previous = this.attendanceFor(worker.id);
+    const previousRecord = fromRegister
+      ? this.registerAttendanceFor(worker.id, date)
+      : this.attendance().find((row) => row.workerId === worker.id && row.date === date);
+    const previous = previousRecord
+      ? this.toWorkerAttendance(previousRecord)
+      : undefined;
     const optimistic: WorkerAttendance = {
-      id: this.attendanceFor(worker.id)?.id ?? `optimistic-${worker.id}-${date}`,
+      id: previous?.id ?? `optimistic-${worker.id}-${date}`,
       farmId: this.farmId,
       workerId: worker.id,
       date,
       status,
       wageEarned: status === 'PRESENT' ? worker.dailyWage : status === 'HALF_DAY' ? worker.dailyWage / 2 : 0,
-      note: this.attendanceFor(worker.id)?.note ?? null,
+      note: previous?.note ?? null,
     };
-    this.attendance.update((rows) => [
-      ...rows.filter((row) => !(row.workerId === worker.id && row.date === date)),
-      optimistic,
-    ]);
+    const previousLedgerEntry = this.ledger().find((entry) => entry.workerId === worker.id);
+    this.updateAttendanceRecord(optimistic, worker.id, date);
+    this.applyAttendanceWageChange(
+      worker.id,
+      date,
+      optimistic.wageEarned - (previous?.wageEarned ?? 0),
+    );
     this.addPending(this.attendanceSavingIds, worker.id);
     this.errorMessage.set('');
     try {
       const saved = await this.workersService.markAttendance(this.farmId, worker.id, date, status);
-      if (this.selectedDate() === date) {
-        this.attendance.update((rows) => [
-          ...rows.filter((row) => !(row.workerId === worker.id && row.date === date)),
-          saved,
-        ]);
-      }
+      this.updateAttendanceRecord(saved, worker.id, date);
       await this.refreshLedgerSafely();
     } catch (error) {
-      this.attendance.update((rows) => [
-        ...rows.filter((row) => !(row.workerId === worker.id && row.date === date)),
-        ...(previous ? [previous] : []),
-      ]);
+      this.updateAttendanceRecord(previous, worker.id, date);
+      this.restoreLedgerEntry(worker.id, previousLedgerEntry);
       this.errorMessage.set(this.errorText(error, 'Could not save attendance.'));
     } finally {
       this.removePending(this.attendanceSavingIds, worker.id);
@@ -419,6 +572,90 @@ export class FarmWorkersComponent implements OnInit {
       const paid = entry.paid + amount;
       return { ...entry, paid, due: Math.max(0, entry.earned - paid) };
     }));
+  }
+
+  private updateAttendanceRecord(
+    record: WorkerAttendance | undefined,
+    workerId: string,
+    date: string,
+  ): void {
+    this.attendance.update((rows) => [
+      ...rows.filter((row) => row.workerId !== workerId || row.date !== date),
+      ...(record ? [record] : []),
+    ]);
+
+    const month = date.slice(0, 7);
+    if (this.selectedMonth() === month && (
+      this.loadedAttendanceMonth() === month ||
+      this.section() === 'register'
+    )) {
+      this.monthAttendance.update((rows) => [
+        ...rows.filter((row) => row.workerId !== workerId || row.date !== date),
+        ...(record ? [this.toAttendanceRecord(record)] : []),
+      ]);
+    }
+  }
+
+  private applyAttendanceWageChange(workerId: string, date: string, wageDelta: number): void {
+    if (wageDelta === 0) {
+      return;
+    }
+    this.ledger.update((entries) => entries.map((entry) => {
+      if (entry.workerId !== workerId || !this.isInCurrentPaymentCycle(date, entry.paymentCycle)) {
+        return entry;
+      }
+      const earned = Math.max(0, entry.earned + wageDelta);
+      return { ...entry, earned, due: Math.max(0, earned - entry.paid) };
+    }));
+  }
+
+  private isInCurrentPaymentCycle(date: string, cycle: WorkerPaymentCycle): boolean {
+    if (date > this.todayDate) {
+      return false;
+    }
+    if (cycle === 'MONTHLY') {
+      return date.slice(0, 7) === this.todayDate.slice(0, 7);
+    }
+    const [year, month, day] = this.todayDate.split('-').map(Number);
+    const weekStart = new Date(year, month - 1, day);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const startDate = [
+      weekStart.getFullYear(),
+      String(weekStart.getMonth() + 1).padStart(2, '0'),
+      String(weekStart.getDate()).padStart(2, '0'),
+    ].join('-');
+    return date >= startDate;
+  }
+
+  private restoreLedgerEntry(workerId: string, previous: WorkerLedgerEntry | undefined): void {
+    if (!previous) {
+      return;
+    }
+    this.ledger.update((entries) => entries.map((entry) =>
+      entry.workerId === workerId ? previous : entry,
+    ));
+  }
+
+  private toWorkerAttendance(row: WorkerAttendance | WorkerAttendanceRecord): WorkerAttendance {
+    return {
+      id: row.id,
+      farmId: 'farmId' in row ? row.farmId : this.farmId,
+      workerId: row.workerId,
+      date: row.date,
+      status: row.status,
+      wageEarned: row.wageEarned,
+      note: 'note' in row ? row.note : null,
+    };
+  }
+
+  private toAttendanceRecord(row: WorkerAttendance | WorkerAttendanceRecord): WorkerAttendanceRecord {
+    return {
+      id: row.id,
+      workerId: row.workerId,
+      date: row.date,
+      status: row.status,
+      wageEarned: row.wageEarned,
+    };
   }
 
   private async refreshLedger(): Promise<void> {

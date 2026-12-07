@@ -55,6 +55,14 @@ export const workersTypeDefs = `
     note: String
   }
 
+  type WorkerAttendanceRecord {
+    id: ID!
+    workerId: ID!
+    date: String!
+    status: WorkerAttendanceStatus!
+    wageEarned: Float!
+  }
+
   type WorkerPayment {
     id: ID!
     farmId: ID!
@@ -89,6 +97,7 @@ export const workersTypeDefs = `
   extend type Query {
     farmWorkers(farmId: ID!): [FarmWorker!]!
     workerAttendance(farmId: ID!, date: String!): [WorkerAttendance!]!
+    workerAttendanceMonth(farmId: ID!, month: String!): [WorkerAttendanceRecord!]!
     workerLedger(farmId: ID!, cycleFilter: WorkerCycleFilter = ALL): [WorkerLedgerEntry!]!
   }
 

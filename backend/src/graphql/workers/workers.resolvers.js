@@ -32,6 +32,17 @@ function validDate(value, label = 'Date') {
   return value;
 }
 
+function validMonth(value) {
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
+    value.startsWith('0000-')
+  ) {
+    throw fail('Month must be a valid YYYY-MM value.');
+  }
+  return value;
+}
+
 function validAmount(value, label, allowZero = false) {
   const amount = Number(value);
   if (
@@ -103,6 +114,23 @@ export const workersResolvers = {
         WHERE farm_id = $1::integer AND date = $2::date
          ORDER BY worker_id`,
         [id, selectedDate],
+      );
+      return result.rows;
+    },
+
+    workerAttendanceMonth: async (_, { farmId, month }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const selectedMonth = validMonth(month);
+      requireFarmSupervisorOrOwner(context, id);
+      const result = await pool.query(
+        `SELECT id, worker_id AS "workerId", ${dateInput('date')} AS date,
+                status, wage_earned::float8 AS "wageEarned"
+         FROM worker_attendance
+         WHERE farm_id = $1::integer
+           AND date >= ($2::text || '-01')::date
+           AND date < (($2::text || '-01')::date + INTERVAL '1 month')
+         ORDER BY date, worker_id`,
+        [id, selectedMonth],
       );
       return result.rows;
     },
@@ -212,7 +240,7 @@ export const workersResolvers = {
                                      ELSE 0::numeric END,
                 $5::varchar(500)
          FROM farm_workers fw
-         WHERE fw.farm_id = $1::integer AND fw.id = $2::uuid AND fw.is_active = TRUE
+         WHERE fw.farm_id = $1::integer AND fw.id = $2::uuid
          ON CONFLICT (farm_id, worker_id, date)
          DO UPDATE SET status = EXCLUDED.status,
                        wage_earned = EXCLUDED.wage_earned,
@@ -221,7 +249,7 @@ export const workersResolvers = {
         [id, worker, selectedDate, status, normalizedNote],
       );
       if (!result.rows[0]) {
-        throw fail('Active worker was not found for this farm.', 'NOT_FOUND');
+        throw fail('Worker was not found for this farm.', 'NOT_FOUND');
       }
       return result.rows[0];
     },

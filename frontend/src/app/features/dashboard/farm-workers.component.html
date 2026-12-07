@@ -21,6 +21,7 @@
       <button type="button" [class.active]="section() === 'attendance'" (click)="section.set('attendance')">Attendance</button>
       <button type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Khata / Pay</button>
       <button type="button" [class.active]="section() === 'workers'" (click)="section.set('workers')">Workers</button>
+      <button type="button" [class.active]="section() === 'register'" (click)="openRegister()">Register</button>
     </nav>
 
     @if (errorMessage()) {
@@ -86,6 +87,73 @@
           <div class="worker-empty">
             <strong>No active workers yet</strong>
             <span>Add workers from the Workers section to start attendance.</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (section() === 'register') {
+      <section class="workers-content">
+        <div class="register-month-bar">
+          <div class="register-month-switcher">
+            <button type="button" aria-label="Previous month" [disabled]="monthAttendanceLoading()" (click)="changeAttendanceMonth(-1)">‹</button>
+            <strong>{{ attendanceMonthLabel() }}</strong>
+            <button type="button" aria-label="Next month" [disabled]="nextAttendanceMonthDisabled()" (click)="changeAttendanceMonth(1)">›</button>
+          </div>
+          <div class="attendance-register-legend" aria-label="Attendance legend">
+            <span><b class="legend-present">P</b> Present</span>
+            <span><b class="legend-half-day">H</b> Half Day</span>
+            <span><b class="legend-absent">A</b> Absent</span>
+          </div>
+        </div>
+
+        @if (workers().length) {
+          <div class="attendance-register-scroll" role="region" aria-label="Monthly attendance register" tabindex="0">
+            @if (monthAttendanceLoading()) {
+              <div class="register-loading" role="status">Loading register…</div>
+            }
+            <table class="attendance-register-table">
+              <thead>
+                <tr>
+                  <th class="register-worker-sticky register-corner" scope="col">Worker</th>
+                  @for (day of registerDays(); track day.date) {
+                    <th class="register-day-header" [class.register-sunday]="day.isSunday" scope="col">
+                      <span>{{ day.number }}</span>
+                      <small>{{ day.name }}</small>
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (worker of workers(); track worker.id) {
+                  <tr>
+                    <th class="register-worker-sticky register-worker-cell" scope="row">
+                      <strong>{{ worker.name | smartTitleCase }}</strong>
+                      <small>{{ registerMonthSummary(worker.id) }}</small>
+                    </th>
+                    @for (day of registerDays(); track day.date) {
+                      <td [class.register-sunday]="day.isSunday">
+                        <button
+                          type="button"
+                          class="attendance-register-cell"
+                          [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
+                          [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
+                          [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
+                          [disabled]="monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
+                          [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
+                          (click)="cycleRegisterAttendance(worker, day.date)"
+                        >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="worker-empty">
+            <strong>No workers added</strong>
+            <span>Add workers to view the monthly attendance register.</span>
           </div>
         }
       </section>

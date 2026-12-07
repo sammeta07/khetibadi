@@ -172,6 +172,39 @@ test('workerAttendance and workerLedger explicitly cast their query parameters',
   }
 });
 
+test('workerAttendanceMonth returns farm-scoped records for a validated month', async () => {
+  const originalQuery = pool.query;
+  let call;
+  pool.query = async (sql, values) => {
+    call = { sql, values };
+    return { rows: [{ id: workerId, workerId, date: '2026-12-07', status: 'PRESENT', wageEarned: 350 }] };
+  };
+
+  try {
+    const records = await workersResolvers.Query.workerAttendanceMonth(
+      null,
+      { farmId: String(farmId), month: '2026-12' },
+      supervisorContext,
+    );
+    assert.equal(records[0].date, '2026-12-07');
+    assert.deepEqual(call.values, [farmId, '2026-12']);
+    assert.match(call.sql, /farm_id = \$1::integer/);
+    assert.match(call.sql, /date >= \(\$2::text \|\| '-01'\)::date/);
+    assert.match(call.sql, /date < \(\(\$2::text \|\| '-01'\)::date \+ INTERVAL '1 month'\)/);
+    await assert.rejects(
+      workersResolvers.Query.workerAttendanceMonth(
+        null,
+        { farmId: String(farmId), month: '2026-13' },
+        supervisorContext,
+      ),
+      /Month must be a valid YYYY-MM value\./,
+    );
+    assert.deepEqual(call.values, [farmId, '2026-12']);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage', async () => {
   const originalQuery = pool.query;
   let call;
@@ -211,6 +244,7 @@ test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage
     assert.match(call.sql, /CASE \$4::varchar\(10\)/);
     assert.match(call.sql, /\$5::varchar\(500\)/);
     assert.match(call.sql, /WHEN 'HALF_DAY' THEN fw\.daily_wage \/ 2/);
+    assert.doesNotMatch(call.sql, /fw\.is_active/);
   } finally {
     pool.query = originalQuery;
   }

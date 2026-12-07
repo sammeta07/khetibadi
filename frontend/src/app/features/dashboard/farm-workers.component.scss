@@ -61,7 +61,7 @@
 .worker-section-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 
   button {
@@ -69,11 +69,11 @@
     min-height: 32px;
     border: 1px solid #dce5dc;
     border-radius: 999px;
-    padding: 4px 6px;
+    padding: 4px 3px;
     background: #fff;
     color: #41564a;
     font: inherit;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     white-space: nowrap;
   }
@@ -112,6 +112,240 @@
   align-items: end;
   justify-content: space-between;
   gap: 8px;
+}
+
+.register-month-bar,
+.register-month-switcher,
+.attendance-register-legend {
+  display: flex;
+  align-items: center;
+}
+
+.register-month-bar {
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.register-month-switcher {
+  flex: 0 0 auto;
+  gap: 5px;
+
+  button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #dce5dc;
+    border-radius: 7px;
+    padding: 0;
+    background: #fff;
+    color: #31523a;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+  }
+
+  strong {
+    min-width: 68px;
+    color: #243d2c;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+
+.attendance-register-legend {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px 7px;
+  color: #64748b;
+  font-size: 9px;
+  white-space: nowrap;
+
+  b {
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  .legend-present {
+    color: #15803d;
+  }
+
+  .legend-half-day {
+    color: #b45309;
+  }
+
+  .legend-absent {
+    color: #be123c;
+  }
+}
+
+.attendance-register-scroll {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.attendance-register-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #334155;
+  font-size: 10px;
+
+  th,
+  td {
+    height: 34px;
+    border-right: 1px solid #eef2f0;
+    border-bottom: 1px solid #eef2f0;
+    padding: 2px;
+    text-align: center;
+  }
+
+  thead th {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    height: 40px;
+    background: #f8fbf9;
+  }
+
+  .register-worker-sticky {
+    position: sticky;
+    left: 0;
+    width: 138px;
+    min-width: 138px;
+    max-width: 138px;
+    text-align: left;
+  }
+
+  thead .register-worker-sticky {
+    z-index: 3;
+    background: #f8fbf9;
+  }
+
+  tbody .register-worker-sticky {
+    z-index: 2;
+    background: #fff;
+  }
+
+  .register-corner {
+    color: #52665a;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .register-day-header {
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+
+    span,
+    small {
+      display: block;
+      line-height: 1.15;
+    }
+
+    span {
+      color: #334155;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    small {
+      color: #64748b;
+      font-size: 9px;
+    }
+  }
+
+  .register-sunday {
+    background: #fffaf0;
+  }
+
+  .register-worker-cell {
+    vertical-align: middle;
+
+    strong,
+    small {
+      display: block;
+    }
+
+    strong {
+      color: #243d2c;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    small {
+      margin-top: 2px;
+      color: #64748b;
+      font-size: 9px;
+      white-space: nowrap;
+    }
+  }
+
+  td {
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+  }
+}
+
+.attendance-register-cell {
+  width: 27px;
+  height: 26px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0;
+  background: #f8fafc;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.attendance-register-cell.status-present {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.attendance-register-cell.status-half-day {
+  border-color: #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.attendance-register-cell.status-absent {
+  border-color: #fda4af;
+  background: #ffe4e6;
+  color: #9f1239;
+}
+
+.attendance-register-cell:disabled {
+  opacity: 0.45;
+}
+
+.register-loading {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  padding: 6px;
+  background: #f8fbf9;
+  color: #64748b;
+  font-size: 10px;
+  text-align: center;
 }
 
 .date-control,
