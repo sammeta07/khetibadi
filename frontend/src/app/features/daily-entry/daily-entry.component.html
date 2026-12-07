@@ -13,10 +13,8 @@
       <app-skeleton-loader variant="daily" />
     } @else if (!plots().length) {
       <app-empty-state
-        [title]="allChunksDisabled() ? 'All chunks are disabled' : 'No chunks are configured'"
-        [subtitle]="allChunksDisabled()
-          ? 'Enable a chunk in the Chunks tab before recording daily fertilizer usage.'
-          : 'Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage.'"
+        title="No chunks are configured"
+        subtitle="Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage."
       />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
@@ -34,19 +32,52 @@
             <legend class="choice-heading">
               <span>Chunks</span>
               <span class="header-line" aria-hidden="true"></span>
-              <label class="select-all-toggle">
-                <input
-                  type="checkbox"
-                  [checked]="allChunksSelected()"
-                  aria-label="Select all chunks"
-                  (change)="toggleAllChunks()"
-                />
-                <span>All</span>
-              </label>
+              <div class="chunk-header-actions">
+                <div class="chunk-sort-controls" role="group" aria-label="Sort chunks">
+                  <button
+                    type="button"
+                    title="Default Order"
+                    aria-label="Default Order"
+                    [attr.aria-pressed]="chunkSortOrder() === 'default'"
+                    [class.active]="chunkSortOrder() === 'default'"
+                    (click)="setChunkSortOrder('default')"
+                  >Default</button>
+                  <button
+                    type="button"
+                    title="Sort A to Z"
+                    aria-label="Sort A to Z"
+                    [attr.aria-pressed]="chunkSortOrder() === 'asc'"
+                    [class.active]="chunkSortOrder() === 'asc'"
+                    (click)="setChunkSortOrder('asc')"
+                  >A-Z</button>
+                  <button
+                    type="button"
+                    title="Sort Z to A"
+                    aria-label="Sort Z to A"
+                    [attr.aria-pressed]="chunkSortOrder() === 'desc'"
+                    [class.active]="chunkSortOrder() === 'desc'"
+                    (click)="setChunkSortOrder('desc')"
+                  >Z-A</button>
+                </div>
+                <label class="select-all-toggle">
+                  <input
+                    type="checkbox"
+                    [checked]="allChunksSelected()"
+                    aria-label="Select all chunks"
+                    (change)="toggleAllChunks()"
+                  />
+                  <span>All</span>
+                </label>
+              </div>
             </legend>
             <div class="plot-grid">
-              @for (plot of plots(); track plot.id) {
-                <label class="plot-toggle" [class.selected]="plotSelection()[plot.id].value">
+              @for (plot of sortedPlots(); track plot.id) {
+                <label
+                  class="plot-toggle"
+                  [class.selected]="plotSelection()[plot.id].value"
+                  [class.disabled]="!isChunkSelectable(plot)"
+                  [attr.aria-disabled]="!isChunkSelectable(plot)"
+                >
                   <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="refreshFormState()" />
                   <span>{{ plot.plot_code | smartTitleCase:'uppercase' }}</span>
                 </label>
@@ -62,14 +93,23 @@
             @if (fertilizerControls().length) {
               <div class="fertilizer-list">
                 @for (control of fertilizerControls(); track control.fertilizer.id) {
-                  <div class="fertilizer-row" [class.selected]="control.selected.value">
-                    <label class="fertilizer-select">
+                  <div
+                    class="fertilizer-row"
+                    [class.selected]="control.selected.value"
+                    [class.disabled]="!control.fertilizer.is_active"
+                  >
+                    <label
+                      class="fertilizer-select"
+                      [class.disabled]="!control.fertilizer.is_active"
+                      [attr.aria-disabled]="!control.fertilizer.is_active"
+                    >
                       <input
                         type="checkbox"
                         [formControl]="control.selected"
                         (change)="onFertilizerChange()"
                       />
-                      <span>{{ control.fertilizer.name | smartTitleCase }}</span>
+                    <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
+                    <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
                     </label>
                   </div>
                 }

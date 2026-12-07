@@ -126,7 +126,7 @@
           <app-skeleton-loader variant="daily" />
         </section>
       } @else {
-        <app-daily-entry [activeFertilizers]="activeFertilizers()" />
+        <app-daily-entry [farmFertilizers]="fertilizers()" />
       }
     }
 
@@ -259,7 +259,10 @@
             <div class="fertilizer-list">
               @for (fertilizer of fertilizers(); track fertilizer.id) {
                 <div class="fertilizer-master-row" [class.inactive]="!fertilizer.is_active">
-                  <span class="fertilizer-name">{{ fertilizer.name | smartTitleCase }}</span>
+                  <span class="fertilizer-identity">
+                    <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
+                    <span class="fertilizer-name">{{ fertilizer.name | smartTitleCase }}</span>
+                  </span>
                   <button
                     class="workspace-button secondary-button fertilizer-action"
                     [class.fertilizer-action-activate]="!fertilizer.is_active"

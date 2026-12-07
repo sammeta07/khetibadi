@@ -643,8 +643,23 @@
   font-size: 0.75rem;
 }
 
+.fertilizer-identity {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fertilizer-serial {
+  flex: 0 0 1.4rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .fertilizer-name {
   min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, untracked, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -66,19 +66,26 @@ export class ReportComponent {
   @ViewChild('fromDateInput') private fromDateInput?: ElementRef<HTMLInputElement>;
   private plotsFarmId = '';
   private reportRequestId = 0;
+  private observedFarmId: string | null = null;
 
   constructor() {
     this.setPresetDateRange('month');
     this.filters.valueChanges.subscribe(() => void this.loadReport());
     effect(() => {
-      const farm = this.authState.activeFarm();
-      if (farm) {
-        this.plots.set([]);
-        this.plotsFarmId = '';
-        this.rows.set([]);
-        this.plantations.set([]);
-        this.filters.controls.chunkId.reset('', { emitEvent: false });
-        void this.loadReport();
+      const farmId = this.authState.activeFarm()?.id ?? null;
+      if (farmId === this.observedFarmId) {
+        return;
+      }
+      this.observedFarmId = farmId;
+      if (farmId) {
+        untracked(() => {
+          this.plots.set([]);
+          this.plotsFarmId = '';
+          this.rows.set([]);
+          this.plantations.set([]);
+          this.filters.controls.chunkId.reset('', { emitEvent: false });
+          void this.loadReport();
+        });
       }
     });
   }

@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, TimeoutError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthStateService } from '../auth/auth-state.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -99,13 +99,21 @@ export class GraphqlService {
 
   private async send<T>(query: string, variables: object, background = false): Promise<T> {
     const requestToken = this.authState.accessToken;
-    const response = await firstValueFrom(
-      this.http.post<GraphqlResponse<T>>(
-        '/graphql',
-        { query, variables },
-        { context: new HttpContext().set(SILENT_API_ERRORS, background) },
-      ),
-    );
+    let response: GraphqlResponse<T>;
+    try {
+      response = await firstValueFrom(
+        this.http.post<GraphqlResponse<T>>(
+          '/graphql',
+          { query, variables },
+          { context: new HttpContext().set(SILENT_API_ERRORS, background) },
+        ).pipe(timeout(15_000)),
+      );
+    } catch (error) {
+      if (error instanceof TimeoutError) {
+        throw new Error('The API did not respond within 15 seconds.');
+      }
+      throw error;
+    }
     if (response.errors?.length) {
       const message = response.errors.map((item) => item.message).join('\n');
       const isUnauthenticated = response.errors.some((item) =>

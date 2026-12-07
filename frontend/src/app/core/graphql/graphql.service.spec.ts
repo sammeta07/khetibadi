@@ -54,6 +54,21 @@ describe('GraphqlService', () => {
     await expect(response).resolves.toEqual({ status: 'ok' });
   });
 
+  it('fails GraphQL requests that do not respond within 15 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const response = service.request<{ status: string }>('query { status }');
+      const request = httpTesting.expectOne('http://localhost:4000/graphql');
+      const rejection = expect(response).rejects.toThrow('The API did not respond within 15 seconds.');
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await rejection;
+      expect(request.cancelled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('deduplicates identical in-flight queries', async () => {
     const first = service.request<{ status: string }>('query { status }', { farmId: 'farm-1' });
     const second = service.request<{ status: string }>('query { status }', { farmId: 'farm-1' });

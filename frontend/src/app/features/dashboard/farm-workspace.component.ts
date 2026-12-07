@@ -3,6 +3,7 @@ import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angula
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
@@ -54,9 +55,6 @@ export class FarmWorkspaceComponent implements OnInit {
   protected readonly activeTab = signal<WorkspaceTab>('daily');
   protected readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
   protected readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
-  protected readonly activeFertilizers = computed(() =>
-    this.fertilizers().filter((fertilizer) => fertilizer.is_active),
-  );
   protected readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
   protected readonly plantations = signal<ChunkPlantation[]>([]);
   protected readonly loading = signal(true);
@@ -108,8 +106,9 @@ export class FarmWorkspaceComponent implements OnInit {
   private workspaceRequestId = 0;
 
   async ngOnInit(): Promise<void> {
+    this.applyRequestedTab(this.route.snapshot.queryParamMap.get('tab'));
     this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => this.applyRequestedTab(params.get('tab')));
     this.farmId = this.route.snapshot.paramMap.get('farmId') ?? '';
     if (!this.farmId) {

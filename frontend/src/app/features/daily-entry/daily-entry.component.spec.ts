@@ -44,10 +44,13 @@ describe('DailyEntryComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DailyEntryComponent);
-    fixture.componentRef.setInput('activeFertilizers', masterData.fertilizers);
+    fixture.componentRef.setInput('farmFertilizers', masterData.fertilizers);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    authState.setUser({ ...user });
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
@@ -55,14 +58,22 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('input[placeholder="Qty"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.entry-save-hint')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Urea');
-    expect(fixture.nativeElement.textContent).not.toContain('C2');
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-serial')[0].textContent.trim()).toBe('1.');
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-serial')[1].textContent.trim()).toBe('2.');
+    expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Urea');
+    expect(fixture.nativeElement.querySelectorAll('.plot-toggle')[1].classList).toContain('disabled');
+    expect(fixture.nativeElement.querySelectorAll('.plot-toggle input')[1].disabled).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-select')[1].classList).toContain('disabled');
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-select input')[1].disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('C2');
     fixture.componentInstance['toggleAllChunks']();
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(true);
+    expect(fixture.componentInstance['plotSelection']()['13'].value).toBe(false);
     fixture.componentInstance['toggleAllChunks']();
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
+    expect(fixture.componentInstance['plotSelection']()['13'].value).toBe(false);
     await fixture.componentInstance['save']();
     expect(saveDailyEntries).not.toHaveBeenCalled();
 
@@ -91,7 +102,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
     expect(fertilizerControl.selected.value).toBe(false);
 
-    fixture.componentRef.setInput('activeFertilizers', [{
+    fixture.componentRef.setInput('farmFertilizers', [{
       id: '22',
       farm_id: '1',
       name: 'DAP',
@@ -101,7 +112,7 @@ describe('DailyEntryComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Dap');
+    expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Dap');
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
 
     fixture.componentInstance['applyMasterData']({
@@ -109,7 +120,35 @@ describe('DailyEntryComponent', () => {
       plots: [{ id: '13', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: true }],
     });
     fixture.detectChanges();
-    expect(fixture.componentInstance['allChunksDisabled']()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('All chunks are disabled');
+    expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.plot-toggle input').disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('C2');
+
+    const savedPlots = [
+      { id: '32', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: false },
+      { id: '31', farm_id: '1', plot_code: 'C10', is_active: true, isDisabled: false },
+      { id: '30', farm_id: '1', plot_code: 'C1', is_active: true, isDisabled: false },
+      { id: '33', farm_id: '1', plot_code: 'C3', is_active: true, isDisabled: true },
+    ];
+    fixture.componentInstance['applyMasterData']({ ...masterData, plots: savedPlots });
+    const component = fixture.componentInstance;
+    expect(component['sortedPlots']().map((plot) => plot.plot_code)).toEqual(['C2', 'C10', 'C1', 'C3']);
+
+    component['setChunkSortOrder']('asc');
+    expect(component['sortedPlots']().map((plot) => plot.plot_code)).toEqual(['C1', 'C2', 'C3', 'C10']);
+    fixture.detectChanges();
+    const plotLabels = fixture.nativeElement.querySelectorAll(
+      '.plot-toggle > span',
+    ) as NodeListOf<HTMLElement>;
+    expect(Array.from(plotLabels, (span) => span.textContent?.trim())).toEqual(['C1', 'C2', 'C3', 'C10']);
+    expect(fixture.nativeElement.querySelectorAll('.chunk-sort-controls button')[0].textContent.trim()).toBe('Default');
+    expect(fixture.nativeElement.querySelectorAll('.chunk-sort-controls button')[0].title).toBe('Default Order');
+
+    component['setChunkSortOrder']('desc');
+    expect(component['sortedPlots']().map((plot) => plot.plot_code)).toEqual(['C10', 'C3', 'C2', 'C1']);
+    expect(component['plots']().map((plot) => plot.plot_code)).toEqual(['C2', 'C10', 'C1', 'C3']);
+    component['toggleAllChunks']();
+    expect(component['allChunksSelected']()).toBe(true);
+    expect(component['plotSelection']()['33'].value).toBe(false);
   });
 });

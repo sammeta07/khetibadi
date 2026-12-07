@@ -51,18 +51,19 @@ describe('DashboardComponent', () => {
       accessToken: 'signed-token',
       setUser: vi.fn(),
     };
+    const router = { navigate: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
         { provide: DashboardService, useValue: dashboardService },
-        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
           useValue: {
-            queryParamMap: of(convertToParamMap({ tab: 'farms' })),
-            snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
+            queryParamMap: of(convertToParamMap({ tab: 'invitations' })),
+            snapshot: { queryParamMap: convertToParamMap({ tab: 'invitations' }) },
           },
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
@@ -74,7 +75,14 @@ describe('DashboardComponent', () => {
     await fixture.whenStable();
     const component = fixture.componentInstance;
     await component['loadDashboard']();
+    expect(component['activeTab']).toBe('invitations');
     await component['selectTab']('invitations');
+    expect(router.navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: expect.anything(),
+      queryParams: { tab: 'invitations' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     component['selectInvitationSubTab']('sent');
     fixture.detectChanges();
 

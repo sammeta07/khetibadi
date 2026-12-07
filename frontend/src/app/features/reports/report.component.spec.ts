@@ -40,8 +40,13 @@ describe('ReportComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+    authState.setUser({ ...user });
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(reportService.getFarmPlots).toHaveBeenCalledOnce();
+    expect(reportService.getFarmReport).toHaveBeenCalledOnce();
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.report-card-actions button'),
     );

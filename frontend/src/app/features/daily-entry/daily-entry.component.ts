@@ -16,6 +16,8 @@ interface FertilizerControl {
   selected: FormControl<boolean>;
 }
 
+type ChunkSortOrder = 'default' | 'asc' | 'desc';
+
 @Component({
   selector: 'app-daily-entry',
   standalone: true,
@@ -34,7 +36,8 @@ export class DailyEntryComponent {
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private masterRequestId = 0;
-  readonly activeFertilizers = input<Fertilizer[] | null>(null);
+  private masterDataFarmId: string | null = null;
+  readonly farmFertilizers = input<Fertilizer[] | null>(null);
   protected readonly farm = this.authState.activeFarm;
   protected readonly canEdit = computed(() => {
     const farmId = this.authState.activeFarm()?.id;
@@ -50,9 +53,28 @@ export class DailyEntryComponent {
     }),
   });
   protected readonly plots = signal<Plot[]>([]);
-  protected readonly allChunksDisabled = signal(false);
+  protected readonly selectablePlots = computed(() =>
+    this.plots().filter((plot) => this.isChunkSelectable(plot)),
+  );
+  protected readonly chunkSortOrder = signal<ChunkSortOrder>('default');
+  protected readonly sortedPlots = computed(() => {
+    const plots = this.plots();
+    const order = this.chunkSortOrder();
+    if (order === 'default') {
+      return plots;
+    }
+
+    const comparePlots = (a: Plot, b: Plot): number =>
+      a.plot_code.localeCompare(b.plot_code, undefined, { numeric: true, sensitivity: 'base' });
+    return [...plots].sort(order === 'asc'
+      ? comparePlots
+      : (a, b) => comparePlots(b, a));
+  });
   protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
   protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
+  protected readonly selectableFertilizerControls = computed(() =>
+    this.fertilizerControls().filter((control) => control.fertilizer.is_active),
+  );
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal('');
@@ -60,22 +82,26 @@ export class DailyEntryComponent {
   protected readonly canSave = computed(() => {
     this.formRevision();
     const selections = this.plotSelection();
-    const hasSelectedChunk = this.plots().some((plot) => selections[plot.id]?.value);
-    const selectedFertilizers = this.fertilizerControls().filter((control) => control.selected.value);
+    const hasSelectedChunk = this.selectablePlots().some((plot) => selections[plot.id]?.value);
+    const selectedFertilizers = this.selectableFertilizerControls().filter((control) => control.selected.value);
     return hasSelectedChunk && selectedFertilizers.length > 0;
   });
 
   constructor() {
     effect(() => {
-      const activeFertilizers = this.activeFertilizers();
-      if (activeFertilizers !== null) {
-        this.setFertilizerControls(activeFertilizers);
+      const farmFertilizers = this.farmFertilizers();
+      if (farmFertilizers !== null) {
+        this.setFertilizerControls(farmFertilizers);
       }
     });
     effect(() => {
-      const activeFarm = this.authState.activeFarm();
-      if (activeFarm) {
-        void this.loadMasterData(activeFarm.id);
+      const farmId = this.authState.activeFarm()?.id ?? null;
+      if (farmId === this.masterDataFarmId) {
+        return;
+      }
+      this.masterDataFarmId = farmId;
+      if (farmId) {
+        untracked(() => void this.loadMasterData(farmId));
       }
     });
   }
@@ -92,9 +118,9 @@ export class DailyEntryComponent {
       this.entryForm.markAllAsTouched();
       return;
     }
-    const selectedChunks = this.plots();
+    const selectedChunks = this.selectablePlots();
     const plotSelection = this.plotSelection();
-    const fertilizerControls = this.fertilizerControls();
+    const fertilizerControls = this.selectableFertilizerControls();
     const chunkIds = selectedChunks
       .filter((plot) => plotSelection[plot.id].value)
       .map((plot) => plot.id);
@@ -142,7 +168,7 @@ export class DailyEntryComponent {
   }
 
   protected allChunksSelected(): boolean {
-    const plots = this.plots();
+    const plots = this.selectablePlots();
     const selections = this.plotSelection();
     return plots.length > 0 && plots.every((plot) => selections[plot.id]?.value);
   }
@@ -150,10 +176,14 @@ export class DailyEntryComponent {
   protected toggleAllChunks(): void {
     const selected = !this.allChunksSelected();
     const selections = this.plotSelection();
-    for (const plot of this.plots()) {
+    for (const plot of this.selectablePlots()) {
       selections[plot.id]?.setValue(selected);
     }
     this.refreshFormState();
+  }
+
+  protected setChunkSortOrder(order: ChunkSortOrder): void {
+    this.chunkSortOrder.set(order);
   }
 
   protected refreshFormState(): void {
@@ -162,6 +192,10 @@ export class DailyEntryComponent {
 
   protected formatEntryDate(value: string): string {
     return formatDateForDisplay(value) ?? 'Select date';
+  }
+
+  protected isChunkSelectable(plot: Plot): boolean {
+    return plot.is_active && !plot.isDisabled;
   }
 
   private async loadMasterData(farmId: string): Promise<void> {
@@ -194,19 +228,18 @@ export class DailyEntryComponent {
 
   private applyMasterData(masterData: Awaited<ReturnType<DailyEntryService['getFarmMasterData']>>): void {
     const previousSelection = this.plotSelection();
-    const activePlots = masterData.plots.filter((plot) => plot.is_active);
-    const plots = activePlots.filter((plot) => !plot.isDisabled);
-    this.allChunksDisabled.set(
-      masterData.plots.length > 0 && masterData.plots.every((plot) => plot.isDisabled),
-    );
+    const plots = masterData.plots;
     this.plots.set(plots);
     this.plotSelection.set(Object.fromEntries(
       plots.map((plot) => [
         plot.id,
-        new FormControl(previousSelection[plot.id]?.value ?? false, { nonNullable: true }),
+        new FormControl({
+          value: this.isChunkSelectable(plot) ? previousSelection[plot.id]?.value ?? false : false,
+          disabled: !this.isChunkSelectable(plot),
+        }, { nonNullable: true }),
       ]),
     ));
-    this.setFertilizerControls(this.activeFertilizers() ?? masterData.fertilizers);
+    this.setFertilizerControls(this.farmFertilizers() ?? masterData.fertilizers);
     this.formRevision.update((revision) => revision + 1);
   }
 
@@ -219,9 +252,12 @@ export class DailyEntryComponent {
       untracked(() => this.fertilizerControls())
         .map((control) => [control.fertilizer.id, control.selected.value]),
     );
-    this.fertilizerControls.set(fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => ({
+    this.fertilizerControls.set(fertilizers.map((fertilizer) => ({
       fertilizer,
-      selected: new FormControl(previousSelection.get(fertilizer.id) ?? false, { nonNullable: true }),
+      selected: new FormControl({
+        value: fertilizer.is_active ? previousSelection.get(fertilizer.id) ?? false : false,
+        disabled: !fertilizer.is_active,
+      }, { nonNullable: true }),
     })));
     this.formRevision.update((revision) => revision + 1);
   }

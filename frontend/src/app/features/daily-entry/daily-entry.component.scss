@@ -151,6 +151,52 @@
   background: #d1e2d5;
 }
 
+.chunk-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.chunk-sort-controls {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #d1e2d5;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.chunk-sort-controls button {
+  height: 22px;
+  border: 0;
+  padding: 0 6px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chunk-sort-controls button + button {
+  border-left: 1px solid #d1e2d5;
+}
+
+.chunk-sort-controls button.active {
+  background: #1b5e20;
+  color: #ffffff;
+}
+
+.chunk-sort-controls button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid #1b5e20;
+  outline-offset: -2px;
+}
+
 .select-all-toggle {
   flex: 0 0 auto;
   display: inline-flex;
@@ -228,6 +274,18 @@
     background: #e8f4e9;
     color: #17491c;
   }
+
+  &.disabled {
+    border: 1px solid #cbd5e1;
+    background: #f1f3f5;
+    color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.7;
+
+    input[type='checkbox'] {
+      cursor: not-allowed;
+    }
+  }
 }
 
 /* Right Column: Fertilizers List */
@@ -267,6 +325,14 @@
     border-color: #2e7d32;
     background: #f3faf3;
   }
+
+  &.disabled {
+    border: 1px dashed #cbd5e1;
+    background: #f1f3f5;
+    color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
 }
 
 .fertilizer-select {
@@ -280,12 +346,28 @@
   line-height: 1.2;
   cursor: pointer;
 
+  &.disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+
   input[type='checkbox'] {
     flex: 0 0 auto;
     width: 14px;
     height: 14px;
     margin: 0;
     accent-color: #2e7d32;
+  }
+
+  .fertilizer-serial {
+    flex: 0 0 1.4rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .fertilizer-name {
+    flex: 1 1 auto;
   }
 
   span {
