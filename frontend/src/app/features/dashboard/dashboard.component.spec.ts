@@ -50,10 +50,11 @@ describe('DashboardComponent', () => {
       user: () => user,
       accessToken: 'signed-token',
       setUser: vi.fn(),
+      setPendingInvitationCount: vi.fn(),
     };
     const router = { navigate: vi.fn().mockResolvedValue(true) };
 
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
@@ -68,31 +69,21 @@ describe('DashboardComponent', () => {
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
-    await component['loadDashboard']();
-    expect(component['activeTab']).toBe('invitations');
-    await component['selectTab']('invitations');
-    expect(router.navigate).toHaveBeenLastCalledWith([], {
-      relativeTo: expect.anything(),
-      queryParams: { tab: 'invitations' },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    expect(component.invitationSubTab).toBe('all');
     component['selectInvitationSubTab']('sent');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Invitations');
-    expect(fixture.nativeElement.textContent).toContain('Ravi');
-    expect(fixture.nativeElement.textContent).toContain('ravi@example.test');
-    expect(fixture.nativeElement.textContent).toContain('PENDING');
+    expect(component.invitationSubTab).toBe('sent');
 
     await component['revokeSentInvitation'](invitation);
-    fixture.detectChanges();
     expect(dashboardService.revokeInvitation).toHaveBeenCalledWith(invitation.id);
     expect(component['sentInvitations'][0].status).toBe('CANCELLED');
   });
@@ -131,17 +122,19 @@ describe('DashboardComponent', () => {
         chunksCount: 0,
         activeSupervisorCount: 0,
       }),
+      selectFarm: vi.fn(),
     };
     const router = { navigate: vi.fn().mockResolvedValue(true) };
     const authState = {
       user: () => currentUser,
       accessToken: 'signed-token',
+      setPendingInvitationCount: vi.fn(),
       setUser: vi.fn((updatedUser: AppUser) => {
         currentUser = updatedUser;
       }),
     };
 
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
@@ -156,28 +149,15 @@ describe('DashboardComponent', () => {
         },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    await fixture.componentInstance['loadDashboard']();
-    fixture.detectChanges();
-
-    const nativeElement = fixture.nativeElement as HTMLElement;
-    const tabs = nativeElement.querySelectorAll<HTMLButtonElement>('.dashboard-tabs button');
-    expect(tabs).toHaveLength(3);
-    expect(nativeElement.querySelector('.farm-card h3')?.textContent?.trim()).toBe('Managed Farm');
-
-    tabs[0].click();
-    fixture.detectChanges();
-    expect(nativeElement.querySelector('.farm-card h3')?.textContent?.trim()).toBe('Owned Farm');
-    expect(router.navigate).toHaveBeenLastCalledWith([], {
-      relativeTo: expect.anything(),
-      queryParams: { tab: 'farms' },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    fixture.componentInstance.openFarm(managedFarm);
+    expect(router.navigate).toHaveBeenLastCalledWith(['/farms', managedFarm.id, 'entry']);
 
     const refreshCount = dashboardService.getDashboardData.mock.calls.length;
     fixture.componentInstance['openInviteModal'](ownedFarm);
@@ -219,12 +199,13 @@ describe('DashboardComponent', () => {
       get accessToken(): string {
         return currentToken;
       },
+      setPendingInvitationCount: vi.fn(),
       setUser: vi.fn((updatedUser: AppUser) => {
         currentUser = updatedUser;
       }),
     };
 
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
@@ -239,7 +220,9 @@ describe('DashboardComponent', () => {
         },
         { provide: NotificationService, useValue: notifications },
       ],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
 
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();

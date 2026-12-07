@@ -275,7 +275,7 @@ export class LoginComponent implements OnInit {
       '';
     this.authState.setActiveFarmId(activeFarmId);
     this.authState.markAuthenticatedSessionReady();
-    await this.router.navigate(['/dashboard'], {
+    await this.router.navigate(['/farms', 'managed'], {
       queryParams: this.invitationToken
         ? {
             email: this.invitationEmail,

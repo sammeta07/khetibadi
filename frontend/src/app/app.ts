@@ -7,18 +7,15 @@ import { AuthStateService } from './core/auth/auth-state.service';
 import { BiometricAuthService, isJwtExpired } from './core/auth/biometric-auth.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { DashboardService } from './features/dashboard/dashboard.service';
-import { FarmRoleLabelPipe } from './shared/pipes/farm-role-label.pipe';
-import { SmartTitleCasePipe } from './shared/pipes/smart-title-case.pipe';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
+import { normalizeFarmId } from './shared/utils/farm-id.util';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [
-    FarmRoleLabelPipe,
-    SmartTitleCasePipe,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -80,12 +77,13 @@ export class App implements OnInit, OnDestroy {
     this.accountDetailsOpen = true;
   }
 
-  protected get isDashboardRoute(): boolean {
-    return this.router.url.startsWith('/dashboard');
-  }
-
   protected get isFarmRoute(): boolean {
     return this.router.url.startsWith('/farms/');
+  }
+
+  protected get isWorkspaceRoute(): boolean {
+    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+    return normalizeFarmId(path.split('/')[2]) !== null;
   }
 
   protected get isLoginRoute(): boolean {
@@ -102,7 +100,8 @@ export class App implements OnInit, OnDestroy {
     const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
     const isHomeRoute = normalizedPath === '/' ||
       normalizedPath === '/login' ||
-      normalizedPath === '/dashboard';
+      normalizedPath === '/farms' ||
+      normalizedPath === '/farms/managed';
 
     if (isHomeRoute) {
       void CapacitorApp.exitApp().catch((error: unknown) => {
@@ -117,7 +116,7 @@ export class App implements OnInit, OnDestroy {
     }
 
     void this.router.navigateByUrl(
-      this.authState.isAuthenticatedSessionReady() ? '/dashboard' : '/login',
+      this.authState.isAuthenticatedSessionReady() ? '/farms/managed' : '/login',
     );
   }
 
@@ -166,7 +165,7 @@ export class App implements OnInit, OnDestroy {
       }
       this.authState.markAuthenticatedSessionReady();
       if (this.router.url.startsWith('/login') || this.router.url === '/') {
-        await this.router.navigate(['/dashboard'], {
+        await this.router.navigate(['/farms', 'managed'], {
           queryParams: this.router.parseUrl(this.router.url).queryParams,
         });
       }

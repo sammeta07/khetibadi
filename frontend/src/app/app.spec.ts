@@ -51,6 +51,7 @@ describe('App', () => {
 
     expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-toast-notifications')).toBeNull();
   });
 
@@ -64,6 +65,7 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.auth-layout')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
   });
 
   it('should render title', async () => {

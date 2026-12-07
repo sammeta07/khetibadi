@@ -258,7 +258,7 @@ export class FarmSetupComponent implements OnInit {
   }
 
   protected finishSetup(): void {
-    void this.router.navigate(['/dashboard']);
+    void this.router.navigate(['/farms', 'managed']);
   }
 
   private async loadMasterData(): Promise<void> {

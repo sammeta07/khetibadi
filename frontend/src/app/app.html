@@ -7,7 +7,7 @@
     <header class="topbar">
       <a
         class="brand-small"
-        [routerLink]="authState.isOwner() ? '/dashboard' : '/entries'"
+        routerLink="/farms/managed"
       >
         <img class="brand-logo-small" src="/logo.svg" alt="" aria-hidden="true" />
         <span>KhetiBadi</span>
@@ -56,27 +56,80 @@
       (!authState.isAuthenticatedSessionReady() || biometricAuth.isBiometricPending())
     "
   >
-    @if (
-      authState.isAuthenticatedSessionReady() &&
-      !biometricAuth.isBiometricPending() &&
-      !isDashboardRoute &&
-      !isFarmRoute &&
-      authState.activeFarm(); as farm
-    ) {
-      <section class="welcome-row">
-        <div>
-          <p class="eyebrow">{{ farm.role | farmRoleLabel }}</p>
-          <h1>{{ farm.farm_name | smartTitleCase }}</h1>
-        </div>
-      </section>
-      <nav class="tabs" aria-label="Main navigation">
-        <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
-        <a routerLink="/entries" routerLinkActive="active">Daily entry</a>
-        <a routerLink="/reports" routerLinkActive="active">Reports</a>
-      </nav>
-    }
     <router-outlet />
   </main>
+
+  @if (
+    authState.isAuthenticatedSessionReady() &&
+    !biometricAuth.isBiometricPending() &&
+    !isLoginRoute
+  ) {
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <a
+        class="bottom-nav-item"
+        routerLink="/farms/my-farms"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+      >
+        <span class="bottom-nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 10 9-6 9 6v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z" />
+            <path d="M8 21v-7h8v7M3 10l9 6 9-6" />
+          </svg>
+          <span class="bottom-nav-count">{{ authState.user()?.ownedFarms?.length ?? 0 }}</span>
+        </span>
+        <span>My Farms</span>
+      </a>
+
+      <a
+        class="bottom-nav-item"
+        routerLink="/farms/managed"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+      >
+        <span class="bottom-nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="4" width="14" height="17" rx="2" />
+            <path d="M9 4.5h6M9 10h6M9 14h6M9 18h3" />
+          </svg>
+          <span class="bottom-nav-count">{{ authState.user()?.managedFarms?.length ?? 0 }}</span>
+        </span>
+        <span>Managed</span>
+      </a>
+
+      <a
+        class="bottom-nav-item"
+        routerLink="/farms/invitations"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+      >
+        <span class="bottom-nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+          <span class="bottom-nav-count">{{ authState.pendingInvitationCount() }}</span>
+        </span>
+        <span>Invitations</span>
+      </a>
+
+      @if (authState.activeFarm(); as activeFarm) {
+        <a
+          class="bottom-nav-item"
+          [class.active]="isWorkspaceRoute"
+          [routerLink]="['/farms', activeFarm.id, 'entry']"
+        >
+          <span class="bottom-nav-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 20h18M5 20V9l7-5 7 5v11" />
+              <path d="M9 20v-6h6v6M9 10h.01M15 10h.01" />
+            </svg>
+          </span>
+          <span>Workspace</span>
+        </a>
+      }
+    </nav>
+  }
 
   @if (
     authState.isAuthenticatedSessionReady() &&

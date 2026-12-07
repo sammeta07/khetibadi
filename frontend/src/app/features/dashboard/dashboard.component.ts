@@ -1,82 +1,67 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { skip } from 'rxjs';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
 import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
+import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
-interface FarmCardStats {
+export interface FarmCardStats {
   chunksCount: number;
   activeSupervisorCount: number;
 }
 
 @Component({
-  selector: 'app-dashboard',
+  selector: 'app-farms-hub',
   standalone: true,
   imports: [
     AddFarmModalComponent,
-    EmptyStateComponent,
     InviteSupervisorModalComponent,
-    SkeletonLoaderComponent,
     SmartTitleCasePipe,
+    RouterOutlet,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
-export class DashboardComponent implements OnInit {
+export class FarmsHubComponent implements OnInit {
   readonly authState = inject(AuthStateService);
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
 
-  protected pendingInvitations: FarmInvitation[] = [];
-  protected sentInvitations: FarmInvitation[] = [];
-  protected farmStats: Record<string, FarmCardStats> = {};
-  protected addFarmOpen = false;
-  protected inviteFarm: Farm | null = null;
-  protected activeTab: 'owned' | 'managed' | 'invitations' = 'owned';
-  protected invitationSubTab: 'received' | 'sent' = 'received';
-  protected readonly loading = signal(true);
-  protected invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
-  protected sentInvitationActionId: string | null = null;
+  public pendingInvitations: FarmInvitation[] = [];
+  public sentInvitations: FarmInvitation[] = [];
+  public farmStats: Record<string, FarmCardStats> = {};
+  public addFarmOpen = false;
+  public inviteFarm: Farm | null = null;
+  public invitationSubTab: 'all' | 'received' | 'sent' = 'all';
+  public readonly loading = signal(true);
+  public invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
+  public sentInvitationActionId: string | null = null;
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
   async ngOnInit(): Promise<void> {
-    this.applyRequestedTab(this.route.snapshot.queryParamMap.get('tab'));
-    this.route.queryParamMap
-      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => this.applyRequestedTab(params.get('tab')));
     await this.loadDashboard();
   }
 
-  protected get ownedFarms(): Farm[] {
+  public get ownedFarms(): Farm[] {
     return this.authState.user()?.ownedFarms ?? [];
   }
 
-  protected get managedFarms(): Farm[] {
+  public get managedFarms(): Farm[] {
     return this.authState.user()?.managedFarms ?? [];
   }
 
-  protected async selectTab(tab: 'owned' | 'managed' | 'invitations'): Promise<void> {
-    this.activeTab = tab;
-    await this.updateTabInUrl(this.dashboardTabToQueryParam(tab));
-  }
-
-  protected selectInvitationSubTab(tab: 'received' | 'sent'): void {
+  public selectInvitationSubTab(tab: 'all' | 'received' | 'sent'): void {
     this.invitationSubTab = tab;
   }
 
-  protected async loadDashboard(): Promise<void> {
+  public async loadDashboard(): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
     const isCurrentSession = (): boolean =>
@@ -98,6 +83,7 @@ export class DashboardComponent implements OnInit {
         this.authState.setUser(fresh.me);
         this.pendingInvitations = fresh.pendingInvitations;
         this.sentInvitations = fresh.sentInvitations ?? [];
+        this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       });
       if (!isCurrentSession()) {
         return;
@@ -105,6 +91,7 @@ export class DashboardComponent implements OnInit {
       this.authState.setUser(dashboardData.user);
       this.pendingInvitations = dashboardData.pendingInvitations;
       this.sentInvitations = dashboardData.sentInvitations ?? [];
+      this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       const farms = [
         ...dashboardData.user.ownedFarms,
         ...dashboardData.user.managedFarms,
@@ -135,44 +122,50 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  protected formatArea(area: number | null | undefined): string {
+  public formatArea(area: number | null | undefined): string {
     return area == null ? 'Area not set' : `${new Intl.NumberFormat().format(area)} Acres`;
   }
 
-  protected statsFor(farmId: string): FarmCardStats | null {
+  public statsFor(farmId: string): FarmCardStats | null {
     return this.farmStats[farmId] ?? null;
   }
 
-  protected openAddFarm(): void {
+  public openAddFarm(): void {
     this.addFarmOpen = true;
   }
 
-  protected async closeAddFarm(created: boolean): Promise<void> {
+  public async closeAddFarm(created: boolean): Promise<void> {
     this.addFarmOpen = false;
     if (created) {
       await this.loadDashboard();
     }
   }
 
-  protected openInviteModal(farm: Farm): void {
+  public openInviteModal(farm: Farm): void {
     this.inviteFarm = farm;
   }
 
-  protected closeInviteModal(): void {
+  public closeInviteModal(): void {
     this.inviteFarm = null;
   }
 
-  protected onSupervisorInvitationSent(): void {
+  public onSupervisorInvitationSent(): void {
     this.closeInviteModal();
     void this.loadDashboard();
   }
 
-  protected openFarm(farm: Farm): void {
-    this.dashboardService.selectFarm(farm.id);
-    void this.router.navigate(['/farms', farm.id]);
+  public openFarm(farm: Farm): void {
+    const farmId = String(farm.id);
+    const normalizedFarmId = normalizeFarmId(farmId);
+    if (!normalizedFarmId) {
+      this.notifications.error('Farm ID is invalid.');
+      return;
+    }
+    this.dashboardService.selectFarm(normalizedFarmId);
+    void this.router.navigate(['/farms', farmId, 'entry']);
   }
 
-  protected async respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {
+  public async respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {
     if (this.invitationAction) {
       return;
     }
@@ -181,8 +174,9 @@ export class DashboardComponent implements OnInit {
       const token = invitation.id === this.invitationId ? this.invitationToken : null;
       await this.dashboardService.respondToInvitation(invitation.id, accept, token);
       this.pendingInvitations = this.pendingInvitations.filter((item) => item.id !== invitation.id);
+      this.authState.setPendingInvitationCount(this.pendingInvitations.length);
       if (accept) {
-        await this.selectTab('managed');
+        await this.router.navigate(['/farms', 'managed']);
       }
       this.notifications.success(accept ? 'Invitation accepted.' : 'Invitation rejected.');
       if (invitation.id === this.invitationId) {
@@ -201,7 +195,7 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  protected async revokeSentInvitation(invitation: FarmInvitation): Promise<void> {
+  public async revokeSentInvitation(invitation: FarmInvitation): Promise<void> {
     if (this.sentInvitationActionId || invitation.status !== 'PENDING') {
       return;
     }
@@ -221,29 +215,6 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  private updateTabInUrl(tab: 'farms' | 'managed' | 'invitations'): Promise<boolean> {
-    return this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
-  private applyRequestedTab(requestedTab: string | null): void {
-    this.activeTab = requestedTab === 'managed'
-      ? 'managed'
-      : requestedTab === 'invitations' || requestedTab === 'invites'
-        ? 'invitations'
-        : 'owned';
-    const canonicalTab = this.dashboardTabToQueryParam(this.activeTab);
-    if (requestedTab !== canonicalTab) {
-      void this.updateTabInUrl(canonicalTab);
-    }
-  }
-
-  private dashboardTabToQueryParam(tab: 'owned' | 'managed' | 'invitations'): 'farms' | 'managed' | 'invitations' {
-    return tab === 'owned' ? 'farms' : tab;
-  }
-
 }
+
+export { FarmsHubComponent as DashboardComponent };

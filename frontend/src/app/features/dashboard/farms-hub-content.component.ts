@@ -1,0 +1,93 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
+import { Farm, FarmInvitation } from '../../shared/models/domain.models';
+import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
+import { FarmsHubComponent } from './dashboard.component';
+
+type FarmsHubTab = 'owned' | 'managed' | 'invitations';
+
+@Component({
+  selector: 'app-farms-hub-content',
+  standalone: true,
+  imports: [CommonModule, EmptyStateComponent, SkeletonLoaderComponent, SmartTitleCasePipe],
+  templateUrl: './farms-hub-content.component.html',
+  styleUrl: './dashboard.component.scss',
+})
+export class FarmsHubContentComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly hub = inject(FarmsHubComponent);
+
+  protected readonly activeTab = signal<FarmsHubTab>('managed');
+  protected readonly loading = this.hub.loading;
+
+  protected get invitationAction(): FarmsHubComponent['invitationAction'] {
+    return this.hub.invitationAction;
+  }
+
+  protected get sentInvitationActionId(): string | null {
+    return this.hub.sentInvitationActionId;
+  }
+
+  ngOnInit(): void {
+    this.route.data.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((data) => {
+      this.activeTab.set(data['hubTab'] as FarmsHubTab);
+    });
+  }
+
+  protected get ownedFarms(): Farm[] {
+    return this.hub.ownedFarms;
+  }
+
+  protected get managedFarms(): Farm[] {
+    return this.hub.managedFarms;
+  }
+
+  protected get pendingInvitations(): FarmInvitation[] {
+    return this.hub.pendingInvitations;
+  }
+
+  protected get sentInvitations(): FarmInvitation[] {
+    return this.hub.sentInvitations;
+  }
+
+  protected get invitationSubTab(): 'all' | 'received' | 'sent' {
+    return this.hub.invitationSubTab;
+  }
+
+  protected formatArea(area: number | null | undefined): string {
+    return this.hub.formatArea(area);
+  }
+
+  protected statsFor(farmId: string) {
+    return this.hub.statsFor(farmId);
+  }
+
+  protected openAddFarm(): void {
+    this.hub.openAddFarm();
+  }
+
+  protected openInviteModal(farm: Farm): void {
+    this.hub.openInviteModal(farm);
+  }
+
+  protected openFarm(farm: Farm): void {
+    this.hub.openFarm(farm);
+  }
+
+  protected selectInvitationSubTab(tab: 'all' | 'received' | 'sent'): void {
+    this.hub.selectInvitationSubTab(tab);
+  }
+
+  protected respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {
+    return this.hub.respondToInvitation(invitation, accept);
+  }
+
+  protected revokeSentInvitation(invitation: FarmInvitation): Promise<void> {
+    return this.hub.revokeSentInvitation(invitation);
+  }
+}

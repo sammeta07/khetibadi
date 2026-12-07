@@ -76,10 +76,12 @@ export class AuthStateService {
   private readonly userState = signal<AppUser | null>(null);
   private readonly activeFarmIdState = signal('');
   private readonly authenticatedSessionReadyState = signal(false);
+  private readonly pendingInvitationCountState = signal(0);
 
   readonly user = this.userState.asReadonly();
   readonly activeFarmId = this.activeFarmIdState.asReadonly();
   readonly isAuthenticatedSessionReady = this.authenticatedSessionReadyState.asReadonly();
+  readonly pendingInvitationCount = this.pendingInvitationCountState.asReadonly();
   readonly farms = computed<FarmOption[]>(() => {
     const user = this.userState();
     if (!user) {
@@ -122,6 +124,7 @@ export class AuthStateService {
   setUser(user: AppUser): void {
     if (this.userState()?.id !== user.id) {
       this.authenticatedSessionReadyState.set(false);
+      this.pendingInvitationCountState.set(0);
     }
     const storage = this.authStorage;
     storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
@@ -177,6 +180,10 @@ export class AuthStateService {
     this.activeFarmIdState.set(farmId);
   }
 
+  setPendingInvitationCount(count: number): void {
+    this.pendingInvitationCountState.set(Math.max(0, Math.trunc(count)));
+  }
+
   setRegistrationMobile(mobile: string): void {
     this.registrationMobile = mobile;
   }
@@ -187,6 +194,7 @@ export class AuthStateService {
     this.persistentSession = false;
     this.userState.set(null);
     this.activeFarmIdState.set('');
+    this.pendingInvitationCountState.set(0);
     this.authenticatedSessionReadyState.set(false);
     this.registrationMobile = '';
   }

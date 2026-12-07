@@ -1,22 +1,13 @@
-import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { skip } from 'rxjs';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
-import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
-import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
-import { Fertilizer, Plot } from '../../shared/models/domain.models';
+import { Fertilizer, Farm, Plot } from '../../shared/models/domain.models';
 import { formatDateForDisplay } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
-import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
-import { ReportComponent } from '../reports/report.component';
-import { ExportDispatchComponent } from './export-dispatch.component';
-import { FarmAnalyticsComponent } from './farm-analytics.component';
+import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 import {
   ChunkPlantation,
   FarmWorkspaceService,
@@ -24,23 +15,13 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports' | 'exports' | 'workers' | 'analytics';
-
 @Component({
   selector: 'app-farm-workspace',
   standalone: true,
   imports: [
-    CommonModule,
-    EmptyStateComponent,
-    ReactiveFormsModule,
     RouterLink,
-    SkeletonLoaderComponent,
-    DailyEntryComponent,
-    ExportDispatchComponent,
-    FarmAnalyticsComponent,
-    ReportComponent,
-    DigitsOnlyDirective,
-    NormalizeTextDirective,
+    RouterLinkActive,
+    RouterOutlet,
     SmartTitleCasePipe,
   ],
   templateUrl: './farm-workspace.component.html',
@@ -54,31 +35,37 @@ export class FarmWorkspaceComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly workspaceService = inject(FarmWorkspaceService);
 
-  protected readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
-  protected readonly role = signal<WorkspaceRole | null>(null);
-  protected readonly activeTab = signal<WorkspaceTab>('daily');
-  protected readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
-  protected readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
-  protected readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
-  protected readonly plantations = signal<ChunkPlantation[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly busy = signal(false);
-  protected readonly chunkStatusChangingId = signal<string | null>(null);
-  protected readonly chunkStatusTargetDisabled = signal<boolean | null>(null);
-  protected readonly errorMessage = signal('');
-  protected readonly chunkCodes = signal('');
-  protected readonly fertilizerName = signal('');
-  protected readonly fertilizerUnit = signal('kg');
-  protected readonly plantationChunkId = signal('');
-  protected readonly editingPlantation = signal<ChunkPlantation | null>(null);
-  protected readonly activeChunks = computed(() => this.chunks().filter((chunk) => chunk.is_active));
-  protected readonly activeSupervisorCount = computed(() =>
+  public readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
+  public readonly role = signal<WorkspaceRole | null>(null);
+  public readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
+  public readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
+  public readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
+  public readonly plantations = signal<ChunkPlantation[]>([]);
+  public readonly loading = signal(true);
+  public readonly busy = signal(false);
+  public readonly chunkStatusChangingId = signal<string | null>(null);
+  public readonly chunkStatusTargetDisabled = signal<boolean | null>(null);
+  public readonly errorMessage = signal('');
+  public readonly chunkCodes = signal('');
+  public readonly fertilizerName = signal('');
+  public readonly fertilizerUnit = signal('kg');
+  public readonly plantationChunkId = signal('');
+  public readonly editingPlantation = signal<ChunkPlantation | null>(null);
+  public readonly farmSwitcherOpen = signal(false);
+  public readonly switchableFarms = computed<Farm[]>(() => {
+    const user = this.authState.user();
+    return [...new Map(
+      [...(user?.ownedFarms ?? []), ...(user?.managedFarms ?? [])].map((farm) => [farm.id, farm]),
+    ).values()];
+  });
+  public readonly activeChunks = computed(() => this.chunks().filter((chunk) => chunk.is_active));
+  public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
   );
-  protected readonly totalPlants = computed(() =>
+  public readonly totalPlants = computed(() =>
     this.plantations().reduce((total, plantation) => total + plantation.plant_count, 0),
   );
-  protected readonly expectedYieldSummary = computed(() => {
+  public readonly expectedYieldSummary = computed(() => {
     const totals = new Map<string, number>();
     for (const plantation of this.plantations()) {
       const key = plantation.expected_yield_unit;
@@ -89,11 +76,11 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     return [...totals].map(([unit, amount]) => `${new Intl.NumberFormat().format(amount)} ${unit}`).join(' · ');
   });
-  protected readonly selectedChunkCode = computed(() =>
+  public readonly selectedChunkCode = computed(() =>
     this.chunks().find((chunk) => chunk.id === this.plantationChunkId())?.plot_code ?? '',
   );
 
-  protected readonly plantationForm = new FormGroup({
+  public readonly plantationForm = new FormGroup({
     plantName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     plantCategory: new FormControl<'TREE' | 'PLANT' | 'CROP' | 'HERB'>('TREE', { nonNullable: true }),
     plantCount: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
@@ -106,47 +93,50 @@ export class FarmWorkspaceComponent implements OnInit {
   });
 
   private farmId = '';
-  private requestedTab: WorkspaceTab | null = null;
   private workspaceRequestId = 0;
 
   async ngOnInit(): Promise<void> {
-    this.applyRequestedTab(this.route.snapshot.queryParamMap.get('tab'));
-    this.route.queryParamMap
-      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => this.applyRequestedTab(params.get('tab')));
-    this.farmId = this.route.snapshot.paramMap.get('farmId') ?? '';
-    if (!this.farmId) {
-      this.loading.set(false);
-      this.errorMessage.set('Farm was not specified.');
-      return;
-    }
-    this.authState.setActiveFarmId(this.farmId);
-    await this.loadWorkspace();
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const farmId = normalizeFarmId(params.get('farmId'));
+        if (!farmId) {
+          this.redirectInvalidFarmId();
+          return;
+        }
+        this.farmId = farmId;
+        this.authState.setActiveFarmId(this.farmId);
+        this.farm.set(null);
+        this.role.set(null);
+        void this.loadWorkspace();
+      });
   }
 
-  protected selectTab(tab: WorkspaceTab): void {
-    this.activeTab.set(tab);
-    this.requestedTab = tab;
-    this.updateTabInUrl(this.workspaceTabToQueryParam(tab));
+  public toggleFarmSwitcher(): void {
+    this.farmSwitcherOpen.update((open) => !open);
   }
 
-  protected navigateToDashboard(): void {
-    void this.router.navigate(['/dashboard']);
+  public closeFarmSwitcher(): void {
+    this.farmSwitcherOpen.set(false);
   }
 
-  protected plantationsFor(chunkId: string): ChunkPlantation[] {
+  public navigateToDashboard(): void {
+    void this.router.navigate(['/farms', 'managed']);
+  }
+
+  public plantationsFor(chunkId: string): ChunkPlantation[] {
     return this.plantations().filter((plantation) => plantation.chunk_id === chunkId);
   }
 
-  protected inputValue(event: Event): string {
+  public inputValue(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;
   }
 
-  protected formatPlantedDate(value: string): string {
+  public formatPlantedDate(value: string): string {
     return formatDateForDisplay(value) ?? 'Select date';
   }
 
-  protected async addChunks(event: SubmitEvent): Promise<void> {
+  public async addChunks(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     this.clearMessages();
     const chunkCodes = this.parseChunkCodes(this.chunkCodes());
@@ -155,7 +145,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      await this.workspaceService.addChunks(this.farmId, chunkCodes);
+      await this.workspaceService.addChunks(this.requireValidFarmId(), chunkCodes);
       this.chunkCodes.set('');
       await this.loadWorkspace();
       this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
@@ -166,7 +156,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  protected openPlantationForm(chunkId: string, plantation?: ChunkPlantation): void {
+  public openPlantationForm(chunkId: string, plantation?: ChunkPlantation): void {
     if (this.chunks().some((chunk) => chunk.id === chunkId && chunk.isDisabled)) {
       return;
     }
@@ -184,7 +174,7 @@ export class FarmWorkspaceComponent implements OnInit {
     });
   }
 
-  protected closePlantationForm(): void {
+  public closePlantationForm(): void {
     this.plantationChunkId.set('');
     this.editingPlantation.set(null);
     this.plantationForm.reset({
@@ -198,7 +188,7 @@ export class FarmWorkspaceComponent implements OnInit {
     });
   }
 
-  protected async toggleChunkStatus(chunk: Plot, isDisabled: boolean): Promise<void> {
+  public async toggleChunkStatus(chunk: Plot, isDisabled: boolean): Promise<void> {
     if (this.busy()) {
       return;
     }
@@ -225,7 +215,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  protected async savePlantation(): Promise<void> {
+  public async savePlantation(): Promise<void> {
     this.clearMessages();
     if (!this.plantationChunkId() || this.plantationForm.invalid) {
       this.plantationForm.markAllAsTouched();
@@ -246,9 +236,9 @@ export class FarmWorkspaceComponent implements OnInit {
     try {
       const editingPlantation = this.editingPlantation();
       if (editingPlantation) {
-        await this.workspaceService.updatePlantation(this.farmId, editingPlantation.id, input);
+        await this.workspaceService.updatePlantation(this.requireValidFarmId(), editingPlantation.id, input);
       } else {
-        await this.workspaceService.addPlantation(this.farmId, input);
+        await this.workspaceService.addPlantation(this.requireValidFarmId(), input);
       }
       this.closePlantationForm();
       await this.loadWorkspace();
@@ -260,7 +250,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  protected async addFertilizer(event: SubmitEvent): Promise<void> {
+  public async addFertilizer(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     this.clearMessages();
     const name = this.fertilizerName().trim();
@@ -270,7 +260,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      await this.workspaceService.addFertilizer(this.farmId, name, this.fertilizerUnit());
+      await this.workspaceService.addFertilizer(this.requireValidFarmId(), name, this.fertilizerUnit());
       this.fertilizerName.set('');
       await this.loadWorkspace();
       this.notifications.success('Fertilizer added.');
@@ -281,7 +271,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  protected async setFertilizerActive(
+  public async setFertilizerActive(
     fertilizer: Fertilizer,
     isActive: boolean,
   ): Promise<void> {
@@ -294,7 +284,7 @@ export class FarmWorkspaceComponent implements OnInit {
     );
     this.busy.set(true);
     try {
-      await this.workspaceService.setFertilizerActive(this.farmId, fertilizer.id, isActive);
+      await this.workspaceService.setFertilizerActive(this.requireValidFarmId(), fertilizer.id, isActive);
       await this.loadWorkspace();
       this.notifications.success(isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.');
     } catch (error) {
@@ -306,18 +296,23 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   private async loadWorkspace(): Promise<void> {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId) {
+      this.redirectInvalidFarmId();
+      return;
+    }
+    this.farmId = farmId;
     const requestId = ++this.workspaceRequestId;
-    const firstLoad = this.role() === null;
     this.loading.set(true);
     this.errorMessage.set('');
     try {
       const [masterData, plantations] = await Promise.all([
-        this.workspaceService.getMasterData(this.farmId, (fresh) => {
+        this.workspaceService.getMasterData(farmId, (fresh) => {
           if (requestId === this.workspaceRequestId) {
             this.applyMasterData(fresh);
           }
         }),
-        this.workspaceService.getPlantations(this.farmId, (fresh) => {
+        this.workspaceService.getPlantations(farmId, (fresh) => {
           if (requestId === this.workspaceRequestId) {
             this.plantations.set(fresh);
           }
@@ -326,7 +321,7 @@ export class FarmWorkspaceComponent implements OnInit {
       if (requestId !== this.workspaceRequestId) {
         return;
       }
-      this.applyMasterData(masterData, firstLoad);
+      this.applyMasterData(masterData);
       this.plantations.set(plantations);
     } catch (error) {
       if (requestId !== this.workspaceRequestId) {
@@ -342,10 +337,26 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  private applyMasterData(
-    masterData: Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>,
-    initializeTab = false,
-  ): void {
+  private requireValidFarmId(): string {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId) {
+      throw new Error('Farm ID is invalid.');
+    }
+    return farmId;
+  }
+
+  private redirectInvalidFarmId(): void {
+    this.workspaceRequestId += 1;
+    this.farmId = '';
+    this.authState.setActiveFarmId('');
+    this.farm.set(null);
+    this.role.set(null);
+    this.loading.set(false);
+    this.errorMessage.set('');
+    void this.router.navigate(['/farms', 'managed'], { replaceUrl: true });
+  }
+
+  private applyMasterData(masterData: Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>): void {
     const currentUserId = this.authState.user()?.id;
     const currentUserRoles = masterData.members
       .filter((member) => member.user_id === currentUserId && member.is_active)
@@ -367,90 +378,6 @@ export class FarmWorkspaceComponent implements OnInit {
         ? 'OWNER'
         : 'WORKER';
     this.role.set(role);
-    if (initializeTab) {
-      const requestedTab = this.requestedTab;
-      const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
-        ? requestedTab
-        : this.defaultTabForRole(role);
-      this.activeTab.set(activeTab);
-      const queryTab = this.workspaceTabToQueryParam(activeTab);
-      if (this.route.snapshot.queryParamMap.get('tab') !== queryTab) {
-        this.updateTabInUrl(queryTab);
-      }
-    }
-  }
-
-  private applyRequestedTab(value: string | null): void {
-    const requestedTab = this.workspaceTabFromQueryParam(value);
-    this.requestedTab = requestedTab;
-    const role = this.role();
-    if (!role) {
-      if (requestedTab) {
-        this.activeTab.set(requestedTab);
-      }
-      return;
-    }
-
-    const activeTab = requestedTab && this.isTabAvailable(requestedTab, role)
-      ? requestedTab
-      : this.defaultTabForRole(role);
-    this.activeTab.set(activeTab);
-    const queryTab = this.workspaceTabToQueryParam(activeTab);
-    if (value !== queryTab) {
-      this.updateTabInUrl(queryTab);
-    }
-  }
-
-  private workspaceTabFromQueryParam(value: string | null): WorkspaceTab | null {
-    switch (value) {
-      case 'entry':
-        return 'daily';
-      case 'chunks':
-        return 'chunks';
-      case 'fertilizers':
-        return 'fertilizers';
-      case 'reports':
-        return 'reports';
-      case 'overview':
-        return 'overview';
-      case 'exports':
-        return 'exports';
-      case 'workers':
-        return 'workers';
-      case 'analytics':
-        return 'analytics';
-      default:
-        return null;
-    }
-  }
-
-  private workspaceTabToQueryParam(tab: WorkspaceTab): string {
-    return tab === 'daily' ? 'entry' : tab;
-  }
-
-  private isTabAvailable(tab: WorkspaceTab, role: WorkspaceRole): boolean {
-    if (role === 'OWNER') {
-      return tab === 'overview' || tab === 'reports' ||
-        tab === 'exports' || tab === 'workers' || tab === 'analytics';
-    }
-    if (role === 'SUPERVISOR') {
-      return tab === 'daily' || tab === 'chunks' || tab === 'fertilizers' ||
-        tab === 'reports' || tab === 'exports' || tab === 'workers' || tab === 'analytics';
-    }
-    return false;
-  }
-
-  private defaultTabForRole(role: WorkspaceRole): WorkspaceTab {
-    return role === 'SUPERVISOR' ? 'daily' : 'overview';
-  }
-
-  private updateTabInUrl(tab: string): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
   }
 
   private parseChunkCodes(raw: string): string[] | null {

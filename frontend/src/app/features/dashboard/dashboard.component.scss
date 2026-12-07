@@ -65,55 +65,6 @@
   flex: 0 0 auto;
 }
 
-.dashboard-tabs {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  border-bottom: 1px solid #dfe7df;
-  margin-bottom: 0.55rem;
-}
-
-.dashboard-tabs button {
-  flex: 0 0 auto;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0.3rem 0.75rem;
-  background: transparent;
-  color: #68756c;
-  font-size: 0.82rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.dashboard-tabs button.active {
-  border-bottom-color: #34704d;
-  color: #24553c;
-}
-
-.tab-count {
-  min-width: 1.2rem;
-  min-height: 1.2rem;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 999px;
-  padding: 0 0.35rem;
-  background: #e8f2e9;
-  color: #24553c;
-  font-size: 0.68rem;
-  font-weight: 800;
-}
-
-.invitation-count {
-  background: #fce8e7;
-  color: #a52d2d;
-}
-
 .dashboard-section {
   flex: 1 1 0%;
   min-width: 0;
@@ -141,41 +92,12 @@
   background: #fbfdfb;
 }
 
-.invitation-subtabs {
-  display: flex;
+.invitation-group-title {
   flex: 0 0 auto;
-  gap: 0.35rem;
-  margin-bottom: 0.65rem;
-  border-bottom: 1px solid #e3e9e3;
-}
-
-.invitation-subtabs button {
-  min-height: 34px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0.35rem 0.55rem;
-  background: transparent;
-  color: #68756c;
-  font-size: 0.76rem;
+  margin: 0 0 0.4rem;
+  color: #475569;
+  font-size: 0.78rem;
   font-weight: 700;
-}
-
-.invitation-subtabs button.active {
-  border-bottom-color: #34704d;
-  color: #24553c;
-}
-
-.invitation-subtabs svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .sent-invitation-card {
@@ -345,13 +267,6 @@
 }
 
 @media (max-width: 480px) {
-  .dashboard-tabs button {
-    flex: 1 1 0;
-    justify-content: center;
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-
   .farm-card-actions {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
