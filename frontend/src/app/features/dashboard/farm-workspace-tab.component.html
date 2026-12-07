@@ -87,12 +87,14 @@
                           >×</button>
                         </div>
                       </div>
-                      <span class="plantation-metrics">
-                        {{ plantation.plant_count }} plants • {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
-                      </span>
-                      @if (plantation.planted_date) {
-                        <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
-                      }
+                      <div class="plantation-metrics-row">
+                        <span class="plantation-metrics">
+                          {{ plantation.plant_count }} plants • {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
+                        </span>
+                        @if (plantation.planted_date) {
+                          <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
+                        }
+                      </div>
                     </article>
                   }
                 } @else {
@@ -197,12 +199,14 @@
                             >×</button>
                           </div>
                         </div>
-                        <span class="plantation-metrics">
-                          {{ plantation.plant_count }} plants • {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
-                        </span>
-                        @if (plantation.planted_date) {
-                          <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
-                        }
+                        <div class="plantation-metrics-row">
+                          <span class="plantation-metrics">
+                            {{ plantation.plant_count }} plants • {{ plantation.expected_yield_qty }} {{ plantation.expected_yield_unit }}
+                          </span>
+                          @if (plantation.planted_date) {
+                            <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
+                          }
+                        </div>
                       </article>
                     }
                   } @else {
