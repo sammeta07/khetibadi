@@ -38,12 +38,15 @@ export class DashboardComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   protected pendingInvitations: FarmInvitation[] = [];
+  protected sentInvitations: FarmInvitation[] = [];
   protected farmStats: Record<string, FarmCardStats> = {};
   protected addFarmOpen = false;
   protected inviteFarm: Farm | null = null;
   protected activeTab: 'owned' | 'managed' | 'invitations' = 'owned';
+  protected invitationSubTab: 'received' | 'sent' = 'received';
   protected readonly loading = signal(true);
   protected invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
+  protected sentInvitationActionId: string | null = null;
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
@@ -77,6 +80,10 @@ export class DashboardComponent implements OnInit {
     await this.updateTabInUrl(tab === 'owned' ? 'farms' : tab === 'invitations' ? 'invites' : 'managed');
   }
 
+  protected selectInvitationSubTab(tab: 'received' | 'sent'): void {
+    this.invitationSubTab = tab;
+  }
+
   protected async loadDashboard(): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
@@ -98,12 +105,14 @@ export class DashboardComponent implements OnInit {
         }
         this.authState.setUser(fresh.me);
         this.pendingInvitations = fresh.pendingInvitations;
+        this.sentInvitations = fresh.sentInvitations ?? [];
       });
       if (!isCurrentSession()) {
         return;
       }
       this.authState.setUser(dashboardData.user);
       this.pendingInvitations = dashboardData.pendingInvitations;
+      this.sentInvitations = dashboardData.sentInvitations ?? [];
       const farms = [
         ...dashboardData.user.ownedFarms,
         ...dashboardData.user.managedFarms,
@@ -197,6 +206,26 @@ export class DashboardComponent implements OnInit {
       this.notifications.error(error instanceof Error ? error.message : 'Could not respond to invitation.');
     } finally {
       this.invitationAction = null;
+    }
+  }
+
+  protected async revokeSentInvitation(invitation: FarmInvitation): Promise<void> {
+    if (this.sentInvitationActionId || invitation.status !== 'PENDING') {
+      return;
+    }
+    this.sentInvitationActionId = invitation.id;
+    try {
+      await this.dashboardService.revokeInvitation(invitation.id);
+      this.sentInvitations = this.sentInvitations.map((item) =>
+        item.id === invitation.id
+          ? { ...item, status: 'CANCELLED', responded_at: new Date().toISOString() }
+          : item,
+      );
+      this.notifications.success('Invitation cancelled.');
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Could not cancel invitation.');
+    } finally {
+      this.sentInvitationActionId = null;
     }
   }
 

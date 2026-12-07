@@ -32,7 +32,7 @@
       [attr.aria-pressed]="activeTab === 'invitations'"
       (click)="selectTab('invitations')"
     >
-      Invites
+      Invitations
       @if (pendingInvitations.length) {
         <span class="tab-count invitation-count">{{ pendingInvitations.length }}</span>
       }
@@ -110,51 +110,122 @@
     </section>
   } @else {
     <section class="dashboard-section invitation-section">
-      @if (pendingInvitations.length) {
+      <nav class="invitation-subtabs" aria-label="Invitation direction">
+        <button
+          type="button"
+          [class.active]="invitationSubTab === 'received'"
+          [attr.aria-pressed]="invitationSubTab === 'received'"
+          (click)="selectInvitationSubTab('received')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v12m0 0 5-5m-5 5-5-5" />
+            <path d="M5 19h14" />
+          </svg>
+          Received
+          @if (pendingInvitations.length) {
+            <span class="tab-count invitation-count">{{ pendingInvitations.length }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          [class.active]="invitationSubTab === 'sent'"
+          [attr.aria-pressed]="invitationSubTab === 'sent'"
+          (click)="selectInvitationSubTab('sent')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20V8m0 0 5 5m-5-5-5 5" />
+            <path d="M5 5h14" />
+          </svg>
+          Sent
+        </button>
+      </nav>
+
+      @if (invitationSubTab === 'received') {
+        @if (pendingInvitations.length) {
+          <div class="invitation-list">
+            @for (invitation of pendingInvitations; track invitation.id) {
+              <article class="invitation-card">
+                <div class="invitation-info">
+                  <div class="invitation-title">
+                    <h3>{{ invitation.farm_name | smartTitleCase }}</h3>
+                    <span class="role-badge">{{ invitation.role }}</span>
+                  </div>
+                  <div class="invitation-meta">
+                    <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
+                    <span>·</span>
+                    <span>
+                      {{ invitation.owner_name | smartTitleCase }}
+                      @if (invitation.owner_mobile) {
+                        ({{ invitation.owner_mobile }})
+                      }
+                    </span>
+                  </div>
+                </div>
+                <div class="invitation-actions">
+                  <button
+                    class="button button-primary"
+                    type="button"
+                    [disabled]="invitationAction?.id === invitation.id"
+                    (click)="respondToInvitation(invitation, true)"
+                  >
+                    {{ invitationAction?.id === invitation.id && invitationAction.action === 'accept' ? 'Accepting…' : 'Accept' }}
+                  </button>
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    [disabled]="invitationAction?.id === invitation.id"
+                    (click)="respondToInvitation(invitation, false)"
+                  >
+                    {{ invitationAction?.id === invitation.id && invitationAction.action === 'reject' ? 'Rejecting…' : 'Reject' }}
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <app-empty-state
+            title="No pending invitations"
+            subtitle="New supervisor invitations from farm owners will appear here."
+          />
+        }
+      } @else if (sentInvitations.length) {
         <div class="invitation-list">
-          @for (invitation of pendingInvitations; track invitation.id) {
-            <article class="invitation-card">
+          @for (invitation of sentInvitations; track invitation.id) {
+            <article class="invitation-card sent-invitation-card">
               <div class="invitation-info">
                 <div class="invitation-title">
-                  <h3>{{ invitation.farm_name | smartTitleCase }}</h3>
-                  <span class="role-badge">SUPERVISOR</span>
+                  <h3>{{ invitation.invitee_name ? (invitation.invitee_name | smartTitleCase) : invitation.invitee_email }}</h3>
+                  <span class="invitation-status" [class.status-pending]="invitation.status === 'PENDING'" [class.status-accepted]="invitation.status === 'ACCEPTED'">{{ invitation.status }}</span>
                 </div>
+                @if (invitation.invitee_name) {
+                  <div class="invitation-meta"><span>{{ invitation.invitee_email }}</span></div>
+                }
                 <div class="invitation-meta">
-                  <span>{{ invitation.location ? (invitation.location | smartTitleCase) : 'Location not set' }}</span>
+                  <span>{{ invitation.farm_name | smartTitleCase }}</span>
                   <span>·</span>
-                  <span>
-                    {{ invitation.owner_name | smartTitleCase }}
-                    @if (invitation.owner_mobile) {
-                      ({{ invitation.owner_mobile }})
-                    }
-                  </span>
+                  <span>{{ invitation.role }}</span>
                 </div>
               </div>
-              <div class="invitation-actions">
-                <button
-                  class="button button-primary"
-                  type="button"
-                  [disabled]="invitationAction?.id === invitation.id"
-                  (click)="respondToInvitation(invitation, true)"
-                >
-                  {{ invitationAction?.id === invitation.id && invitationAction.action === 'accept' ? 'Accepting…' : 'Accept' }}
-                </button>
-                <button
-                  class="button button-secondary"
-                  type="button"
-                  [disabled]="invitationAction?.id === invitation.id"
-                  (click)="respondToInvitation(invitation, false)"
-                >
-                  {{ invitationAction?.id === invitation.id && invitationAction.action === 'reject' ? 'Rejecting…' : 'Reject' }}
-                </button>
-              </div>
+              @if (invitation.status === 'PENDING') {
+                <div class="invitation-actions">
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    [disabled]="sentInvitationActionId === invitation.id"
+                    [attr.aria-label]="'Cancel invitation to ' + invitation.invitee_email"
+                    (click)="revokeSentInvitation(invitation)"
+                  >
+                    {{ sentInvitationActionId === invitation.id ? 'Cancelling…' : 'Cancel' }}
+                  </button>
+                </div>
+              }
             </article>
           }
         </div>
       } @else {
         <app-empty-state
-          title="No pending invitations"
-          subtitle="New supervisor invitations from farm owners will appear here."
+          title="No sent invitations"
+          subtitle="Invitations sent to supervisors across your farms will appear here."
         />
       }
     </section>

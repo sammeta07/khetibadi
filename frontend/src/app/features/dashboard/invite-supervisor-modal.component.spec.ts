@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Farm, FarmInvitation } from '../../shared/models/domain.models';
+import { Farm } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { DashboardService } from './dashboard.service';
 import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
@@ -10,36 +10,15 @@ const farm: Farm = {
   location: null,
 };
 
-const invitation: FarmInvitation = {
-  id: 'invitation-1',
-  farm_id: farm.id,
-  farm_name: farm.farm_name,
-  location: farm.location,
-  owner_name: 'Owner',
-  owner_email: 'owner@example.test',
-  owner_mobile: null,
-  invited_by_name: 'Owner',
-  invitee_email: 'supervisor@example.test',
-  role: 'SUPERVISOR',
-  status: 'PENDING',
-  created_at: '2026-12-02',
-  responded_at: null,
-  token: null,
-};
-
 describe('InviteSupervisorModalComponent', () => {
   let dashboard: {
-    getFarmInvitations: ReturnType<typeof vi.fn>;
     inviteSupervisor: ReturnType<typeof vi.fn>;
-    revokeInvitation: ReturnType<typeof vi.fn>;
   };
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     dashboard = {
-      getFarmInvitations: vi.fn().mockResolvedValue([]),
       inviteSupervisor: vi.fn(),
-      revokeInvitation: vi.fn().mockResolvedValue(undefined),
     };
     notifications = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -60,7 +39,7 @@ describe('InviteSupervisorModalComponent', () => {
   }
 
   it('emits success immediately and always clears the sending state', async () => {
-    dashboard.inviteSupervisor.mockResolvedValue(invitation);
+    dashboard.inviteSupervisor.mockResolvedValue({});
     const fixture = await createComponent();
     const component = fixture.componentInstance;
     const invitationSent = vi.fn();
@@ -72,8 +51,9 @@ describe('InviteSupervisorModalComponent', () => {
     expect(dashboard.inviteSupervisor).toHaveBeenCalledWith(farm.id, 'supervisor@example.test');
     expect(invitationSent).toHaveBeenCalledWith('supervisor@example.test');
     expect(notifications.success).toHaveBeenCalledWith(
-      'Supervisor invited! They can accept it from their Invites tab.',
+      'Supervisor invited! They can accept it from the Invitations tab.',
     );
+    expect(fixture.nativeElement.textContent).not.toContain('Existing invitations');
     expect(component['busy']()).toBe(false);
     expect(component['form'].controls.email.value).toBe('');
   });

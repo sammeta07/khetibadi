@@ -50,6 +50,7 @@ export class DailyEntryComponent {
     }),
   });
   protected readonly plots = signal<Plot[]>([]);
+  protected readonly allChunksDisabled = signal(false);
   protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
   protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
   protected readonly loading = signal(false);
@@ -193,7 +194,11 @@ export class DailyEntryComponent {
 
   private applyMasterData(masterData: Awaited<ReturnType<DailyEntryService['getFarmMasterData']>>): void {
     const previousSelection = this.plotSelection();
-    const plots = masterData.plots.filter((plot) => plot.is_active);
+    const activePlots = masterData.plots.filter((plot) => plot.is_active);
+    const plots = activePlots.filter((plot) => !plot.isDisabled);
+    this.allChunksDisabled.set(
+      masterData.plots.length > 0 && masterData.plots.every((plot) => plot.isDisabled),
+    );
     this.plots.set(plots);
     this.plotSelection.set(Object.fromEntries(
       plots.map((plot) => [

@@ -1,0 +1,207 @@
+.account-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2.5vh 2.5vw;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.account-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(95vw, 480px);
+  height: 95vh;
+  max-height: 95dvh;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.account-dialog-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e3e9e3;
+  padding: 16px 18px 12px;
+}
+
+.account-eyebrow {
+  margin: 0 0 3px;
+  color: #34704d;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-dialog-header h2 {
+  margin: 0;
+  color: #173a2a;
+  font-size: 1.15rem;
+}
+
+.account-close {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f6f2;
+  color: #53665a;
+  font-size: 1.4rem;
+}
+
+.account-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px 20px;
+}
+
+.account-section {
+  display: grid;
+  gap: 10px;
+  border-bottom: 1px solid #e3e9e3;
+  padding-bottom: 14px;
+}
+
+.account-section h3 {
+  margin: 0;
+  color: #173a2a;
+  font-size: 0.92rem;
+}
+
+.account-form {
+  display: grid;
+  gap: 10px;
+}
+
+.account-field {
+  display: grid;
+  gap: 4px;
+  color: #293e32;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.account-field > input,
+.account-password input {
+  width: 100%;
+  height: 38px;
+  border: 1px solid #cbd8cf;
+  border-radius: 9px;
+  padding: 0 10px;
+  background: #fbfdfb;
+  color: #13251b;
+  font-size: 0.85rem;
+}
+
+.account-field > input:disabled {
+  background: #f1f4f1;
+  color: #69756c;
+}
+
+.account-field small,
+.account-biometric small {
+  color: #68756c;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.account-password {
+  position: relative;
+  display: block;
+}
+
+.account-password input {
+  padding-right: 42px;
+}
+
+.account-password button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: #53665a;
+}
+
+.account-password button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-submit {
+  min-height: 38px;
+  border: 0;
+  border-radius: 9px;
+  background: #2e7d32;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.account-submit:disabled {
+  opacity: 0.65;
+}
+
+.account-error {
+  margin: 0;
+  color: #a52d2d;
+  font-size: 0.75rem;
+}
+
+.account-biometric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.account-biometric span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-biometric strong {
+  color: #1d2921;
+  font-size: 0.78rem;
+}
+
+.account-biometric input {
+  width: 38px;
+  height: 22px;
+  accent-color: #2e7d32;
+}
+
+@media (max-height: 620px) {
+  .account-dialog-header {
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .account-dialog-body {
+    gap: 10px;
+    padding-top: 10px;
+  }
+}

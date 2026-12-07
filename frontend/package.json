@@ -8,6 +8,7 @@
     "build:test": "ng build --configuration test && npx cap sync android",
     "build:stage": "ng build --configuration stage && npx cap sync android",
     "build:prod": "ng build --configuration production && npx cap sync android",
+    "generate:brand-assets": "node scripts/generate-brand-assets.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -39,6 +40,7 @@
     "@angular/compiler-cli": "^22.3.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
+    "sharp": "^0.34.5",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
   }

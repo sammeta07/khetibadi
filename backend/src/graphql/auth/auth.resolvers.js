@@ -6,7 +6,7 @@ import { env } from '../../config/env.js';
 import { loadCurrentUser } from '../users/user.resolvers.js';
 import { fail } from '../shared/errors.js';
 import { normalizeEmail, normalizeMobile, requiredText } from '../shared/validation.js';
-import { normalizeLower } from '../../utils/sanitize.js';
+import { normalizeLower, normalizeText } from '../../utils/sanitize.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const tokenIssuer = 'khetibadi-api';
@@ -95,6 +95,61 @@ export const authResolvers = {
         throw fail('Email/mobile or password is incorrect.', 'UNAUTHENTICATED');
       }
       return authPayload(user);
+    },
+
+    updateProfile: async (_, { name, mobile }, context) => {
+      const user = requireAuth(context);
+      const displayName = requiredText(normalizeText(name), 'Name', 100);
+      const accountMobile = normalizeMobile(mobile);
+
+      let result;
+      try {
+        result = await pool.query(
+          `UPDATE users
+           SET name = $2, mobile = $3
+           WHERE id = $1 AND is_active = TRUE
+           RETURNING id, name, email, mobile`,
+          [user.id, displayName, accountMobile],
+        );
+      } catch (error) {
+        if (error.code === '23505') {
+          throw fail('An account already uses this mobile number.', 'CONFLICT');
+        }
+        throw error;
+      }
+      if (!result.rows[0]) {
+        throw fail('Account was not found.', 'NOT_FOUND');
+      }
+      return loadCurrentUser(result.rows[0]);
+    },
+
+    changePassword: async (_, { currentPassword, newPassword }, context) => {
+      const user = requireAuth(context);
+      if (typeof currentPassword !== 'string' || !currentPassword) {
+        throw fail('Current password is required.');
+      }
+      if (typeof newPassword !== 'string' || !newPassword) {
+        throw fail('New password is required.');
+      }
+
+      const result = await pool.query(
+        'SELECT password_hash FROM users WHERE id = $1 AND is_active = TRUE',
+        [user.id],
+      );
+      const passwordHash = result.rows[0]?.password_hash;
+      if (!passwordHash || !(await verifyPassword(currentPassword, passwordHash))) {
+        throw fail('Current password is incorrect.');
+      }
+
+      const newPasswordHash = await hashPassword(newPassword);
+      const updated = await pool.query(
+        'UPDATE users SET password_hash = $2 WHERE id = $1 AND is_active = TRUE',
+        [user.id, newPasswordHash],
+      );
+      if (updated.rowCount === 0) {
+        throw fail('Account was not found.', 'NOT_FOUND');
+      }
+      return true;
     },
   },
 };

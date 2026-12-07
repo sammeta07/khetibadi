@@ -9,7 +9,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
-import { Fertilizer } from '../../shared/models/domain.models';
+import { Fertilizer, Plot } from '../../shared/models/domain.models';
 import { formatDateForDisplay } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
@@ -21,7 +21,7 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports';
+type WorkspaceTab = 'overview' | 'daily' | 'chunks' | 'fertilizers' | 'reports' | 'exports' | 'workers' | 'analytics';
 
 @Component({
   selector: 'app-farm-workspace',
@@ -61,6 +61,8 @@ export class FarmWorkspaceComponent implements OnInit {
   protected readonly plantations = signal<ChunkPlantation[]>([]);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly chunkStatusChangingId = signal<string | null>(null);
+  protected readonly chunkStatusTargetDisabled = signal<boolean | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly chunkCodes = signal('');
   protected readonly fertilizerName = signal('');
@@ -162,6 +164,9 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   protected openPlantationForm(chunkId: string, plantation?: ChunkPlantation): void {
+    if (this.chunks().some((chunk) => chunk.id === chunkId && chunk.isDisabled)) {
+      return;
+    }
     this.clearMessages();
     this.plantationChunkId.set(chunkId);
     this.editingPlantation.set(plantation ?? null);
@@ -188,6 +193,33 @@ export class FarmWorkspaceComponent implements OnInit {
       expectedYieldUnit: 'kg',
       plantedDate: '',
     });
+  }
+
+  protected async toggleChunkStatus(chunk: Plot, isDisabled: boolean): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.clearMessages();
+    const previousChunks = this.chunks();
+    this.chunks.update((chunks) =>
+      chunks.map((current) =>
+        current.id === chunk.id ? { ...current, isDisabled } : current,
+      ),
+    );
+    this.chunkStatusChangingId.set(chunk.id);
+    this.chunkStatusTargetDisabled.set(isDisabled);
+    this.busy.set(true);
+    try {
+      await this.workspaceService.toggleChunkStatus(chunk.id, isDisabled);
+      this.notifications.success(isDisabled ? 'Chunk disabled.' : 'Chunk enabled.');
+    } catch (error) {
+      this.chunks.set(previousChunks);
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not update this chunk.');
+    } finally {
+      this.chunkStatusChangingId.set(null);
+      this.chunkStatusTargetDisabled.set(null);
+      this.busy.set(false);
+    }
   }
 
   protected async savePlantation(): Promise<void> {
@@ -378,6 +410,12 @@ export class FarmWorkspaceComponent implements OnInit {
         return 'reports';
       case 'overview':
         return 'overview';
+      case 'exports':
+        return 'exports';
+      case 'workers':
+        return 'workers';
+      case 'analytics':
+        return 'analytics';
       default:
         return null;
     }
@@ -389,10 +427,12 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private isTabAvailable(tab: WorkspaceTab, role: WorkspaceRole): boolean {
     if (role === 'OWNER') {
-      return tab === 'overview' || tab === 'reports';
+      return tab === 'overview' || tab === 'reports' ||
+        tab === 'exports' || tab === 'workers' || tab === 'analytics';
     }
     if (role === 'SUPERVISOR') {
-      return tab === 'daily' || tab === 'chunks' || tab === 'fertilizers' || tab === 'reports';
+      return tab === 'daily' || tab === 'chunks' || tab === 'fertilizers' ||
+        tab === 'reports' || tab === 'exports' || tab === 'workers' || tab === 'analytics';
     }
     return false;
   }

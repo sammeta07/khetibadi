@@ -141,6 +141,67 @@
   background: #fbfdfb;
 }
 
+.invitation-subtabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid #e3e9e3;
+}
+
+.invitation-subtabs button {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.35rem 0.55rem;
+  background: transparent;
+  color: #68756c;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.invitation-subtabs button.active {
+  border-bottom-color: #34704d;
+  color: #24553c;
+}
+
+.invitation-subtabs svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sent-invitation-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.invitation-status {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 0.2rem 0.5rem;
+  background: #eef1ee;
+  color: #59665d;
+  font-size: 0.61rem;
+  font-weight: 800;
+}
+
+.invitation-status.status-pending {
+  background: #fff3d6;
+  color: #8a5700;
+}
+
+.invitation-status.status-accepted {
+  background: #e2f2e3;
+  color: #24553c;
+}
+
 /* Scrollable Data Grids */
 .farm-grid,
 .invitation-list {

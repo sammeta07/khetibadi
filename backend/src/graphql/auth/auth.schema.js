@@ -16,5 +16,7 @@ export const authTypeDefs = `
       password: String!
     ): AuthPayload!
     login(emailOrMobile: String!, password: String!): AuthPayload!
+    updateProfile(name: String!, mobile: String!): LoginUser!
+    changePassword(currentPassword: String!, newPassword: String!): Boolean!
   }
 `;

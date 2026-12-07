@@ -8,6 +8,53 @@ import { LoginService } from './login.service';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
+  it('shows sign-in by default and opens a registration dialog that only closes from its button', async () => {
+    const fixture = await createFixture({
+      login: vi.fn(),
+      registerAccount: vi.fn(),
+    });
+    const component = fixture.componentInstance;
+
+    expect(fixture.nativeElement.querySelector('[role="tab"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.auth-card form')).not.toBeNull();
+    expect(component['isCreateAccountOpen']).toBe(false);
+
+    const createAccountLink = fixture.nativeElement.querySelector(
+      '.create-account-link',
+    ) as HTMLButtonElement;
+    createAccountLink.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+
+    const backdrop = fixture.nativeElement.querySelector('.create-account-backdrop') as HTMLElement;
+    backdrop.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(component['isCreateAccountOpen']).toBe(true);
+
+    component['errorMessage'] = 'Registration failed.';
+    component['successMessage'] = 'Account created.';
+    component['showRegisterPassword'] = true;
+    component['isSubmitting'] = true;
+    component['registerForm'].controls.name.markAsTouched();
+    fixture.detectChanges();
+    const closeButton = fixture.nativeElement.querySelector(
+      '.create-account-close',
+    ) as HTMLButtonElement;
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(component['isCreateAccountOpen']).toBe(false);
+    expect(component['errorMessage']).toBe('');
+    expect(component['successMessage']).toBe('');
+    expect(component['isSubmitting']).toBe(false);
+    expect(component['showRegisterPassword']).toBe(false);
+    expect(component['registerForm'].pristine).toBe(true);
+    expect(component['registerForm'].controls.name.untouched).toBe(true);
+  });
+
   it('resets the sign-in button after an API error', async () => {
     const loginService = {
       login: vi.fn().mockRejectedValue(new Error('Could not connect to the server.')),
@@ -31,6 +78,37 @@ describe('LoginComponent', () => {
     expect(submitButton.textContent).toContain('Sign In');
   });
 
+  it('does not show a notification after a successful sign-in', async () => {
+    const notifications = { success: vi.fn(), error: vi.fn() };
+    const fixture = await createFixture({
+      login: vi.fn().mockResolvedValue({
+        login: {
+          token: 'token',
+          user: {
+            id: '1',
+            name: 'Test User',
+            mobile: '1234567890',
+            email: 'person@example.com',
+            ownedFarms: [],
+            managedFarms: [],
+            workerFarms: [],
+          },
+        },
+      }),
+      registerAccount: vi.fn(),
+    }, notifications);
+    fixture.componentInstance['form'].setValue({
+      emailOrMobile: 'person@example.com',
+      password: 'password',
+      rememberMe: false,
+    });
+
+    await fixture.componentInstance['onLogin']();
+
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
+  });
+
   it('resets the create-account button after an API error', async () => {
     const loginService = {
       login: vi.fn(),
@@ -45,18 +123,18 @@ describe('LoginComponent', () => {
       password: 'password',
       confirmPassword: 'password',
     });
-    const createAccountTab = fixture.nativeElement.querySelectorAll(
-      '[role="tab"]',
-    )[1] as HTMLButtonElement;
-    createAccountTab.click();
+    const createAccountLink = fixture.nativeElement.querySelector(
+      '.create-account-link',
+    ) as HTMLButtonElement;
+    createAccountLink.click();
     fixture.detectChanges();
-    expect(component['mode']).toBe('register');
+    expect(component['isCreateAccountOpen']).toBe(true);
 
     await component['registerAccount']();
     fixture.detectChanges();
 
     const submitButton = fixture.nativeElement.querySelector(
-      'form button[type="submit"]',
+      '.create-account-dialog form button[type="submit"]',
     ) as HTMLButtonElement;
     expect(submitButton.disabled).toBe(false);
     expect(submitButton.textContent).toContain('Create Account');
@@ -66,7 +144,7 @@ describe('LoginComponent', () => {
 async function createFixture(loginService: {
   login: ReturnType<typeof vi.fn>;
   registerAccount: ReturnType<typeof vi.fn>;
-}) {
+}, notifications = { success: vi.fn(), error: vi.fn() }) {
   await TestBed.configureTestingModule({
     imports: [LoginComponent],
     providers: [
@@ -88,6 +166,7 @@ async function createFixture(loginService: {
           available: () => false,
           hasSavedSession: () => false,
           refreshAvailability: vi.fn().mockResolvedValue(undefined),
+          saveSessionIfEnabled: vi.fn().mockResolvedValue(undefined),
         },
       },
       {
@@ -98,7 +177,7 @@ async function createFixture(loginService: {
           clear: vi.fn(),
         },
       },
-      { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: NotificationService, useValue: notifications },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
       { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
     ],

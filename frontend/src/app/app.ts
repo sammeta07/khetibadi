@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { App as CapacitorApp } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
 import { BiometricAuthService } from './core/auth/biometric-auth.service';
@@ -10,6 +10,7 @@ import { FarmRoleLabelPipe } from './shared/pipes/farm-role-label.pipe';
 import { SmartTitleCasePipe } from './shared/pipes/smart-title-case.pipe';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
+import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
 
 @Component({
   selector: 'app-root',
@@ -22,6 +23,7 @@ import { EnvironmentBadgeComponent } from './shared/components/environment-badge
     RouterOutlet,
     ToastNotificationsComponent,
     EnvironmentBadgeComponent,
+    AccountDetailsModalComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -36,8 +38,7 @@ export class App implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private backButtonListener: PluginListenerHandle | null = null;
   private destroyed = false;
-  protected profileMenuOpen = false;
-  protected biometricBusy = false;
+  protected accountDetailsOpen = false;
 
   ngOnInit(): void {
     void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
@@ -69,54 +70,14 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  @HostListener('document:click', ['$event'])
-  protected closeProfileMenuOnOutsideClick(event: MouseEvent): void {
-    if (!this.profileMenuOpen || !(event.target instanceof Node)) {
-      return;
-    }
-    const wrapper = this.elementRef.nativeElement.querySelector('.profile-menu-container');
-    if (wrapper && !wrapper.contains(event.target)) {
-      this.profileMenuOpen = false;
-    }
-  }
-
-  @HostListener('document:keydown.escape')
-  protected closeProfileMenuOnEscape(): void {
-    this.profileMenuOpen = false;
-  }
-
   protected signOut(): void {
-    this.profileMenuOpen = false;
     this.notifications.dismissAll();
     this.authState.clear();
     void this.router.navigate(['/login']);
   }
 
-  protected async setBiometricLogin(event: Event): Promise<void> {
-    const enabled = (event.target as HTMLInputElement).checked;
-    this.biometricBusy = true;
-    try {
-      if (enabled) {
-        const user = this.authState.user();
-        const token = this.authState.accessToken;
-        if (!user || !token) {
-          throw new Error('Sign in before enabling Fingerprint Login.');
-        }
-        await this.biometricAuth.enableForSession(token, user);
-        this.profileMenuOpen = false;
-        this.notifications.success('Fingerprint Login enabled.');
-      } else {
-        await this.biometricAuth.disable();
-        this.notifications.success('Fingerprint Login disabled.');
-      }
-    } catch (error) {
-      console.warn('Could not update Fingerprint Login.', error);
-      this.notifications.error(
-        error instanceof Error ? error.message : 'Could not update Fingerprint Login. Try again.',
-      );
-    } finally {
-      this.biometricBusy = false;
-    }
+  protected openAccountDetails(): void {
+    this.accountDetailsOpen = true;
   }
 
   protected get isDashboardRoute(): boolean {
@@ -173,10 +134,6 @@ export class App implements OnInit, OnDestroy {
       return true;
     }
 
-    if (this.profileMenuOpen) {
-      this.profileMenuOpen = false;
-      return true;
-    }
     return false;
   }
 }

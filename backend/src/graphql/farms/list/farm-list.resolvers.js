@@ -22,7 +22,7 @@ export const farmListResolvers = {
       const [chunks, fertilizers, members] = await Promise.all([
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
-                  notes, created_by, is_active
+                  notes, created_by, is_active, is_disabled AS "isDisabled"
            FROM plots WHERE farm_id = $1
            ORDER BY id`,
           [id],

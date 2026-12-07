@@ -34,6 +34,7 @@ export class LoginComponent implements OnInit {
   private readonly invitationEmail = this.route.snapshot.queryParamMap.get('email') ?? '';
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
+  private isRegisterRequestPending = false;
 
   protected readonly form = new FormGroup({
     emailOrMobile: new FormControl(this.invitationEmail || this.authState.rememberedLogin, {
@@ -68,7 +69,7 @@ export class LoginComponent implements OnInit {
       validators: [],
     }),
   });
-  protected mode: 'login' | 'register' = 'login';
+  protected isCreateAccountOpen = false;
   protected showLoginPassword = false;
   protected showRegisterPassword = false;
   protected showConfirmPassword = false;
@@ -78,7 +79,7 @@ export class LoginComponent implements OnInit {
   protected successMessage = '';
 
   protected get authInProgress(): boolean {
-    return this.isSubmitting || this.isFingerprintLoading;
+    return this.isSubmitting || this.isFingerprintLoading || this.isRegisterRequestPending;
   }
 
   ngOnInit(): void {
@@ -118,15 +119,11 @@ export class LoginComponent implements OnInit {
           });
         } catch (error) {
           console.error('Could not securely save remembered sign-in credentials.', error);
-          this.notifications.error(
-            'Signed in, but this device could not securely save the password for autofill.',
-          );
         }
       } else {
         await this.credentialStorage.clear();
       }
       await this.applyAuthenticatedUser(login.token, login.user, value.rememberMe);
-      this.notifications.success('Signed in successfully.');
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not connect to the server.';
     } finally {
@@ -149,6 +146,7 @@ export class LoginComponent implements OnInit {
       return;
     }
     this.isSubmitting = true;
+    this.isRegisterRequestPending = true;
     try {
       const { registerAccount } = await this.loginService.registerAccount({
         name: value.name.trim(),
@@ -159,9 +157,15 @@ export class LoginComponent implements OnInit {
       await this.applyAuthenticatedUser(registerAccount.token, registerAccount.user);
       this.notifications.success('Account created successfully.');
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not create account.';
+      const message = error instanceof Error ? error.message : 'Could not create account.';
+      if (this.isCreateAccountOpen) {
+        this.errorMessage = message;
+      } else {
+        this.notifications.error(message);
+      }
     } finally {
       this.isSubmitting = false;
+      this.isRegisterRequestPending = false;
     }
   }
 
@@ -172,7 +176,6 @@ export class LoginComponent implements OnInit {
     try {
       const session = await this.biometricAuth.unlockSession();
       await this.applyAuthenticatedUser(session.token, session.user, false, false);
-      this.notifications.success('Signed in with fingerprint.');
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Fingerprint sign-in failed. Please try again.';
@@ -184,10 +187,26 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  protected setMode(mode: 'login' | 'register'): void {
-    this.mode = mode;
+  protected openCreateAccount(): void {
     this.errorMessage = '';
     this.successMessage = '';
+    this.isCreateAccountOpen = true;
+  }
+
+  protected closeCreateAccount(): void {
+    this.isCreateAccountOpen = false;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.isSubmitting = false;
+    this.showRegisterPassword = false;
+    this.showConfirmPassword = false;
+    this.registerForm.reset({
+      name: '',
+      email: this.invitationEmail,
+      mobile: '',
+      password: '',
+      confirmPassword: '',
+    });
   }
 
   private async restoreRememberedCredentials(): Promise<void> {
@@ -227,9 +246,6 @@ export class LoginComponent implements OnInit {
         await this.biometricAuth.saveSessionIfEnabled(token, user);
       } catch (error) {
         console.warn('Could not update the fingerprint-protected session.', error);
-        this.notifications.error(
-          'Signed in, but Fingerprint Login could not be updated. Check the setting in your profile.',
-        );
       }
     }
     const activeFarmId =

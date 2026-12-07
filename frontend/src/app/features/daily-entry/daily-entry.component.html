@@ -13,8 +13,10 @@
       <app-skeleton-loader variant="daily" />
     } @else if (!plots().length) {
       <app-empty-state
-        title="No chunks are configured"
-        subtitle="Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage."
+        [title]="allChunksDisabled() ? 'All chunks are disabled' : 'No chunks are configured'"
+        [subtitle]="allChunksDisabled()
+          ? 'Enable a chunk in the Chunks tab before recording daily fertilizer usage.'
+          : 'Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage.'"
       />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">

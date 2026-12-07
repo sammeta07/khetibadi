@@ -3,11 +3,92 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { AppUser, Farm } from '../../shared/models/domain.models';
+import { AppUser, Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { DashboardService } from './dashboard.service';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
+  it('shows sent invitations and supports cancelling a pending outgoing invitation', async () => {
+    const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
+    const user: AppUser = {
+      id: '3',
+      name: 'Owner',
+      mobile: '1234567890',
+      email: 'owner@example.test',
+      ownedFarms: [farm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    const invitation: FarmInvitation = {
+      id: 'invitation-1',
+      farm_id: farm.id,
+      farm_name: farm.farm_name,
+      location: farm.location,
+      owner_name: user.name,
+      owner_email: user.email,
+      owner_mobile: user.mobile,
+      invited_by_name: user.name,
+      invitee_email: 'ravi@example.test',
+      invitee_name: 'Ravi',
+      role: 'SUPERVISOR',
+      status: 'PENDING',
+      created_at: '2026-12-02',
+      responded_at: null,
+      token: null,
+    };
+    const dashboardService = {
+      getDashboardData: vi.fn().mockResolvedValue({
+        user,
+        pendingInvitations: [],
+        sentInvitations: [invitation],
+      }),
+      getFarmCardStats: vi.fn().mockResolvedValue({ chunksCount: 0, activeSupervisorCount: 0 }),
+      revokeInvitation: vi.fn().mockResolvedValue(undefined),
+    };
+    const authState = {
+      user: () => user,
+      accessToken: 'signed-token',
+      setUser: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        { provide: DashboardService, useValue: dashboardService },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({ tab: 'farms' })),
+            snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    await component['loadDashboard']();
+    await component['selectTab']('invitations');
+    component['selectInvitationSubTab']('sent');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Invitations');
+    expect(fixture.nativeElement.textContent).toContain('Ravi');
+    expect(fixture.nativeElement.textContent).toContain('ravi@example.test');
+    expect(fixture.nativeElement.textContent).toContain('PENDING');
+
+    await component['revokeSentInvitation'](invitation);
+    fixture.detectChanges();
+    expect(dashboardService.revokeInvitation).toHaveBeenCalledWith(invitation.id);
+    expect(component['sentInvitations'][0].status).toBe('CANCELLED');
+  });
+
   it('shows farm tabs and refreshes after a supervisor invitation succeeds', async () => {
     const ownedFarm: Farm = {
       id: '1',
@@ -36,6 +117,7 @@ describe('DashboardComponent', () => {
       getDashboardData: vi.fn().mockResolvedValue({
         user,
         pendingInvitations: [],
+        sentInvitations: [],
       }),
       getFarmCardStats: vi.fn().mockResolvedValue({
         chunksCount: 0,
@@ -115,8 +197,8 @@ describe('DashboardComponent', () => {
     };
     let currentUser: AppUser | null = user;
     let currentToken = 'signed-token';
-    let resolveDashboard!: (value: { user: AppUser; pendingInvitations: [] }) => void;
-    const dashboardResponse = new Promise<{ user: AppUser; pendingInvitations: [] }>((resolve) => {
+    let resolveDashboard!: (value: { user: AppUser; pendingInvitations: []; sentInvitations: [] }) => void;
+    const dashboardResponse = new Promise<{ user: AppUser; pendingInvitations: []; sentInvitations: [] }>((resolve) => {
       resolveDashboard = resolve;
     });
     const dashboardService = {
@@ -157,7 +239,7 @@ describe('DashboardComponent', () => {
 
     currentUser = null;
     currentToken = '';
-    resolveDashboard({ user, pendingInvitations: [] });
+    resolveDashboard({ user, pendingInvitations: [], sentInvitations: [] });
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
 
     expect(authState.setUser).not.toHaveBeenCalled();

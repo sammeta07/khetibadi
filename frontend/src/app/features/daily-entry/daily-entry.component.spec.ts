@@ -8,7 +8,10 @@ describe('DailyEntryComponent', () => {
   it('requires a chunk and fertilizer selection, then resets after saving', async () => {
     const masterData: FarmMasterData = {
       farm: { id: '1', owner_id: '2', farm_name: 'North Farm', location: null },
-      plots: [{ id: '12', farm_id: '1', plot_code: 'C1', is_active: true }],
+      plots: [
+        { id: '12', farm_id: '1', plot_code: 'C1', is_active: true, isDisabled: false },
+        { id: '13', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: true },
+      ],
       fertilizers: [
         { id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true },
         { id: '22', farm_id: '1', name: 'DAP', default_unit: 'kg', is_active: false },
@@ -53,7 +56,9 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.entry-save-hint')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Urea');
+    expect(fixture.nativeElement.textContent).not.toContain('C2');
     fixture.componentInstance['toggleAllChunks']();
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(true);
     fixture.componentInstance['toggleAllChunks']();
@@ -98,5 +103,13 @@ describe('DailyEntryComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.fertilizer-select span').textContent.trim()).toBe('Dap');
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance['applyMasterData']({
+      ...masterData,
+      plots: [{ id: '13', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: true }],
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance['allChunksDisabled']()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('All chunks are disabled');
   });
 });

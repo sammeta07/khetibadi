@@ -31,6 +31,7 @@ export interface Plot {
   farm_id: string;
   plot_code: string;
   is_active: boolean;
+  isDisabled: boolean;
 }
 
 export interface Fertilizer {
@@ -65,6 +66,7 @@ export interface FarmInvitation {
   owner_mobile: string | null;
   invited_by_name: string;
   invitee_email: string;
+  invitee_name: string | null;
   role: 'SUPERVISOR' | 'WORKER';
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
   created_at: string;

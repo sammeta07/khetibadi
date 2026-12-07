@@ -7,6 +7,7 @@ import { RegisterFarmInput } from '../farm-setup/farm-setup.models';
 interface DashboardData {
   me: AppUser;
   pendingInvitations: FarmInvitation[];
+  sentInvitations: FarmInvitation[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +43,7 @@ export class DashboardService {
   async getDashboardData(onRefresh?: (data: DashboardData) => void): Promise<{
     user: AppUser;
     pendingInvitations: FarmInvitation[];
+    sentInvitations: FarmInvitation[];
   }> {
     const result = await this.graphql.request<DashboardData>(`
       query Dashboard {
@@ -54,11 +56,19 @@ export class DashboardService {
         }
         pendingInvitations: myPendingInvitations {
           id farm_id farm_name location owner_name owner_email owner_mobile
-          invited_by_name invitee_email role status created_at responded_at
+          invited_by_name invitee_email invitee_name role status created_at responded_at
+        }
+        sentInvitations: mySentInvitations {
+          id farm_id farm_name location owner_name owner_email owner_mobile
+          invited_by_name invitee_email invitee_name role status created_at responded_at
         }
       }
     `, {}, onRefresh);
-    return { user: result.me, pendingInvitations: result.pendingInvitations };
+    return {
+      user: result.me,
+      pendingInvitations: result.pendingInvitations,
+      sentInvitations: result.sentInvitations,
+    };
   }
 
   async getFarmCardStats(
@@ -90,18 +100,6 @@ export class DashboardService {
     return toStats(result.getFarmMasterData);
   }
 
-  async getFarmInvitations(farmId: string): Promise<FarmInvitation[]> {
-    const result = await this.graphql.request<{ farmInvitations: FarmInvitation[] }>(`
-      query($farmId: ID!) {
-        farmInvitations(farmId: $farmId) {
-          id farm_id farm_name location owner_name owner_email owner_mobile
-          invited_by_name invitee_email role status created_at responded_at token
-        }
-      }
-    `, { farmId });
-    return result.farmInvitations;
-  }
-
   async createFarm(input: RegisterFarmInput): Promise<Farm> {
     const result = await this.graphql.request<{ createFarm: Farm }>(`
       mutation($farmName: String!, $location: String, $totalArea: Float) {
@@ -119,7 +117,7 @@ export class DashboardService {
       mutation($farmId: ID!, $email: String!, $role: InvitationRole!) {
         inviteFarmMember(farmId: $farmId, email: $email, role: $role) {
           id farm_id farm_name location owner_name owner_email owner_mobile
-          invited_by_name invitee_email role status created_at responded_at token
+          invited_by_name invitee_email invitee_name role status created_at responded_at token
         }
       }
     `, { farmId, email, role: 'SUPERVISOR' });
@@ -135,7 +133,7 @@ export class DashboardService {
       mutation($invitationId: ID!, $accept: Boolean!, $token: String) {
         respondToFarmInvitation(invitationId: $invitationId, accept: $accept, token: $token) {
           id farm_id farm_name location owner_name owner_email owner_mobile
-          invited_by_name invitee_email role status created_at responded_at
+          invited_by_name invitee_email invitee_name role status created_at responded_at
         }
       }
     `, { invitationId, accept, token });

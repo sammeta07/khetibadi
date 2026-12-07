@@ -19,7 +19,7 @@ export class DailyEntryService {
       `query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location }
-          chunks { id farm_id chunk_code is_active }
+          chunks { id farm_id chunk_code is_active isDisabled }
           fertilizers { id farm_id name default_unit is_active }
           members { user_id name email role is_active }
         }
@@ -38,6 +38,7 @@ export class DailyEntryService {
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
         is_active: chunk.is_active,
+        isDisabled: chunk.isDisabled,
       })),
       fertilizers: masterData.fertilizers,
       workers: masterData.members

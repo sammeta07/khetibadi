@@ -1,4 +1,8 @@
-import { requireFarmSupervisor } from '../../../authorization/guards.js';
+import {
+  requireAuth,
+  requireFarmSupervisor,
+  requireFarmSupervisorOrOwner,
+} from '../../../authorization/guards.js';
 import { pool } from '../../../config/db.js';
 import { withTransaction } from '../../shared/transaction.js';
 import { fail } from '../../shared/errors.js';
@@ -50,10 +54,36 @@ export const plotsResolvers = {
          DO UPDATE SET is_active = TRUE, area_size = EXCLUDED.area_size,
                        notes = EXCLUDED.notes
          RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
-                   notes, created_by, is_active`,
+                   notes, created_by, is_active, is_disabled AS "isDisabled"`,
         [id, code, areaSize ?? null, normalizedNotes, user.id],
       );
       return result.rows[0];
+    },
+
+    toggleChunkStatus: async (_, { chunkId, isDisabled }, context) => {
+      const id = positiveId(chunkId, 'Chunk ID');
+      requireAuth(context);
+      const chunk = await pool.query(
+        'SELECT farm_id FROM plots WHERE id = $1',
+        [id],
+      );
+      if (!chunk.rows[0]) {
+        throw fail('Chunk was not found.', 'NOT_FOUND');
+      }
+
+      requireFarmSupervisorOrOwner(context, chunk.rows[0].farm_id);
+      const updated = await pool.query(
+        `UPDATE plots
+         SET is_disabled = $2
+         WHERE id = $1
+         RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
+                   notes, created_by, is_active, is_disabled AS "isDisabled"`,
+        [id, isDisabled],
+      );
+      if (!updated.rows[0]) {
+        throw fail('Chunk was not found.', 'NOT_FOUND');
+      }
+      return updated.rows[0];
     },
 
     setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {

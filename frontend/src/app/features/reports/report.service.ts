@@ -10,7 +10,7 @@ export class ReportService {
   async getFarmPlots(farmId: string, onRefresh?: (plots: Plot[]) => void): Promise<Plot[]> {
     const result = await this.graphql.request<ReportPlotsResponse>(
       `query($farmId: ID!) {
-        getFarmMasterData(farmId: $farmId) { chunks { id farm_id chunk_code is_active } }
+        getFarmMasterData(farmId: $farmId) { chunks { id farm_id chunk_code is_active isDisabled } }
       }`,
       { farmId },
       (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmMasterData.chunks)),
@@ -47,6 +47,7 @@ export class ReportService {
       farm_id: chunk.farm_id,
       plot_code: chunk.chunk_code,
       is_active: chunk.is_active,
+      isDisabled: chunk.isDisabled,
     }));
   }
 }

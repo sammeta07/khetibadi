@@ -40,13 +40,15 @@
     <nav class="workspace-tabs" aria-label="Farm workspace sections">
       @if (role() === 'OWNER') {
         <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">Overview</button>
-        <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
       } @else {
         <button type="button" [class.active]="activeTab() === 'daily'" (click)="selectTab('daily')">Entry</button>
         <button type="button" [class.active]="activeTab() === 'chunks'" (click)="selectTab('chunks')">Chunks</button>
         <button type="button" [class.active]="activeTab() === 'fertilizers'" (click)="selectTab('fertilizers')">Fertilizers</button>
-        <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
       }
+      <button type="button" [class.active]="activeTab() === 'reports'" (click)="selectTab('reports')">Reports</button>
+      <button type="button" [class.active]="activeTab() === 'exports'" (click)="selectTab('exports')">Exports</button>
+      <button type="button" [class.active]="activeTab() === 'workers'" (click)="selectTab('workers')">Workers</button>
+      <button type="button" [class.active]="activeTab() === 'analytics'" (click)="selectTab('analytics')">Analytics</button>
     </nav>
 
     @if (role() === 'OWNER' && activeTab() === 'overview') {
@@ -62,10 +64,13 @@
           <div class="chunk-grid">
             @for (chunk of chunks(); track chunk.id) {
               @let chunkPlantations = plantationsFor(chunk.id);
-              <article class="chunk-card">
+              <article class="chunk-card" [class.chunk-disabled]="chunk.isDisabled">
                 <div class="chunk-card-heading">
                   <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
                   <div class="chunk-card-badges">
+                    @if (chunk.isDisabled) {
+                      <span class="disabled-label">Disabled</span>
+                    }
                     @if (!chunk.is_active) {
                       <span class="inactive-label">Inactive</span>
                     }
@@ -74,6 +79,16 @@
                         {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
                       </span>
                     }
+                    <button
+                      class="workspace-button secondary-button chunk-status-toggle"
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="toggleChunkStatus(chunk, !chunk.isDisabled)"
+                    >
+                      {{ chunkStatusChangingId() === chunk.id
+                        ? (chunkStatusTargetDisabled() ? 'Disabling…' : 'Enabling…')
+                        : (chunk.isDisabled ? 'Enable' : 'Disable') }}
+                    </button>
                   </div>
                 </div>
                 <div class="chunk-card-content">
@@ -145,19 +160,34 @@
             <div class="chunk-grid">
               @for (chunk of activeChunks(); track chunk.id) {
                 @let chunkPlantations = plantationsFor(chunk.id);
-                <article class="chunk-card">
+                <article class="chunk-card" [class.chunk-disabled]="chunk.isDisabled">
                   <div class="chunk-card-heading">
                     <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                    @if (chunkPlantations.length) {
-                      <span class="crop-count-badge">
-                        {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
-                      </span>
-                    }
+                    <div class="chunk-card-badges">
+                      @if (chunk.isDisabled) {
+                        <span class="disabled-label">Disabled</span>
+                      }
+                      @if (chunkPlantations.length) {
+                        <span class="crop-count-badge">
+                          {{ chunkPlantations.length }} {{ chunkPlantations.length === 1 ? 'crop' : 'crops' }}
+                        </span>
+                      }
+                      <button
+                        class="workspace-button secondary-button chunk-status-toggle"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="toggleChunkStatus(chunk, !chunk.isDisabled)"
+                      >
+                        {{ chunkStatusChangingId() === chunk.id
+                          ? (chunkStatusTargetDisabled() ? 'Disabling…' : 'Enabling…')
+                          : (chunk.isDisabled ? 'Enable' : 'Disable') }}
+                      </button>
+                    </div>
                   </div>
                   <div class="chunk-card-content">
                     @if (chunkPlantations.length) {
                       @for (plantation of chunkPlantations; track plantation.id) {
-                        <button class="plantation-entry plantation-edit" type="button" (click)="openPlantationForm(chunk.id, plantation)">
+                        <button class="plantation-entry plantation-edit" type="button" [disabled]="chunk.isDisabled" (click)="openPlantationForm(chunk.id, plantation)">
                           <strong>{{ plantation.plant_name | smartTitleCase }}</strong>
                           <span class="plantation-detail-pills">
                             <span class="plantation-pill">{{ plantation.plant_count }} plants</span>
@@ -174,6 +204,7 @@
                   <button
                     class="workspace-button secondary-button chunk-add-plantation"
                     type="button"
+                    [disabled]="busy() || chunk.isDisabled"
                     (click)="openPlantationForm(chunk.id)"
                   >
                     + Add Plantation
@@ -255,6 +286,21 @@
 
     @if (activeTab() === 'reports') {
       <app-report />
+    }
+    @if (activeTab() === 'exports') {
+      <section class="workspace-panel workspace-placeholder">
+        <app-empty-state title="Exports are coming soon" subtitle="Farm data exports will be available here." badge="Exports" />
+      </section>
+    }
+    @if (activeTab() === 'workers') {
+      <section class="workspace-panel workspace-placeholder">
+        <app-empty-state title="Worker management is coming soon" subtitle="Manage farm workers and their access here." badge="Workers" />
+      </section>
+    }
+    @if (activeTab() === 'analytics') {
+      <section class="workspace-panel workspace-placeholder">
+        <app-empty-state title="Farm analytics are coming soon" subtitle="Insights and performance summaries will be available here." badge="Analytics" />
+      </section>
     }
   </section>
 }

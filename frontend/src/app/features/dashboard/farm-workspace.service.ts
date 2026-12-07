@@ -60,7 +60,7 @@ export class FarmWorkspaceService {
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
-          chunks { id farm_id chunk_code is_active }
+          chunks { id farm_id chunk_code is_active isDisabled }
           fertilizers { id farm_id name default_unit is_active }
           members { user_id name role is_active }
         }
@@ -92,6 +92,7 @@ export class FarmWorkspaceService {
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
         is_active: chunk.is_active,
+        isDisabled: chunk.isDisabled,
       })),
       fertilizers: masterData.fertilizers,
       members: masterData.members,
@@ -104,6 +105,16 @@ export class FarmWorkspaceService {
         setupFarmMasters(farmId: $farmId, chunkCodes: $chunkCodes, fertilizers: [])
       }
     `, { farmId, chunkCodes });
+  }
+
+  async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<void> {
+    await this.graphql.request<{ toggleChunkStatus: Pick<Plot, 'id' | 'isDisabled'> }>(`
+      mutation($chunkId: ID!, $isDisabled: Boolean!) {
+        toggleChunkStatus(chunkId: $chunkId, isDisabled: $isDisabled) {
+          id isDisabled
+        }
+      }
+    `, { chunkId, isDisabled });
   }
 
   async addPlantation(farmId: string, input: PlantationInput): Promise<void> {

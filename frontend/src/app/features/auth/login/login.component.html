@@ -5,23 +5,7 @@
   <div class="auth-container">
     <!-- Modern Agritech Brand Header -->
     <header class="brand-lockup">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" fill="none">
-          <path
-            d="M16 25V13M16 17C16 12.5 19.5 9 24 9C24 13.5 20.5 17 16 17ZM16 14C16 10.2 13 7 9 7C9 10.8 12 14 16 14Z"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M10 25H22"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-          />
-        </svg>
-      </div>
+      <img class="brand-logo" src="/logo.svg" alt="" aria-hidden="true" />
       <div class="brand-text">
         <h1 class="brand-name">KhetiBadi</h1>
         <span class="brand-tagline">
@@ -36,48 +20,18 @@
     <section class="auth-card">
       <div class="card-accent-bar" aria-hidden="true"></div>
 
-      <!-- Segmented Mode Switcher -->
-      <div class="mode-tabs" role="tablist" aria-label="Authentication mode">
-        <button
-          type="button"
-          role="tab"
-          class="mode-tab"
-          [class.active]="mode === 'login'"
-          [attr.aria-selected]="mode === 'login'"
-          (click)="setMode('login')"
-        >
-          Sign In
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="mode-tab"
-          [class.active]="mode === 'register'"
-          [attr.aria-selected]="mode === 'register'"
-          (click)="setMode('register')"
-        >
-          Create Account
-        </button>
-      </div>
-
       <div class="auth-heading">
-        <h2>{{ mode === 'login' ? 'Welcome back' : 'Create your account' }}</h2>
-        <p class="muted">
-          {{
-            mode === 'login'
-              ? 'Sign in with your email or mobile number.'
-              : 'Owners create farms; supervisors accept invitations.'
-          }}
-        </p>
+        <h2>Welcome back</h2>
+        <p class="muted">Sign in with your email or mobile number.</p>
       </div>
 
-      @if (errorMessage) {
+      @if (errorMessage && !isCreateAccountOpen) {
         <div class="notice notice-error" role="alert">
           <span class="notice-badge">!</span>
           <span>{{ errorMessage }}</span>
         </div>
       }
-      @if (successMessage) {
+      @if (successMessage && !isCreateAccountOpen) {
         <div class="notice notice-success" role="status">
           <span class="notice-badge">✓</span>
           <span>{{ successMessage }}</span>
@@ -85,60 +39,138 @@
       }
 
       <div class="auth-card-scroll">
-        @if (mode === 'login') {
-          <form class="form-stack" [formGroup]="form" (ngSubmit)="onLogin()">
-            <label class="field-label">
-              <span>Email or mobile number</span>
+        <form class="form-stack" [formGroup]="form" (ngSubmit)="onLogin()">
+          <label class="field-label">
+            <span>Email or mobile number</span>
+            <input
+              class="field-input"
+              formControlName="emailOrMobile"
+              name="username"
+              appNormalizeText
+              type="text"
+              autocomplete="username"
+              placeholder="you@example.com or 9770479974"
+            />
+          </label>
+
+          <label class="field-label">
+            <span>Password</span>
+            <span class="password-field">
               <input
                 class="field-input"
-                formControlName="emailOrMobile"
-                name="username"
-                appNormalizeText
-                type="text"
-                autocomplete="username"
-                placeholder="you@example.com or 9770479974"
+                formControlName="password"
+                name="password"
+                [type]="showLoginPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="Enter your password"
               />
-            </label>
+              <button
+                class="password-toggle"
+                type="button"
+                [attr.aria-label]="showLoginPassword ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showLoginPassword"
+                (click)="showLoginPassword = !showLoginPassword"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  @if (showLoginPassword) {
+                    <path d="m3 3 18 18" />
+                  }
+                </svg>
+              </button>
+            </span>
+          </label>
 
-            <label class="field-label">
-              <span>Password</span>
-              <span class="password-field">
-                <input
-                  class="field-input"
-                  formControlName="password"
-                  name="password"
-                  [type]="showLoginPassword ? 'text' : 'password'"
-                  autocomplete="current-password"
-                  placeholder="Enter your password"
-                />
-                <button
-                  class="password-toggle"
-                  type="button"
-                  [attr.aria-label]="showLoginPassword ? 'Hide password' : 'Show password'"
-                  [attr.aria-pressed]="showLoginPassword"
-                  (click)="showLoginPassword = !showLoginPassword"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                    <circle cx="12" cy="12" r="3" />
-                    @if (showLoginPassword) {
-                      <path d="m3 3 18 18" />
-                    }
-                  </svg>
-                </button>
-              </span>
-            </label>
+          <label class="remember-me">
+            <input type="checkbox" formControlName="rememberMe" />
+            <span>Remember me</span>
+          </label>
 
-            <label class="remember-me">
-              <input type="checkbox" formControlName="rememberMe" />
-              <span>Remember me</span>
-            </label>
+          <button
+            class="button button-primary button-wide"
+            type="submit"
+            [disabled]="authInProgress"
+          >
+            {{ isSubmitting ? 'Signing in…' : 'Sign In' }}
+          </button>
+        </form>
 
-            <button class="button button-primary button-wide" type="submit" [disabled]="authInProgress">
-              {{ isSubmitting ? 'Signing in…' : 'Sign In' }}
+        <p class="create-account-prompt">
+          <span>Don't have an account?</span>
+          <button
+            class="create-account-link"
+            type="button"
+            [disabled]="authInProgress"
+            (click)="openCreateAccount()"
+          >
+            Create Account
+          </button>
+        </p>
+
+        <div class="social-stack">
+          @if (biometricAuth.available() && biometricAuth.hasSavedSession()) {
+            <button
+              class="button button-wide fingerprint-button"
+              type="button"
+              [disabled]="authInProgress"
+              (click)="signInWithFingerprint()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3a7 7 0 0 0-7 7" />
+                <path d="M19 10a7 7 0 0 0-14 0c0 3.2-.5 5.3-1.5 7.2" />
+                <path d="M8 10a4 4 0 0 1 8 0c0 5.1-.6 8.3-2 11" />
+                <path d="M12 10c0 4.3-.3 7.2-1.2 9.6" />
+                <path d="M19.5 14.5c-.2 2.3-.7 4.5-1.5 6" />
+              </svg>
+              <span>{{
+                isFingerprintLoading ? 'Verifying fingerprint…' : 'Quick Unlock with Fingerprint'
+              }}</span>
             </button>
-          </form>
-        } @else {
+          }
+        </div>
+      </div>
+    </section>
+
+    <footer class="auth-footer">
+      <span>Built for farm owners &amp; field supervisors</span>
+    </footer>
+  </div>
+
+  @if (isCreateAccountOpen) {
+    <div class="create-account-backdrop" role="presentation">
+      <section
+        class="create-account-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-account-title"
+      >
+        <header class="create-account-dialog-header">
+          <h2 id="create-account-title">Create Account</h2>
+          <button
+            class="create-account-close"
+            type="button"
+            aria-label="Close Create Account dialog"
+            (click)="closeCreateAccount()"
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="create-account-dialog-body">
+          @if (errorMessage) {
+            <div class="notice notice-error" role="alert">
+              <span class="notice-badge">!</span>
+              <span>{{ errorMessage }}</span>
+            </div>
+          }
+          @if (successMessage) {
+            <div class="notice notice-success" role="status">
+              <span class="notice-badge">✓</span>
+              <span>{{ successMessage }}</span>
+            </div>
+          }
+
           <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
             <label class="field-label">
               <span>Name</span>
@@ -237,37 +269,16 @@
               </label>
             </div>
 
-            <button class="button button-primary button-wide" type="submit" [disabled]="authInProgress">
+            <button
+              class="button button-primary button-wide"
+              type="submit"
+              [disabled]="authInProgress"
+            >
               {{ isSubmitting ? 'Creating account…' : 'Create Account' }}
             </button>
           </form>
-        }
-
-        <div class="social-stack">
-          @if (biometricAuth.available() && biometricAuth.hasSavedSession()) {
-            <button
-              class="button button-wide fingerprint-button"
-              type="button"
-              [disabled]="authInProgress"
-              (click)="signInWithFingerprint()"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3a7 7 0 0 0-7 7" />
-                <path d="M19 10a7 7 0 0 0-14 0c0 3.2-.5 5.3-1.5 7.2" />
-                <path d="M8 10a4 4 0 0 1 8 0c0 5.1-.6 8.3-2 11" />
-                <path d="M12 10c0 4.3-.3 7.2-1.2 9.6" />
-                <path d="M19.5 14.5c-.2 2.3-.7 4.5-1.5 6" />
-              </svg>
-              <span>{{ isFingerprintLoading ? 'Verifying fingerprint…' : 'Quick Unlock with Fingerprint' }}</span>
-            </button>
-          }
         </div>
-
-      </div>
-    </section>
-
-    <footer class="auth-footer">
-      <span>Built for farm owners &amp; field supervisors</span>
-    </footer>
-  </div>
+      </section>
+    </div>
+  }
 </section>

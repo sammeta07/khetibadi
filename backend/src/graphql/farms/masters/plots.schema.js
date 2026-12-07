@@ -7,6 +7,7 @@ export const plotsTypeDefs = `
     notes: String
     created_by: ID
     is_active: Boolean!
+    isDisabled: Boolean!
   }
 
   extend type Mutation {
@@ -21,6 +22,7 @@ export const plotsTypeDefs = `
       areaSize: Float
       notes: String
     ): Chunk!
+    toggleChunkStatus(chunkId: ID!, isDisabled: Boolean!): Chunk!
     setChunkActive(farmId: ID!, chunkId: ID!, isActive: Boolean!): Boolean!
   }
 `;

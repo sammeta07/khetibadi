@@ -123,29 +123,3 @@
   font-size: 14px;
   font-weight: 700;
 }
-
-.invitation-list {
-  margin-top: 1.25rem;
-  border-top: 1px solid #e3e9e3;
-  padding-top: 1rem;
-}
-
-.invitation-row {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid #edf1ed;
-  padding: 0.55rem 0;
-}
-
-.invitation-row div {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.invitation-row span {
-  color: #68756c;
-  font-size: 0.75rem;
-}

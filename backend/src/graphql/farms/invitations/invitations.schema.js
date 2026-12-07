@@ -30,6 +30,7 @@ export const invitationTypeDefs = `
     owner_mobile: String
     invited_by_name: String!
     invitee_email: String!
+    invitee_name: String
     role: InvitationRole!
     status: InvitationStatus!
     created_at: String!
@@ -40,6 +41,7 @@ export const invitationTypeDefs = `
   extend type Query {
     myFarmInvitations: [FarmInvitation!]!
     myPendingInvitations: [FarmInvitation!]!
+    mySentInvitations: [FarmInvitation!]!
     farmInvitations(farmId: ID!): [FarmInvitation!]!
   }
 

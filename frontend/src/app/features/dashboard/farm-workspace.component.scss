@@ -80,7 +80,13 @@
   display: flex;
   gap: 0.15rem;
   overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
   border-bottom: 1px solid #dfe7df;
+}
+
+.workspace-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .workspace-tabs button {
@@ -88,7 +94,7 @@
   min-height: 36px;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 0.3rem 0.65rem;
+  padding: 0.3rem 0.5rem;
   background: transparent;
   color: #68756c;
   font-size: 0.76rem;
@@ -280,7 +286,36 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.disabled-label {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #e6e9e6;
+  color: #59665d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chunks-panel .chunk-card.chunk-disabled,
+.overview-panel .chunk-card.chunk-disabled {
+  opacity: 0.72;
+  border-color: #cbd2cc;
+  background: #f5f7f5;
+}
+
+.chunk-status-toggle {
+  min-height: 26px;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.64rem;
+}
+
+.workspace-placeholder {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .crop-count-badge {
@@ -740,8 +775,8 @@
 
   .workspace-tabs button {
     flex: 0 0 auto;
-    padding: 8px 12px;
-    font-size: 13px;
+    padding: 7px 8px;
+    font-size: 12px;
   }
 }
 

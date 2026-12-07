@@ -97,11 +97,12 @@ export const plantationResolvers = {
       const user = requireFarmSupervisor(context, id);
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
-        'SELECT id FROM plots WHERE id = $1 AND farm_id = $2 AND is_active = TRUE',
+        `SELECT id FROM plots
+         WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
         [values.chunkId, id],
       );
       if (!chunk.rows[0]) {
-        throw fail('Active chunk was not found for this farm.', 'NOT_FOUND');
+        throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
       }
       const inserted = await pool.query(
         `INSERT INTO chunk_plantations
@@ -132,11 +133,12 @@ export const plantationResolvers = {
       const plantation = positiveId(plantationId, 'Plantation ID');
       const values = validatePlantationInput(input);
       const chunk = await pool.query(
-        'SELECT id FROM plots WHERE id = $1 AND farm_id = $2 AND is_active = TRUE',
+        `SELECT id FROM plots
+         WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
         [values.chunkId, id],
       );
       if (!chunk.rows[0]) {
-        throw fail('Active chunk was not found for this farm.', 'NOT_FOUND');
+        throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
       }
       const updated = await pool.query(
         `UPDATE chunk_plantations

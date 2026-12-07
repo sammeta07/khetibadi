@@ -15,12 +15,13 @@ const invitationSelect = `
   SELECT i.id, i.farm_id, f.farm_name, f.location,
          owner.name AS owner_name, owner.email AS owner_email,
          owner.mobile AS owner_mobile, inviter.name AS invited_by_name,
-         i.invitee_email, i.role, i.status,
+         i.invitee_email, invitee.name AS invitee_name, i.role, i.status,
          i.created_at::text AS created_at, i.responded_at::text AS responded_at
   FROM farm_invitations i
   JOIN farms f ON f.id = i.farm_id
   JOIN users owner ON owner.id = f.owner_id
   JOIN users inviter ON inviter.id = i.invited_by
+  LEFT JOIN users invitee ON LOWER(TRIM(invitee.email)) = LOWER(TRIM(i.invitee_email))
 `;
 
 function assertCanInvite(context, farmId, role) {
@@ -55,6 +56,17 @@ export const invitationResolvers = {
   Query: {
     myFarmInvitations: async (_, __, context) => loadMyPendingInvitations(context),
     myPendingInvitations: async (_, __, context) => loadMyPendingInvitations(context),
+
+    mySentInvitations: async (_, __, context) => {
+      const user = requireAuth(context);
+      const result = await pool.query(
+        `${invitationSelect}
+         WHERE f.owner_id = $1 AND i.invited_by = $1
+         ORDER BY i.created_at DESC, i.id DESC`,
+        [user.id],
+      );
+      return result.rows;
+    },
 
     farmInvitations: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
