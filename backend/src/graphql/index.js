@@ -21,6 +21,8 @@ import { reportResolvers } from './reports/report.resolvers.js';
 import { userTypeDefs } from './users/user.schema.js';
 import { exportsTypeDefs } from './exports/exports.schema.js';
 import { exportsResolvers } from './exports/exports.resolvers.js';
+import { workersTypeDefs } from './workers/workers.schema.js';
+import { workersResolvers } from './workers/workers.resolvers.js';
 
 const modules = [
   roleResolvers,
@@ -34,6 +36,7 @@ const modules = [
   dailyEntryResolvers,
   reportResolvers,
   exportsResolvers,
+  workersResolvers,
 ];
 
 export const typeDefs = [
@@ -49,6 +52,7 @@ export const typeDefs = [
   dailyEntryTypeDefs,
   reportTypeDefs,
   exportsTypeDefs,
+  workersTypeDefs,
 ].join('\n');
 
 export const resolvers = modules.reduce((merged, module) => {

@@ -1,0 +1,281 @@
+<section class="workers-panel">
+  @if (loading()) {
+    <div class="workers-loading" role="status">Loading workers…</div>
+  } @else {
+    <div class="worker-kpis">
+      <article class="worker-kpi">
+        <span>Present Today</span>
+        <strong>{{ presentCount() }} / {{ activeWorkers().length }}</strong>
+      </article>
+      <article class="worker-kpi">
+        <span>Today's Wage</span>
+        <strong>{{ formatMoney(todaysWage()) }}</strong>
+      </article>
+      <article class="worker-kpi">
+        <span>Pending Due</span>
+        <strong>{{ formatMoney(pendingDue()) }}</strong>
+      </article>
+    </div>
+
+    <nav class="worker-section-tabs" aria-label="Workers sections">
+      <button type="button" [class.active]="section() === 'attendance'" (click)="section.set('attendance')">Attendance</button>
+      <button type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Khata / Pay</button>
+      <button type="button" [class.active]="section() === 'workers'" (click)="section.set('workers')">Workers</button>
+    </nav>
+
+    @if (errorMessage()) {
+      <p class="workers-error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    @if (section() === 'attendance') {
+      <section class="workers-content">
+        <div class="worker-control-row">
+          <label class="date-control">
+            Date
+            <input type="date" [value]="selectedDate()" [disabled]="attendanceLoading() || markAllSaving()" (change)="changeDate($event)" />
+          </label>
+          <button
+            class="workers-primary-button mark-all-button"
+            type="button"
+            [disabled]="attendanceLoading() || markAllSaving() || !activeWorkers().length"
+            (click)="markAllPresent()"
+          >{{ markAllSaving() ? 'Marking…' : 'Mark All P' }}</button>
+        </div>
+
+        @if (activeWorkers().length) {
+          <div class="workers-list attendance-list">
+            @for (worker of activeWorkers(); track worker.id) {
+              <article class="worker-row attendance-row">
+                <div class="worker-row-main">
+                  <div class="worker-name-line">
+                    <strong>{{ worker.name | smartTitleCase }}</strong>
+                    <span class="cycle-badge">{{ worker.paymentCycle }}</span>
+                  </div>
+                  <small>{{ formatMoney(worker.dailyWage) }}/day</small>
+                </div>
+                <div class="attendance-buttons" role="group" [attr.aria-label]="'Attendance for ' + worker.name">
+                  <button
+                    type="button"
+                    class="attendance-choice present"
+                    [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
+                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
+                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    (click)="setAttendance(worker, 'PRESENT')"
+                  >P</button>
+                  <button
+                    type="button"
+                    class="attendance-choice half-day"
+                    [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
+                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
+                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    (click)="setAttendance(worker, 'HALF_DAY')"
+                  >H</button>
+                  <button
+                    type="button"
+                    class="attendance-choice absent"
+                    [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
+                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
+                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    (click)="setAttendance(worker, 'ABSENT')"
+                  >A</button>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="worker-empty">
+            <strong>No active workers yet</strong>
+            <span>Add workers from the Workers section to start attendance.</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (section() === 'ledger') {
+      <section class="workers-content">
+        <div class="ledger-controls">
+          <div class="cycle-filter" role="group" aria-label="Payment cycle filter">
+            <button type="button" [class.active]="ledgerFilter() === 'ALL'" (click)="ledgerFilter.set('ALL')">All</button>
+            <button type="button" [class.active]="ledgerFilter() === 'WEEKLY'" (click)="ledgerFilter.set('WEEKLY')">Weekly</button>
+            <button type="button" [class.active]="ledgerFilter() === 'MONTHLY'" (click)="ledgerFilter.set('MONTHLY')">Monthly</button>
+          </div>
+          <button class="workers-primary-button" type="button" [disabled]="!workers().length" (click)="openPaymentForm('ADVANCE')">+ Advance / Pay</button>
+        </div>
+
+        @if (filteredLedger().length) {
+          <div class="workers-list ledger-list">
+            @for (entry of filteredLedger(); track entry.workerId) {
+              <article class="worker-ledger-card">
+                <div class="ledger-worker-heading">
+                  <strong>{{ entry.name | smartTitleCase }}</strong>
+                  <span class="cycle-badge">{{ entry.paymentCycle }}</span>
+                </div>
+                <div class="ledger-amounts">
+                  <span>Earned <b>{{ formatMoney(entry.earned) }}</b></span>
+                  <span>Paid <b>{{ formatMoney(entry.paid) }}</b></span>
+                  <span class="ledger-due">Due <b>{{ formatMoney(entry.due) }}</b></span>
+                </div>
+                <div class="ledger-actions">
+                  <button class="workers-secondary-button" type="button" (click)="openPaymentForm('ADVANCE', entry)">+ Advance</button>
+                  <button class="workers-primary-button" type="button" [disabled]="entry.due <= 0 || paymentSaving()" (click)="settleDue(entry)">Settle Due</button>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="worker-empty">
+            <strong>No workers in this payment cycle</strong>
+            <span>Add a worker or choose another cycle.</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (section() === 'workers') {
+      <section class="workers-content">
+        <div class="workers-list-heading">
+          <strong>Farm Workers <span>{{ workers().length }}</span></strong>
+          <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+        </div>
+        @if (workers().length) {
+          <div class="workers-list master-list">
+            @for (worker of workers(); track worker.id) {
+              <article class="worker-row master-worker-row" [class.worker-inactive]="!worker.isActive">
+                <div class="worker-row-main">
+                  <div class="worker-name-line">
+                    <strong>{{ worker.name | smartTitleCase }}</strong>
+                    <span class="cycle-badge">{{ worker.paymentCycle }}</span>
+                  </div>
+                  <small>
+                    {{ formatMoney(worker.dailyWage) }}/day
+                    @if (worker.roleTag) { <span> · {{ worker.roleTag }}</span> }
+                    @if (worker.mobile) { <span> · {{ worker.mobile }}</span> }
+                  </small>
+                </div>
+                <div class="master-worker-actions">
+                  <button
+                    class="worker-edit-button"
+                    type="button"
+                    [attr.aria-label]="'Edit ' + worker.name"
+                    title="Edit worker"
+                    (click)="openEditWorkerForm(worker)"
+                  >✎</button>
+                  <label class="worker-active-toggle">
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'Active ' + worker.name"
+                      [checked]="worker.isActive"
+                      [disabled]="activeSavingIds().has(worker.id)"
+                      (change)="toggleWorkerActive(worker, $event)"
+                    />
+                  </label>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="worker-empty">
+            <strong>No workers added</strong>
+            <span>Create a worker record. No phone or app login is required.</span>
+          </div>
+        }
+      </section>
+    }
+  }
+</section>
+
+@if (workerFormOpen()) {
+  <div class="worker-modal-backdrop" (click)="closeWorkerForm()">
+    <section class="worker-modal" role="dialog" aria-modal="true" aria-labelledby="worker-form-title" (click)="$event.stopPropagation()">
+      <div class="worker-modal-heading">
+        <h2 id="worker-form-title">{{ editingWorker() ? 'Edit Worker' : 'Add Worker' }}</h2>
+        <button type="button" class="modal-close-button" aria-label="Close" (click)="closeWorkerForm()">×</button>
+      </div>
+      <form [formGroup]="workerForm" (ngSubmit)="saveWorker()">
+        <label>
+          Worker Name
+          <input formControlName="name" appNormalizeText autocomplete="off" required />
+        </label>
+        <span class="form-label">Payment Cycle</span>
+        <div class="cycle-choice-row">
+          <label [class.selected]="workerForm.controls.paymentCycle.value === 'WEEKLY'">
+            <input type="radio" formControlName="paymentCycle" value="WEEKLY" /> Weekly
+          </label>
+          <label [class.selected]="workerForm.controls.paymentCycle.value === 'MONTHLY'">
+            <input type="radio" formControlName="paymentCycle" value="MONTHLY" /> Monthly
+          </label>
+        </div>
+        <label>
+          Daily Wage (₹)
+          <input formControlName="dailyWage" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" required />
+        </label>
+        <label>
+          Mobile (Optional)
+          <input formControlName="mobile" type="tel" inputmode="tel" autocomplete="off" />
+        </label>
+        <label>
+          Work Type (Optional)
+          <select formControlName="roleTag">
+            <option value="">Not specified</option>
+            <option value="Harvesting">Harvesting</option>
+            <option value="Spraying">Spraying</option>
+            <option value="Plucking">Plucking</option>
+            <option value="General">General</option>
+          </select>
+        </label>
+        <div class="worker-modal-actions">
+          <button type="button" class="workers-secondary-button" [disabled]="workerSaving()" (click)="closeWorkerForm()">Cancel</button>
+          <button type="submit" class="workers-primary-button" [disabled]="workerForm.invalid || workerSaving()">
+            {{ workerSaving() ? 'Saving…' : 'Save Worker' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (paymentFormOpen()) {
+  <div class="worker-modal-backdrop" (click)="closePaymentForm()">
+    <section class="worker-modal payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-form-title" (click)="$event.stopPropagation()">
+      <div class="worker-modal-heading">
+        <h2 id="payment-form-title">{{ selectedPaymentType() === 'ADVANCE' ? 'Advance / Pay' : 'Settle Due' }}</h2>
+        <button type="button" class="modal-close-button" aria-label="Close" (click)="closePaymentForm()">×</button>
+      </div>
+      <form [formGroup]="paymentForm" (ngSubmit)="savePayment()">
+        <label>
+          Worker
+          <select formControlName="workerId">
+            @for (worker of workers(); track worker.id) {
+              <option [value]="worker.id">{{ worker.name }} · {{ worker.paymentCycle }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Amount (₹)
+          <input formControlName="amount" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" required />
+        </label>
+        <label>
+          Mode
+          <select formControlName="paymentMode">
+            <option value="CASH">Cash</option>
+            <option value="UPI">UPI</option>
+          </select>
+        </label>
+        <label>
+          Date
+          <input formControlName="date" type="date" required />
+        </label>
+        <label>
+          Note (Optional)
+          <input formControlName="note" appNormalizeText maxlength="500" />
+        </label>
+        <div class="worker-modal-actions">
+          <button type="button" class="workers-secondary-button" [disabled]="paymentSaving()" (click)="closePaymentForm()">Cancel</button>
+          <button type="submit" class="workers-primary-button" [disabled]="paymentForm.invalid || paymentSaving()">
+            {{ paymentSaving() ? 'Saving…' : (selectedPaymentType() === 'ADVANCE' ? 'Record Payment' : 'Record Settlement') }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

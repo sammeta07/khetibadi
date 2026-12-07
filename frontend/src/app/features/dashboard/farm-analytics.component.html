@@ -79,14 +79,14 @@
             <ul class="grade-legend">
               @for (grade of gradeSummary(); track grade.name) {
                 <li>
-                  <span class="legend-description">
+                  <span class="legend-title">
                     <span class="legend-swatch" [style.background]="grade.color"></span>
-                    <span class="legend-copy">
-                      <span class="legend-name">{{ grade.name }}</span>
-                      <small>{{ grade.share | number:'1.0-1' }}%</small>
-                    </span>
+                    <span class="legend-name">{{ grade.name }}</span>
                   </span>
-                  <strong>{{ grade.boxes | number }}</strong>
+                  <span class="legend-values">
+                    <small>{{ grade.share | number:'1.0-1' }}%</small>
+                    <strong>{{ grade.boxes | number }}</strong>
+                  </span>
                 </li>
               }
             </ul>

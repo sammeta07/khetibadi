@@ -110,28 +110,34 @@
       <div class="record-list dispatch-list">
         @for (dispatch of dispatches(); track dispatch.id) {
           <article class="dispatch-card">
-            <div class="dispatch-card-heading">
-              <div class="dispatch-heading-main">
-                <h3>{{ dispatch.company_name | titlecase }} <span>•</span> {{ dispatch.location | titlecase }}</h3>
+            <h3 class="dispatch-company-name">{{ dispatch.company_name | titlecase }}</h3>
+            <div class="dispatch-meta-row">
+              <div class="dispatch-meta-info">
                 <time [attr.datetime]="dispatch.dispatch_date">{{ dispatch.dispatch_date | date:'dd MMM yyyy':'UTC' }}</time>
-              </div>
-              <div class="dispatch-heading-actions">
                 <span
                   class="payment-badge"
                   [class.payment-paid]="dispatch.payment_status === 'PAID'"
                   [class.payment-partial]="dispatch.payment_status === 'PARTIAL'"
                   [class.payment-pending]="dispatch.payment_status === 'PENDING'"
-                >{{ dispatch.payment_status }}</span>
-                @if (dispatch.payment_status !== 'PAID' && paymentEditId() !== dispatch.id) {
-                  <button type="button" class="payment-open" (click)="startPaymentEdit(dispatch)">Update Payment</button>
-                }
+                >{{ dispatch.payment_status === 'PENDING' ? 'UNPAID' : dispatch.payment_status }}</span>
               </div>
+              @if (paymentEditId() !== dispatch.id) {
+                <button type="button" class="payment-open" (click)="startPaymentEdit(dispatch)">Update Payment</button>
+              }
+            </div>
+            <div class="dispatch-contact-row">
+              <span>{{ dispatch.contact_person | titlecase }}</span>
+              @if (dispatch.contact_mobile) {
+                <span aria-hidden="true">•</span>
+                <span class="dispatch-mobile">{{ dispatch.contact_mobile }}</span>
+              }
+              @if (dispatch.location) {
+                <span aria-hidden="true">•</span>
+                <span>{{ dispatch.location | titlecase }}</span>
+              }
             </div>
             <div class="dispatch-summary-row">
-              <div class="dispatch-contact-summary">
-                <span>{{ dispatch.contact_person | titlecase }}{{ dispatch.contact_mobile ? ' • ' + dispatch.contact_mobile : '' }}</span>
-                <span>{{ dispatch.total_boxes }} Boxes • {{ formatWeight(dispatch.total_weight_kg) }} kg</span>
-              </div>
+              <span class="dispatch-quantity-summary">{{ dispatch.total_boxes }} Boxes • {{ formatWeight(dispatch.total_weight_kg) }} kg</span>
               <div class="dispatch-financial-summary">
                 <strong>{{ formatMoney(dispatch.total_amount) }}</strong>
                 <small class="payment-breakdown">

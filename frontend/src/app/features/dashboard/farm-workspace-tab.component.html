@@ -308,9 +308,7 @@
     />
   }
   @if (activeTab() === 'workers') {
-    <section class="workspace-panel workspace-placeholder">
-      <app-empty-state title="Worker management is coming soon" subtitle="Manage farm workers and their access here." badge="Workers" />
-    </section>
+    <app-farm-workers [farmId]="farmId()" />
   }
   @if (activeTab() === 'analytics' && farmId()) {
     <section class="workspace-panel analytics-panel">

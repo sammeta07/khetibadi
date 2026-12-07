@@ -1,0 +1,173 @@
+import { Injectable, inject } from '@angular/core';
+import { GraphqlService } from '../../core/graphql/graphql.service';
+
+export type WorkerRoleTag = 'Harvesting' | 'Spraying' | 'Plucking' | 'General';
+export type WorkerPaymentCycle = 'WEEKLY' | 'MONTHLY';
+export type WorkerAttendanceStatus = 'PRESENT' | 'HALF_DAY' | 'ABSENT';
+export type WorkerPaymentType = 'ADVANCE' | 'SETTLEMENT';
+export type WorkerPaymentMode = 'CASH' | 'UPI';
+export type WorkerCycleFilter = 'ALL' | WorkerPaymentCycle;
+
+export interface FarmWorker {
+  id: string;
+  farmId: string;
+  name: string;
+  mobile: string | null;
+  roleTag: WorkerRoleTag | null;
+  paymentCycle: WorkerPaymentCycle;
+  dailyWage: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface WorkerAttendance {
+  id: string;
+  farmId: string;
+  workerId: string;
+  date: string;
+  status: WorkerAttendanceStatus;
+  wageEarned: number;
+  note: string | null;
+}
+
+export interface WorkerLedgerEntry {
+  workerId: string;
+  name: string;
+  mobile: string | null;
+  roleTag: WorkerRoleTag | null;
+  paymentCycle: WorkerPaymentCycle;
+  earned: number;
+  paid: number;
+  due: number;
+}
+
+export interface FarmWorkerInput {
+  id?: string;
+  name: string;
+  mobile: string | null;
+  roleTag: WorkerRoleTag | null;
+  paymentCycle: WorkerPaymentCycle;
+  dailyWage: number;
+}
+
+export interface WorkerPaymentInput {
+  workerId: string;
+  date: string;
+  amount: number;
+  paymentType: WorkerPaymentType;
+  paymentMode: WorkerPaymentMode;
+  note: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class FarmWorkersService {
+  private readonly graphql = inject(GraphqlService);
+
+  async getFarmWorkers(farmId: string): Promise<FarmWorker[]> {
+    const response = await this.graphql.request<{ farmWorkers: FarmWorker[] }>(`
+      query($farmId: ID!) {
+        farmWorkers(farmId: $farmId) {
+          id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
+        }
+      }
+    `, { farmId });
+    return response.farmWorkers;
+  }
+
+  async getAttendance(farmId: string, date: string): Promise<WorkerAttendance[]> {
+    const response = await this.graphql.request<{ workerAttendance: WorkerAttendance[] }>(`
+      query($farmId: ID!, $date: String!) {
+        workerAttendance(farmId: $farmId, date: $date) {
+          id farmId workerId date status wageEarned note
+        }
+      }
+    `, { farmId, date });
+    return response.workerAttendance;
+  }
+
+  async getLedger(farmId: string, cycleFilter: WorkerCycleFilter): Promise<WorkerLedgerEntry[]> {
+    const response = await this.graphql.request<{ workerLedger: WorkerLedgerEntry[] }>(`
+      query($farmId: ID!, $cycleFilter: WorkerCycleFilter!) {
+        workerLedger(farmId: $farmId, cycleFilter: $cycleFilter) {
+          workerId name mobile roleTag paymentCycle earned paid due
+        }
+      }
+    `, { farmId, cycleFilter });
+    return response.workerLedger;
+  }
+
+  async upsertWorker(farmId: string, input: FarmWorkerInput): Promise<FarmWorker> {
+    const response = await this.graphql.request<{ upsertFarmWorker: FarmWorker }>(`
+      mutation($farmId: ID!, $input: FarmWorkerInput!) {
+        upsertFarmWorker(farmId: $farmId, input: $input) {
+          id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
+        }
+      }
+    `, { farmId, input });
+    return response.upsertFarmWorker;
+  }
+
+  async setWorkerActive(farmId: string, workerId: string, isActive: boolean): Promise<FarmWorker> {
+    const response = await this.graphql.request<{ toggleFarmWorkerActive: FarmWorker }>(`
+      mutation($farmId: ID!, $workerId: ID!, $isActive: Boolean!) {
+        toggleFarmWorkerActive(farmId: $farmId, workerId: $workerId, isActive: $isActive) {
+          id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
+        }
+      }
+    `, { farmId, workerId, isActive });
+    return response.toggleFarmWorkerActive;
+  }
+
+  async markAttendance(
+    farmId: string,
+    workerId: string,
+    date: string,
+    status: WorkerAttendanceStatus,
+  ): Promise<WorkerAttendance> {
+    const response = await this.graphql.request<{ markWorkerAttendance: WorkerAttendance }>(`
+      mutation($farmId: ID!, $workerId: ID!, $date: String!, $status: WorkerAttendanceStatus!) {
+        markWorkerAttendance(farmId: $farmId, workerId: $workerId, date: $date, status: $status) {
+          id farmId workerId date status wageEarned note
+        }
+      }
+    `, { farmId, workerId, date, status });
+    return response.markWorkerAttendance;
+  }
+
+  async markAllPresent(farmId: string, date: string): Promise<WorkerAttendance[]> {
+    const response = await this.graphql.request<{ markAllWorkersPresent: WorkerAttendance[] }>(`
+      mutation($farmId: ID!, $date: String!) {
+        markAllWorkersPresent(farmId: $farmId, date: $date) {
+          id farmId workerId date status wageEarned note
+        }
+      }
+    `, { farmId, date });
+    return response.markAllWorkersPresent;
+  }
+
+  async recordPayment(farmId: string, input: WorkerPaymentInput): Promise<void> {
+    await this.graphql.request<{ recordWorkerPayment: { id: string } }>(`
+      mutation(
+        $farmId: ID!
+        $workerId: ID!
+        $date: String!
+        $amount: Float!
+        $paymentType: WorkerPaymentType!
+        $paymentMode: WorkerPaymentMode!
+        $note: String
+      ) {
+        recordWorkerPayment(
+          farmId: $farmId
+          workerId: $workerId
+          date: $date
+          amount: $amount
+          paymentType: $paymentType
+          paymentMode: $paymentMode
+          note: $note
+        ) {
+          id
+        }
+      }
+    `, { farmId, ...input });
+  }
+}

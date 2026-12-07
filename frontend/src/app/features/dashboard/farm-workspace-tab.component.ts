@@ -9,6 +9,7 @@ import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
 import { ReportComponent } from '../reports/report.component';
 import { ExportDispatchComponent } from './export-dispatch.component';
 import { FarmAnalyticsComponent } from './farm-analytics.component';
+import { FarmWorkersComponent } from './farm-workers.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
@@ -31,6 +32,7 @@ type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' |
     ReportComponent,
     ExportDispatchComponent,
     FarmAnalyticsComponent,
+    FarmWorkersComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
     ConfirmDialogComponent,
