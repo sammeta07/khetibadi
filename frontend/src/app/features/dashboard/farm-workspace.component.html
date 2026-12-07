@@ -291,9 +291,11 @@
       <app-report />
     }
     @if (activeTab() === 'exports') {
-      <section class="workspace-panel workspace-placeholder">
-        <app-empty-state title="Exports are coming soon" subtitle="Farm data exports will be available here." badge="Exports" />
-      </section>
+      <app-export-dispatch
+        [farmId]="activeFarm.id"
+        [chunks]="chunks()"
+        [plantations]="plantations()"
+      />
     }
     @if (activeTab() === 'workers') {
       <section class="workspace-panel workspace-placeholder">

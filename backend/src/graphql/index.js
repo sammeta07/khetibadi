@@ -19,6 +19,8 @@ import { dailyEntryResolvers } from './entries/daily-entry.resolvers.js';
 import { reportTypeDefs } from './reports/report.schema.js';
 import { reportResolvers } from './reports/report.resolvers.js';
 import { userTypeDefs } from './users/user.schema.js';
+import { exportsTypeDefs } from './exports/exports.schema.js';
+import { exportsResolvers } from './exports/exports.resolvers.js';
 
 const modules = [
   roleResolvers,
@@ -31,6 +33,7 @@ const modules = [
   plantationResolvers,
   dailyEntryResolvers,
   reportResolvers,
+  exportsResolvers,
 ];
 
 export const typeDefs = [
@@ -45,6 +48,7 @@ export const typeDefs = [
   plantationTypeDefs,
   dailyEntryTypeDefs,
   reportTypeDefs,
+  exportsTypeDefs,
 ].join('\n');
 
 export const resolvers = modules.reduce((merged, module) => {
