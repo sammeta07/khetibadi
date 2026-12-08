@@ -77,18 +77,29 @@ export class DailyEntryComponent {
   protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
   protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
   protected readonly fertilizerSortOrder = signal<ChunkSortOrder>('default');
+  protected readonly fertilizerSearch = signal('');
   protected readonly sortedFertilizerControls = computed(() => {
+    this.formRevision();
     const controls = this.fertilizerControls();
     const order = this.fertilizerSortOrder();
-    if (order === 'default') {
-      return controls;
-    }
-
+    const search = controls.length > 5 ? this.fertilizerSearch().trim().toLocaleLowerCase() : '';
+    const filteredControls = search
+      ? controls.filter((control) => control.fertilizer.name.toLocaleLowerCase().includes(search))
+      : controls;
     const compareFertilizers = (a: FertilizerControl, b: FertilizerControl): number =>
       a.fertilizer.name.localeCompare(b.fertilizer.name, undefined, { sensitivity: 'base' });
-    return [...controls].sort(order === 'asc'
-      ? compareFertilizers
-      : (a, b) => compareFertilizers(b, a));
+    return [...filteredControls].sort((a, b) => {
+      const selectedFirst = Number(b.selected.value) - Number(a.selected.value);
+      if (selectedFirst !== 0) {
+        return selectedFirst;
+      }
+      if (order === 'default') {
+        return 0;
+      }
+      return order === 'asc'
+        ? compareFertilizers(a, b)
+        : compareFertilizers(b, a);
+    });
   });
   protected readonly selectableFertilizerControls = computed(() =>
     this.fertilizerControls().filter((control) => control.fertilizer.is_active),
@@ -271,6 +282,55 @@ export class DailyEntryComponent {
     this.formRevision();
     const selection = this.plotSelection();
     return this.selectablePlots().filter((plot) => selection[plot.id]?.value).length;
+  }
+
+  protected selectedFertilizerCount(): number {
+    this.formRevision();
+    return this.selectableFertilizerControls().filter((control) => control.selected.value).length;
+  }
+
+  protected saveButtonLabel(): string {
+    const chunkCount = this.selectedChunkCount();
+    const fertilizerCount = this.selectedFertilizerCount();
+    return `Save Entry (${chunkCount} ${chunkCount === 1 ? 'Chunk' : 'Chunks'} • ${fertilizerCount} ${fertilizerCount === 1 ? 'Fertilizer' : 'Fertilizers'})`;
+  }
+
+  protected saveHint(): string {
+    const missingChunks = this.selectedChunkCount() === 0;
+    const missingFertilizers = this.selectedFertilizerCount() === 0;
+    if (missingChunks && missingFertilizers) {
+      return 'Select at least one chunk and one fertilizer to save.';
+    }
+    if (missingChunks) {
+      return 'Select at least one chunk to save this entry.';
+    }
+    if (missingFertilizers) {
+      return 'Select at least one fertilizer to save this entry.';
+    }
+    return '';
+  }
+
+  protected setFertilizerSearch(event: Event): void {
+    const input = event.target;
+    if (input instanceof HTMLInputElement) {
+      this.fertilizerSearch.set(input.value);
+    }
+  }
+
+  protected cycleFertilizerSortOrder(): void {
+    const nextOrder: Record<ChunkSortOrder, ChunkSortOrder> = {
+      default: 'asc',
+      asc: 'desc',
+      desc: 'default',
+    };
+    this.fertilizerSortOrder.update((order) => nextOrder[order]);
+  }
+
+  protected scrollFocusedInputIntoView(event: FocusEvent): void {
+    const input = event.target;
+    if (input instanceof HTMLElement && typeof input.scrollIntoView === 'function') {
+      input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 
   protected stockPreview(control: FertilizerControl): {

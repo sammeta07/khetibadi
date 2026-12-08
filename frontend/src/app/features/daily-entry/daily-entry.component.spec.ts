@@ -66,14 +66,16 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-quantity input')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.fertilizer-quantity input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.entry-save-hint')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.entry-save-hint').textContent).toContain(
+      'Select at least one chunk and one fertilizer',
+    );
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
     expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Urea');
     expect(fixture.nativeElement.textContent).not.toContain('C2');
     expect(fixture.nativeElement.querySelector('.fertilizer-quantity-unit')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Chunks (1)');
-    expect(fixture.nativeElement.textContent).toContain('Fertilizers used (1)');
+    expect(fixture.nativeElement.textContent).toContain('Chunks (0 selected)');
+    expect(fixture.nativeElement.textContent).toContain('Fertilizers used (0)');
     fixture.componentRef.setInput('farmFertilizers', [
       {
         id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',
@@ -90,6 +92,45 @@ describe('DailyEntryComponent', () => {
     ]);
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('farmFertilizers', [
+      ...['Urea', 'Potassium', 'Calcium', 'Iron', 'Zinc', 'Boron'].map((name, index) => ({
+        id: `search-${index}`,
+        farm_id: '1',
+        name,
+        default_unit: 'kg',
+        totalQuantity: 0,
+        usedQuantity: 0,
+        remainingQuantity: 0,
+        is_active: true,
+      })),
+    ]);
+    fixture.detectChanges();
+    const fertilizerSearch = fixture.nativeElement.querySelector(
+      '.fertilizer-search input',
+    ) as HTMLInputElement;
+    expect(fertilizerSearch).not.toBeNull();
+    fertilizerSearch.value = 'potassium';
+    fertilizerSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Potassium');
+    fertilizerSearch.value = '';
+    fertilizerSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.componentRef.setInput('farmFertilizers', [
+      {
+        id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',
+        totalQuantity: 100, usedQuantity: 0, remainingQuantity: 100, is_active: true,
+      },
+      {
+        id: '23', farm_id: '1', name: 'Potassium', default_unit: 'kg',
+        totalQuantity: 0, usedQuantity: 0, remainingQuantity: 0, is_active: true,
+      },
+      {
+        id: '24', farm_id: '1', name: 'Calcium Ammonium Nitrate', default_unit: 'kg',
+        totalQuantity: 0, usedQuantity: 0, remainingQuantity: 0, is_active: false,
+      },
+    ]);
     fixture.detectChanges();
     const fertilizerSelectAll = fixture.nativeElement.querySelector(
       '.fertilizer-choice .select-all-toggle input',
@@ -117,6 +158,10 @@ describe('DailyEntryComponent', () => {
     fixture.componentInstance['onFertilizerChange']();
     fixture.detectChanges();
     component['setFertilizerSortOrder']('asc');
+    expect(component['sortedFertilizerControls']().map((control) => control.fertilizer.name)).toEqual([
+      'Urea',
+      'Potassium',
+    ]);
     expect(component['sortedFertilizerControls']().find(
       (control) => control.fertilizer.id === '21',
     )?.selected.value).toBe(true);
@@ -171,6 +216,9 @@ describe('DailyEntryComponent', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain(
+      'Save Entry (1 Chunk • 1 Fertilizer)',
+    );
     await fixture.componentInstance['save']();
 
     expect(saveDailyEntries).toHaveBeenCalledTimes(1);

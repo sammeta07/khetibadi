@@ -53,8 +53,8 @@
 
 .entry-date-trigger {
   position: relative;
-  height: 36px;
-  min-height: 36px;
+  height: 38px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -217,6 +217,59 @@
     margin: 0;
     accent-color: #2e7d32;
   }
+}
+
+.fertilizer-sort-button {
+  min-height: 26px;
+  border: 1px solid #d1e2d5;
+  border-radius: 6px;
+  padding: 0 7px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #1b5e20;
+    outline-offset: 1px;
+  }
+}
+
+.fertilizer-search {
+  flex: 0 0 auto;
+  display: block;
+  margin-bottom: 6px;
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    border: 1px solid #d5dfd5;
+    border-radius: 8px;
+    padding: 0 10px;
+    background: #ffffff;
+    color: #173a2a;
+    font: inherit;
+    font-size: 0.78rem;
+  }
+
+  input:focus {
+    border-color: #2e7d32;
+    outline: 2px solid rgba(46, 125, 50, 0.18);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 /* Horizontal chunk selector */
@@ -460,6 +513,15 @@
   }
 }
 
+.entry-save-hint {
+  flex: 0 0 auto;
+  margin: -2px 0 0;
+  color: #64748b;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
 @media (max-width: 767px) {
   .daily-entry-panel {
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
@@ -467,36 +529,55 @@
 
   .entry-form {
     gap: 6px;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 12px;
+    -webkit-overflow-scrolling: touch;
   }
 
   .entry-date-trigger {
-    height: 36px;
-    min-height: 36px;
+    height: 38px;
+    min-height: 38px;
     border-radius: 10px;
   }
 
   .entry-selection-grid {
     display: flex;
     flex-direction: column;
-    flex: 1 1 0%;
-    min-height: 0;
+    flex: 0 0 auto;
+    min-height: auto;
     gap: 8px;
-    overflow: hidden;
+    overflow: visible;
   }
 
-  .chunk-choice {
+  .choice-group {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .chunk-choice,
+  .fertilizer-choice {
     flex: 0 0 auto;
   }
 
-  .fertilizer-choice {
-    flex: 1;
+  .choice-heading {
+    gap: 6px;
+    margin-bottom: 0.35rem;
   }
 
   .plot-grid {
     flex: 0 0 auto;
   }
 
+  .fertilizer-search {
+    margin-bottom: 5px;
+  }
+
   .fertilizer-list {
+    flex: 0 0 auto;
+    overflow: visible;
     gap: 6px;
   }
 
@@ -519,6 +600,6 @@
   .button-wide {
     min-height: 36px;
     border-radius: 8px;
-    margin-top: auto;
+    margin-top: 2px;
   }
 }

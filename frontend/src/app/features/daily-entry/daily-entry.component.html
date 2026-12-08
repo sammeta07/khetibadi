@@ -23,14 +23,19 @@
           <span class="entry-date-trigger">
             <span>{{ formatEntryDate(entryForm.controls.entryDate.value) }}</span>
             <span class="calendar-mark" aria-hidden="true">▦</span>
-            <input formControlName="entryDate" type="date" aria-label="Entry date" />
+            <input
+              formControlName="entryDate"
+              type="date"
+              aria-label="Entry date"
+              (focus)="scrollFocusedInputIntoView($event)"
+            />
           </span>
         </label>
 
         <div class="entry-selection-grid">
           <fieldset class="choice-group chunk-choice">
             <legend class="choice-heading">
-              <span>Chunks ({{ selectablePlots().length }})</span>
+              <span>Chunks ({{ selectedChunkCount() }} selected)</span>
               <span class="header-line" aria-hidden="true"></span>
               <div class="chunk-header-actions">
                 <div class="chunk-sort-controls" role="group" aria-label="Sort chunks">
@@ -88,35 +93,15 @@
 
           <fieldset class="choice-group fertilizer-choice">
             <legend class="choice-heading">
-              <span>Fertilizers used ({{ selectableFertilizerControls().length }})</span>
+              <span>Fertilizers used ({{ selectedFertilizerCount() }})</span>
               <span class="header-line" aria-hidden="true"></span>
               <div class="chunk-header-actions">
-                <div class="chunk-sort-controls" role="group" aria-label="Sort fertilizers">
-                  <button
-                    type="button"
-                    title="Default Order"
-                    aria-label="Default Order"
-                    [attr.aria-pressed]="fertilizerSortOrder() === 'default'"
-                    [class.active]="fertilizerSortOrder() === 'default'"
-                    (click)="setFertilizerSortOrder('default')"
-                  >Default</button>
-                  <button
-                    type="button"
-                    title="Sort A to Z"
-                    aria-label="Sort A to Z"
-                    [attr.aria-pressed]="fertilizerSortOrder() === 'asc'"
-                    [class.active]="fertilizerSortOrder() === 'asc'"
-                    (click)="setFertilizerSortOrder('asc')"
-                  >A-Z</button>
-                  <button
-                    type="button"
-                    title="Sort Z to A"
-                    aria-label="Sort Z to A"
-                    [attr.aria-pressed]="fertilizerSortOrder() === 'desc'"
-                    [class.active]="fertilizerSortOrder() === 'desc'"
-                    (click)="setFertilizerSortOrder('desc')"
-                  >Z-A</button>
-                </div>
+                <button
+                  class="fertilizer-sort-button"
+                  type="button"
+                  [attr.aria-label]="'Sort fertilizers: ' + (fertilizerSortOrder() === 'default' ? 'Default' : fertilizerSortOrder() === 'asc' ? 'A to Z' : 'Z to A')"
+                  (click)="cycleFertilizerSortOrder()"
+                >Sort: {{ fertilizerSortOrder() === 'default' ? 'Default ⇅' : fertilizerSortOrder() === 'asc' ? 'A–Z' : 'Z–A' }}</button>
                 <label class="select-all-toggle">
                   <input
                     #fertilizerSelectAll
@@ -132,6 +117,19 @@
               </div>
             </legend>
             @if (fertilizerControls().length) {
+              @if (selectableFertilizerControls().length > 5) {
+                <label class="fertilizer-search">
+                  <span class="visually-hidden">Search fertilizers</span>
+                  <input
+                    type="search"
+                    placeholder="Search fertilizer..."
+                    aria-label="Search fertilizer"
+                    [value]="fertilizerSearch()"
+                    (input)="setFertilizerSearch($event)"
+                    (focus)="scrollFocusedInputIntoView($event)"
+                  />
+                </label>
+              }
               <div class="fertilizer-list">
                 @for (control of sortedFertilizerControls(); track control.fertilizer.id) {
                   <div
@@ -185,6 +183,7 @@
                         [formControl]="control.quantity"
                         [attr.aria-label]="'Quantity per chunk in ' + control.fertilizer.default_unit + ' for ' + control.fertilizer.name"
                         (input)="refreshFormState()"
+                        (focus)="scrollFocusedInputIntoView($event)"
                       />
                     </label>
                   </div>
@@ -201,8 +200,11 @@
         </div>
 
         <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
-          {{ busy() ? 'Saving…' : 'Save Entry' }}
+          {{ busy() ? 'Saving…' : saveButtonLabel() }}
         </button>
+        @if (saveHint()) {
+          <p class="entry-save-hint" role="status">{{ saveHint() }}</p>
+        }
       </form>
     }
   }
