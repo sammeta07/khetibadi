@@ -106,6 +106,21 @@ export class FarmWorkersService {
     return response.workerAttendanceMonth;
   }
 
+  async getAttendanceRange(
+    farmId: string,
+    fromDate: string,
+    toDate: string,
+  ): Promise<WorkerAttendanceRecord[]> {
+    const response = await this.graphql.request<{ workerAttendanceRange: WorkerAttendanceRecord[] }>(`
+      query($farmId: ID!, $fromDate: String!, $toDate: String!) {
+        workerAttendanceRange(farmId: $farmId, fromDate: $fromDate, toDate: $toDate) {
+          id workerId date status wageEarned appliedDailyRate
+        }
+      }
+    `, { farmId, fromDate, toDate });
+    return response.workerAttendanceRange;
+  }
+
   async getLedger(farmId: string, cycleFilter: WorkerCycleFilter): Promise<WorkerLedgerEntry[]> {
     const response = await this.graphql.request<{ workerLedger: WorkerLedgerEntry[] }>(`
       query($farmId: ID!, $cycleFilter: WorkerCycleFilter!) {

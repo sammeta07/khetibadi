@@ -23,6 +23,7 @@ export interface FarmMasterResponse {
 export interface DailyEntryItem {
   fertilizerId: string;
   unit: string;
+  quantity: number;
 }
 
 export interface SaveDailyEntriesInput {

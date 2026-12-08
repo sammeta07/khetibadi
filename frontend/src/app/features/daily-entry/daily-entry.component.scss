@@ -313,7 +313,7 @@
 .fertilizer-row {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
   gap: 5px;
   border: 1px solid #dce5dc;
@@ -351,6 +351,35 @@
   &.disabled {
     color: #94a3b8;
     cursor: not-allowed;
+  }
+
+  .fertilizer-quantity {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #64748b;
+    font-size: 0.65rem;
+    white-space: nowrap;
+
+    input {
+      box-sizing: border-box;
+      width: 64px;
+      height: 26px;
+      border: 1px solid #cbd8cf;
+      border-radius: 6px;
+      padding: 0 5px;
+      background: #fff;
+      color: #173a2a;
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    input:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
   }
 
   input[type='checkbox'] {

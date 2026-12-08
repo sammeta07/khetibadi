@@ -2,6 +2,7 @@ export const dailyEntryTypeDefs = `
   input EntryItemInput {
     fertilizerId: ID!
     unit: String
+    quantity: Float
   }
 
   extend type Mutation {

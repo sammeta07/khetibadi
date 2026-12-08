@@ -27,8 +27,19 @@
       <strong>{{ totalReceived() | currency:'INR':'symbol':'1.2-2' }}</strong>
     </article>
     <article class="analytics-kpi">
+      <span>Labour Expense</span>
+      <strong>{{ labourExpense() | currency:'INR':'symbol':'1.2-2' }}</strong>
+      <small>Earned from attendance</small>
+    </article>
+    <article class="analytics-kpi">
+      <span>Net Margin</span>
+      <strong [class.negative]="netMargin() < 0">{{ netMargin() | currency:'INR':'symbol':'1.2-2' }}</strong>
+      <small>Revenue less labour</small>
+    </article>
+    <article class="analytics-kpi">
       <span>Total Harvested</span>
       <strong>{{ harvestedBoxes() | number }} Boxes</strong>
+      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg</small>
     </article>
     <article class="analytics-kpi">
       <span>Active Plantations</span>
@@ -57,6 +68,31 @@
         } @else {
           <div class="chart-empty">No dispatch data for this period.</div>
         }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Revenue vs Labour Expense</h3>
+            <p>Dispatched revenue compared with recorded worker wages</p>
+          </div>
+        </header>
+        @if (dailyEntriesLoading()) {
+          <div class="chart-empty">Loading labour activity…</div>
+        } @else if (hasRevenueLabourData) {
+          <app-analytics-chart
+            type="bar"
+            [data]="revenueLabourChartData()"
+            [options]="revenueLabourChartOptions()"
+            [height]="195"
+          />
+        } @else {
+          <div class="chart-empty">No revenue or attendance cost for this period.</div>
+        }
+        <footer class="analytics-card-footer">
+          <span>Labour Share</span>
+          <strong>{{ labourShare() === null ? '—' : (labourShare() | number:'1.0-1') + '%' }}</strong>
+        </footer>
       </article>
 
       <article class="analytics-card grade-card">
@@ -179,6 +215,71 @@
           <span><strong>{{ entryDayCount() | number }}</strong> entry days</span>
           <span><strong>{{ activeChunkCount() | number }}</strong> active chunks</span>
         </div>
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Fertilizer Consumption</h3>
+            <p>Recorded quantity and chunks used in this period</p>
+          </div>
+        </header>
+        @if (dailyEntriesLoading()) {
+          <div class="chart-empty">Loading fertilizer usage…</div>
+        } @else if (fertilizerConsumption().length) {
+          <div class="analytics-detail-list">
+            @for (item of fertilizerConsumption(); track item.name + '|' + item.unit) {
+              <article class="analytics-detail-row">
+                <div class="analytics-detail-copy">
+                  <strong>{{ item.name }}</strong>
+                  <small [title]="item.chunks.join(', ')">
+                    {{ item.chunks.length ? item.chunks.join(', ') : 'Chunk not recorded' }}
+                  </small>
+                  @if (item.unrecordedEntries) {
+                    <small class="data-note">{{ item.unrecordedEntries }} older {{ item.unrecordedEntries === 1 ? 'entry has' : 'entries have' }} no quantity</small>
+                  }
+                </div>
+                <div class="analytics-detail-value">
+                  <strong>{{ item.recordedEntries ? (item.quantity | number:'1.0-2') + ' ' + item.unit : 'Quantity not recorded' }}</strong>
+                </div>
+                <div class="consumption-progress" role="img" [attr.aria-label]="item.name + ' consumption proportion'">
+                  <span [style.width.%]="fertilizerProgress(item)"></span>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="chart-empty compact-empty">No fertilizer applied in this period.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
+            <h3>Crop Selling Rates</h3>
+            <p>Average dispatched selling rate by crop</p>
+          </div>
+        </header>
+        @if (cropSellingRates().length) {
+          <div class="analytics-detail-list">
+            @for (crop of cropSellingRates(); track crop.name) {
+              <article class="analytics-detail-row crop-rate-row">
+                <div class="analytics-detail-copy">
+                  <strong>{{ crop.name }}</strong>
+                  <small>{{ crop.weightKg | number:'1.0-1' }} kg • {{ crop.boxes | number }} {{ crop.boxes === 1 ? 'Box' : 'Boxes' }}</small>
+                </div>
+                <div class="analytics-detail-value">
+                  <strong>Avg {{ (crop.totalAmount / crop.weightKg) | currency:'INR':'symbol':'1.0-2' }}/kg</strong>
+                  @if (crop.minRate !== crop.maxRate) {
+                    <small>{{ crop.minRate | currency:'INR':'symbol':'1.0-2' }} – {{ crop.maxRate | currency:'INR':'symbol':'1.0-2' }}</small>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="chart-empty compact-empty">No crop sales for this period.</div>
+        }
       </article>
     </div>
   }

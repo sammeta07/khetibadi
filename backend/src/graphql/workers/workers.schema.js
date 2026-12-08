@@ -100,6 +100,7 @@ export const workersTypeDefs = `
     farmWorkers(farmId: ID!): [FarmWorker!]!
     workerAttendance(farmId: ID!, date: String!): [WorkerAttendance!]!
     workerAttendanceMonth(farmId: ID!, month: String!): [WorkerAttendanceRecord!]!
+    workerAttendanceRange(farmId: ID!, fromDate: String!, toDate: String!): [WorkerAttendanceRecord!]!
     workerLedger(farmId: ID!, cycleFilter: WorkerCycleFilter = ALL): [WorkerLedgerEntry!]!
     workerActivityExists(farmId: ID!): Boolean!
   }

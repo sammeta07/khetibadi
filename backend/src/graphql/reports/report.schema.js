@@ -5,6 +5,7 @@ export const reportTypeDefs = `
     chunk_code: String!
     fertilizer_name: String
     unit: String!
+    quantity: Float
     entered_by: String!
   }
 

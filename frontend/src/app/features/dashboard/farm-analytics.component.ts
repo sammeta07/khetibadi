@@ -7,6 +7,7 @@ import { formatLocalDate } from '../../shared/utils/local-date.util';
 import { ExportDispatch, ExportDispatchService, DispatchBuyer, HarvestBatch } from './export-dispatch.service';
 import { ChunkPlantation } from './farm-workspace.service';
 import { AnalyticsChartComponent } from './analytics-chart.component';
+import { FarmWorkersService, WorkerAttendanceRecord } from './farm-workers.service';
 
 type AnalyticsRange = '7D' | '30D' | '90D' | 'ALL';
 type GradeName = 'Grade A' | 'Grade B' | 'Grade C';
@@ -35,6 +36,24 @@ interface BuyerSummary {
   due: number;
 }
 
+interface FertilizerConsumption {
+  name: string;
+  unit: string;
+  quantity: number;
+  chunks: string[];
+  recordedEntries: number;
+  unrecordedEntries: number;
+}
+
+interface CropSellingRate {
+  name: string;
+  boxes: number;
+  weightKg: number;
+  totalAmount: number;
+  minRate: number;
+  maxRate: number;
+}
+
 @Component({
   selector: 'app-farm-analytics',
   standalone: true,
@@ -50,6 +69,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
 
   private readonly exportService = inject(ExportDispatchService);
   private readonly reportService = inject(ReportService);
+  private readonly workersService = inject(FarmWorkersService);
 
   protected readonly selectedRange = signal<AnalyticsRange>('30D');
   protected readonly loading = signal(true);
@@ -59,6 +79,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   private readonly dispatches = signal<ExportDispatch[]>([]);
   private readonly buyers = signal<DispatchBuyer[]>([]);
   private readonly dailyEntries = signal<ReportRow[]>([]);
+  private readonly attendanceRecords = signal<WorkerAttendanceRecord[]>([]);
   private requestId = 0;
   private dailyRequestId = 0;
 
@@ -71,6 +92,9 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   protected readonly filteredDailyEntries = computed(() =>
     this.dailyEntries().filter((entry) => this.isInSelectedRange(entry.entry_date)),
   );
+  protected readonly filteredAttendanceRecords = computed(() =>
+    this.attendanceRecords().filter((record) => this.isInSelectedRange(record.date)),
+  );
   protected readonly totalRevenue = computed(() =>
     this.filteredDispatches().reduce((total, dispatch) => total + this.amount(dispatch.total_amount), 0),
   );
@@ -79,6 +103,13 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
       const totalAmount = this.amount(dispatch.total_amount);
       return total + Math.min(totalAmount, this.amount(dispatch.amount_received));
     }, 0),
+  );
+  protected readonly labourExpense = computed(() =>
+    this.filteredAttendanceRecords().reduce((total, record) => total + this.amount(record.wageEarned), 0),
+  );
+  protected readonly netMargin = computed(() => this.totalRevenue() - this.labourExpense());
+  protected readonly labourShare = computed(() =>
+    this.totalRevenue() > 0 ? (this.labourExpense() / this.totalRevenue()) * 100 : null,
   );
   protected readonly collectionRate = computed(() =>
     this.totalRevenue() > 0 ? (this.totalReceived() / this.totalRevenue()) * 100 : 0,
@@ -183,6 +214,57 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
           font: { size: 11 },
           callback: (value) => this.compactMoney(Number(value)),
         },
+      },
+    },
+  }));
+  protected readonly revenueLabourChartData = computed<ChartData<'bar'>>(() => {
+    const groups = new Map<string, { label: string; revenue: number; labour: number }>();
+    for (const dispatch of this.filteredDispatches()) {
+      const bucket = this.rangeBucket(dispatch.dispatch_date);
+      const values = groups.get(bucket.key) ?? { label: bucket.label, revenue: 0, labour: 0 };
+      values.revenue += this.amount(dispatch.total_amount);
+      groups.set(bucket.key, values);
+    }
+    for (const record of this.filteredAttendanceRecords()) {
+      const bucket = this.rangeBucket(record.date);
+      const values = groups.get(bucket.key) ?? { label: bucket.label, revenue: 0, labour: 0 };
+      values.labour += this.amount(record.wageEarned);
+      groups.set(bucket.key, values);
+    }
+    const buckets = [...groups.entries()].sort(([first], [second]) => first.localeCompare(second));
+    return {
+      labels: buckets.map(([, values]) => values.label),
+      datasets: [
+        {
+          label: 'Dispatched Revenue',
+          data: buckets.map(([, values]) => values.revenue),
+          backgroundColor: CHART_COLORS.green,
+          borderRadius: 3,
+        },
+        {
+          label: 'Worker Labour Cost',
+          data: buckets.map(([, values]) => values.labour),
+          backgroundColor: CHART_COLORS.amber,
+          borderRadius: 3,
+        },
+      ],
+    };
+  });
+  protected readonly revenueLabourChartOptions = computed<ChartOptions<'bar'>>(() => ({
+    plugins: {
+      legend: { position: 'bottom', labels: { boxWidth: 9, boxHeight: 9, usePointStyle: true, font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          label: (context) => `${context.dataset.label ?? ''}: ${this.formatMoney(this.numericValue(context.parsed.y))}`,
+        },
+      },
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: CHART_COLORS.slate, font: { size: 11 }, maxRotation: 0 } },
+      y: {
+        beginAtZero: true,
+        grid: { color: '#EEF2EF' },
+        ticks: { color: CHART_COLORS.slate, font: { size: 11 }, callback: (value) => this.compactMoney(Number(value)) },
       },
     },
   }));
@@ -371,6 +453,75 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
       .sort((first, second) => second.count - first.count || first.name.localeCompare(second.name, undefined, { sensitivity: 'base' }))
       .slice(0, 8);
   });
+  protected readonly fertilizerConsumption = computed<FertilizerConsumption[]>(() => {
+    const groups = new Map<string, FertilizerConsumption>();
+    for (const entry of this.filteredDailyEntries()) {
+      const rawName = entry.fertilizer_name?.trim();
+      if (!rawName) {
+        continue;
+      }
+      const unit = entry.unit.trim() || 'unit';
+      const key = `${normalize(rawName)}|${normalize(unit)}`;
+      const group = groups.get(key) ?? {
+        name: this.titleCase(rawName),
+        unit,
+        quantity: 0,
+        chunks: [],
+        recordedEntries: 0,
+        unrecordedEntries: 0,
+      };
+      const chunk = entry.chunk_code.trim();
+      if (chunk && !group.chunks.includes(chunk)) {
+        group.chunks.push(chunk);
+      }
+      const quantity = entry.quantity == null ? 0 : this.amount(entry.quantity);
+      if (quantity > 0) {
+        group.quantity += quantity;
+        group.recordedEntries += 1;
+      } else {
+        group.unrecordedEntries += 1;
+      }
+      groups.set(key, group);
+    }
+    return [...groups.values()]
+      .map((group) => ({
+        ...group,
+        chunks: group.chunks.sort((first, second) =>
+          first.localeCompare(second, undefined, { numeric: true, sensitivity: 'base' }),
+        ),
+      }))
+      .sort((first, second) => second.quantity - first.quantity || first.name.localeCompare(second.name));
+  });
+  protected readonly cropSellingRates = computed<CropSellingRate[]>(() => {
+    const groups = new Map<string, CropSellingRate>();
+    for (const dispatch of this.filteredDispatches()) {
+      for (const item of dispatch.items) {
+        const crop = item.crop_name.trim();
+        const key = normalize(crop);
+        const weightKg = this.amount(item.weight_kg);
+        if (!key || weightKg <= 0) {
+          continue;
+        }
+        const rate = this.amount(item.rate_per_kg);
+        const lineAmount = this.amount(item.line_amount) || rate * weightKg;
+        const summary = groups.get(key) ?? {
+          name: this.titleCase(crop),
+          boxes: 0,
+          weightKg: 0,
+          totalAmount: 0,
+          minRate: rate,
+          maxRate: rate,
+        };
+        summary.boxes += this.amount(item.boxes_sold);
+        summary.weightKg += weightKg;
+        summary.totalAmount += lineAmount;
+        summary.minRate = Math.min(summary.minRate, rate);
+        summary.maxRate = Math.max(summary.maxRate, rate);
+        groups.set(key, summary);
+      }
+    }
+    return [...groups.values()].sort((first, second) => second.weightKg - first.weightKg || first.name.localeCompare(second.name));
+  });
   protected readonly fertilizerChartData = computed<ChartData<'bar'>>(() => ({
     labels: this.fertilizerUsage().map((fertilizer) => fertilizer.name),
     datasets: [{
@@ -426,6 +577,10 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     return this.filteredDispatches().length > 0;
   }
 
+  protected get hasRevenueLabourData(): boolean {
+    return this.filteredDispatches().length > 0 || this.filteredAttendanceRecords().length > 0;
+  }
+
   protected get hasGradeData(): boolean {
     return this.totalGradeBoxes() > 0;
   }
@@ -452,6 +607,16 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     return this.filteredDailyEntries().some((entry) => Boolean(entry.fertilizer_name?.trim()));
   }
 
+  protected fertilizerProgress(item: FertilizerConsumption): number {
+    const maximum = Math.max(
+      0,
+      ...this.fertilizerConsumption()
+        .filter((other) => normalize(other.unit) === normalize(item.unit))
+        .map((other) => other.quantity),
+    );
+    return maximum > 0 ? (item.quantity / maximum) * 100 : 0;
+  }
+
   protected get rangeOptions(): Array<{ value: AnalyticsRange; label: string }> {
     return [
       { value: '7D', label: '7D' },
@@ -472,6 +637,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     this.dispatches.set([]);
     this.buyers.set([]);
     this.dailyEntries.set([]);
+    this.attendanceRecords.set([]);
     try {
       const [batches, dispatches, buyers] = await Promise.all([
         this.exportService.getHarvestBatches(farmId),
@@ -499,20 +665,22 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   private async loadDailyEntriesForRange(): Promise<void> {
     const requestId = ++this.dailyRequestId;
     this.dailyEntries.set([]);
+    this.attendanceRecords.set([]);
     this.dailyEntriesLoading.set(true);
     try {
-      const report = await this.reportService.getFarmReport(
-        this.farmId(),
-        this.rangeStartDate(),
-        formatLocalDate(new Date()),
-        null,
-      );
+      const fromDate = this.rangeStartDate();
+      const toDate = formatLocalDate(new Date());
+      const [report, attendance] = await Promise.all([
+        this.reportService.getFarmReport(this.farmId(), fromDate, toDate, null),
+        this.workersService.getAttendanceRange(this.farmId(), fromDate, toDate),
+      ]);
       if (requestId === this.dailyRequestId) {
         this.dailyEntries.set(report.dailyEntries);
+        this.attendanceRecords.set(attendance);
       }
     } catch (error) {
       if (requestId === this.dailyRequestId) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Could not load farm entry activity.');
+        this.errorMessage.set(error instanceof Error ? error.message : 'Could not load farm activity.');
       }
     } finally {
       if (requestId === this.dailyRequestId) {
@@ -608,6 +776,29 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     return Number.isNaN(date.getTime())
       ? value
       : new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(date);
+  }
+
+  private rangeBucket(value: string): { key: string; label: string } {
+    const date = value.slice(0, 10);
+    if (this.selectedRange() === '7D') {
+      return { key: date, label: this.shortDate(date) };
+    }
+    if (this.selectedRange() === 'ALL') {
+      const month = date.slice(0, 7);
+      const parsed = new Date(`${month}-01T00:00:00`);
+      return {
+        key: month,
+        label: Number.isNaN(parsed.getTime())
+          ? month
+          : new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' }).format(parsed),
+      };
+    }
+    const [year, month, day] = date.split('-').map(Number);
+    const weekStart = new Date(Date.UTC(year, month - 1, day));
+    const daysSinceMonday = (weekStart.getUTCDay() + 6) % 7;
+    weekStart.setUTCDate(weekStart.getUTCDate() - daysSinceMonday);
+    const key = weekStart.toISOString().slice(0, 10);
+    return { key, label: this.shortDate(key) };
   }
 
   private titleCase(value: string): string {

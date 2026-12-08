@@ -137,6 +137,27 @@ export const workersResolvers = {
       return result.rows;
     },
 
+    workerAttendanceRange: async (_, { farmId, fromDate, toDate }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const startDate = validDate(fromDate, 'From date');
+      const endDate = validDate(toDate, 'To date');
+      requireFarmSupervisorOrOwner(context, id);
+      if (startDate > endDate) {
+        throw fail('From date must be on or before to date.');
+      }
+      const result = await pool.query(
+        `SELECT id, worker_id AS "workerId", ${dateInput('date')} AS date,
+                status, wage_earned::float8 AS "wageEarned",
+                applied_daily_rate::float8 AS "appliedDailyRate"
+         FROM worker_attendance
+         WHERE farm_id = $1::integer
+           AND date >= $2::date AND date <= $3::date
+         ORDER BY date, worker_id`,
+        [id, startDate, endDate],
+      );
+      return result.rows;
+    },
+
     workerLedger: async (_, { farmId, cycleFilter = 'ALL' }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);

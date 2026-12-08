@@ -14,6 +14,7 @@ import { DailyEntryItem } from './daily-entry.models';
 interface FertilizerControl {
   fertilizer: Fertilizer;
   selected: FormControl<boolean>;
+  quantity: FormControl<number | null>;
 }
 
 type ChunkSortOrder = 'default' | 'asc' | 'desc';
@@ -99,7 +100,9 @@ export class DailyEntryComponent {
     const selections = this.plotSelection();
     const hasSelectedChunk = this.selectablePlots().some((plot) => selections[plot.id]?.value);
     const selectedFertilizers = this.selectableFertilizerControls().filter((control) => control.selected.value);
-    return hasSelectedChunk && selectedFertilizers.length > 0;
+    return hasSelectedChunk &&
+      selectedFertilizers.length > 0 &&
+      selectedFertilizers.every((control) => control.quantity.valid);
   });
 
   constructor() {
@@ -149,6 +152,7 @@ export class DailyEntryComponent {
       .map((control) => ({
         fertilizerId: control.fertilizer.id,
         unit: control.fertilizer.default_unit,
+        quantity: Number(control.quantity.value),
       }));
     if (items.length === 0) {
       this.errorMessage.set('Select at least one fertilizer.');
@@ -168,6 +172,7 @@ export class DailyEntryComponent {
       }
       for (const control of fertilizerControls) {
         control.selected.reset(false);
+        control.quantity.reset(null);
       }
       this.formRevision.update((revision) => revision + 1);
       this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
@@ -286,17 +291,27 @@ export class DailyEntryComponent {
   }
 
   private setFertilizerControls(fertilizers: Fertilizer[]): void {
-    const previousSelection = new Map(
-      untracked(() => this.fertilizerControls())
-        .map((control) => [control.fertilizer.id, control.selected.value]),
+    const previousControls = new Map(
+      untracked(() => this.fertilizerControls()).map((control) => [control.fertilizer.id, control]),
     );
-    this.fertilizerControls.set(fertilizers.map((fertilizer) => ({
-      fertilizer,
-      selected: new FormControl({
-        value: fertilizer.is_active ? previousSelection.get(fertilizer.id) ?? false : false,
-        disabled: !fertilizer.is_active,
-      }, { nonNullable: true }),
-    })));
+    this.fertilizerControls.set(fertilizers.map((fertilizer) => {
+      const previous = previousControls.get(fertilizer.id);
+      return {
+        fertilizer,
+        selected: new FormControl({
+          value: fertilizer.is_active ? previous?.selected.value ?? false : false,
+          disabled: !fertilizer.is_active,
+        }, { nonNullable: true }),
+        quantity: new FormControl<number | null>(previous?.quantity.value ?? null, {
+          validators: [
+            Validators.required,
+            Validators.min(0.01),
+            Validators.max(99999999.99),
+            Validators.pattern(/^\d+(?:\.\d{1,2})?$/),
+          ],
+        }),
+      };
+    }));
     this.formRevision.update((revision) => revision + 1);
     this.syncFertilizerSelectAllIndeterminate();
   }

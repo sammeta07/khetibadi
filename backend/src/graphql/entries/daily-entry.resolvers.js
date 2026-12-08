@@ -28,8 +28,20 @@ export const dailyEntryResolvers = {
           unit: item.unit == null || item.unit.trim() === ''
             ? 'kg'
             : requiredText(normalizeLower(item.unit), 'Unit', 20),
+          quantity: item.quantity == null ? null : Number(item.quantity),
         };
       });
+      if (selectedItems.some(({ quantity }) =>
+        quantity !== null &&
+        (
+          !Number.isFinite(quantity) ||
+          quantity < 0.01 ||
+          quantity > 99999999.99 ||
+          Math.abs(quantity * 100 - Math.round(quantity * 100)) > 1e-8
+        )
+      )) {
+        throw fail('Fertilizer quantity must be greater than zero with at most two decimal places.');
+      }
       if (new Set(selectedItems.map((item) => item.fertilizerId)).size !== selectedItems.length) {
         throw fail('Each fertilizer can only be entered once per submission.');
       }
@@ -65,11 +77,12 @@ export const dailyEntryResolvers = {
         }
         await client.query(
           `INSERT INTO daily_fertilizer_entries
-             (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, unit)
-           SELECT $1, chunk.chunk_id, fertilizer.fertilizer_id, $2, $3, fertilizer.unit
+             (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
+           SELECT $1, chunk.chunk_id, fertilizer.fertilizer_id, $2, $3,
+                  fertilizer.quantity, fertilizer.unit
            FROM unnest($4::int[]) AS chunk(chunk_id)
-           CROSS JOIN unnest($5::int[], $6::text[])
-             AS fertilizer(fertilizer_id, unit)`,
+           CROSS JOIN unnest($5::int[], $6::text[], $7::numeric[])
+             AS fertilizer(fertilizer_id, unit, quantity)`,
           [
             id,
             user.id,
@@ -77,6 +90,7 @@ export const dailyEntryResolvers = {
             selectedChunkIds,
             fertilizerIds,
             selectedItems.map((item) => item.unit),
+            selectedItems.map((item) => item.quantity),
           ],
         );
       });

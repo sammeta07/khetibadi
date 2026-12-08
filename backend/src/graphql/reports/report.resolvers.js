@@ -38,6 +38,7 @@ export const reportResolvers = {
         pool.query(
           `SELECT d.id, TO_CHAR(d.entry_date, 'YYYY-MM-DD') AS entry_date,
                   p.chunk_code, f.name AS fertilizer_name, d.unit,
+                  d.quantity::float8 AS quantity,
                   u.name AS entered_by
            FROM daily_fertilizer_entries d
            JOIN plots p ON p.id = d.chunk_id

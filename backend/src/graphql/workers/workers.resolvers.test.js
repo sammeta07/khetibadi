@@ -216,6 +216,36 @@ test('workerAttendanceMonth returns farm-scoped records for a validated month', 
   }
 });
 
+test('workerAttendanceRange validates and scopes the selected analytics date range', async () => {
+  const originalQuery = pool.query;
+  let call;
+  pool.query = async (sql, values) => {
+    call = { sql, values };
+    return { rows: [] };
+  };
+
+  try {
+    await workersResolvers.Query.workerAttendanceRange(
+      null,
+      { farmId: String(farmId), fromDate: '2026-12-01', toDate: '2026-12-31' },
+      ownerContext,
+    );
+    assert.deepEqual(call.values, [farmId, '2026-12-01', '2026-12-31']);
+    assert.match(call.sql, /farm_id = \$1::integer/);
+    assert.match(call.sql, /date >= \$2::date AND date <= \$3::date/);
+    await assert.rejects(
+      workersResolvers.Query.workerAttendanceRange(
+        null,
+        { farmId: String(farmId), fromDate: '2026-12-31', toDate: '2026-12-01' },
+        supervisorContext,
+      ),
+      /From date must be on or before to date/,
+    );
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('workerActivityExists checks historical attendance and payments for an authorized farm', async () => {
   const originalQuery = pool.query;
   let call;
