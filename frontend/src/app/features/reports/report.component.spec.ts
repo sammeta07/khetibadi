@@ -114,38 +114,58 @@ describe('ReportComponent', () => {
         }],
       }),
     };
+    const dispatch = {
+      id: 'dispatch-1',
+      farm_id: farm.id,
+      buyer_id: null,
+      dispatch_date: toDate,
+      company_name: 'Lulu Mall And Fruits',
+      location: 'Durg',
+      contact_person: 'Ravi',
+      contact_mobile: null,
+      total_boxes: 10,
+      total_weight_kg: 50,
+      total_amount: 2500,
+      amount_received: 1500,
+      payment_status: 'PARTIAL' as const,
+      notes: null,
+      created_by: user.id,
+      created_at: `${toDate}T12:00:00Z`,
+      items: [{
+        id: 'dispatch-item-1',
+        dispatch_id: 'dispatch-1',
+        harvest_batch_id: null,
+        chunk_id: null,
+        crop_name: 'Jaam',
+        grade_name: 'Grade A',
+        boxes_sold: 10,
+        weight_kg: 50,
+        rate_per_kg: 50,
+        line_amount: 2500,
+        chunk_code: 'C1',
+      }],
+    };
     const exportDispatchService = {
-      getExportDispatches: vi.fn().mockResolvedValue([{
-        id: 'dispatch-1',
-        farm_id: farm.id,
-        buyer_id: null,
-        dispatch_date: toDate,
-        company_name: 'Lulu Mall And Fruits',
-        location: 'Durg',
-        contact_person: 'Ravi',
-        contact_mobile: null,
-        total_boxes: 10,
-        total_weight_kg: 50,
-        total_amount: 2500,
-        amount_received: 1500,
-        payment_status: 'PARTIAL',
-        notes: null,
-        created_by: user.id,
-        created_at: `${toDate}T12:00:00Z`,
-        items: [{
-          id: 'dispatch-item-1',
-          dispatch_id: 'dispatch-1',
-          harvest_batch_id: null,
-          chunk_id: null,
-          crop_name: 'Jaam',
-          grade_name: 'Grade A',
-          boxes_sold: 10,
-          weight_kg: 50,
-          rate_per_kg: 50,
-          line_amount: 2500,
-          chunk_code: 'C1',
-        }],
-      }]),
+      getExportDispatches: vi.fn().mockResolvedValue([
+        dispatch,
+        {
+          ...dispatch,
+          id: 'dispatch-2',
+          created_at: `${toDate}T11:00:00Z`,
+          total_boxes: 5,
+          total_weight_kg: 25,
+          total_amount: 1250,
+          amount_received: 1000,
+          items: [{
+            ...dispatch.items[0],
+            id: 'dispatch-item-2',
+            dispatch_id: 'dispatch-2',
+            boxes_sold: 5,
+            weight_kg: 25,
+            line_amount: 1250,
+          }],
+        },
+      ]),
     };
     const authState = new AuthStateService();
     authState.setUser(user);
@@ -185,7 +205,7 @@ describe('ReportComponent', () => {
     expect(dateInputs.every((input) => input.disabled)).toBe(true);
     expect(Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.report-count-badge'),
-    ).map((badge) => badge.textContent?.trim())).toEqual(['1 entries', '1 entries', '1 entries']);
+    ).map((badge) => badge.textContent?.trim())).toEqual(['1 entries', '1 entries', '2 entries']);
 
     component['openReportViewer']('fertilizer');
     fixture.detectChanges();
@@ -204,8 +224,19 @@ describe('ReportComponent', () => {
 
     component['openReportViewer']('exports');
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.export-record-card')?.textContent)
-      .toContain('Lulu Mall And Fruits');
+    expect(component['exportCompanyGroups']()).toHaveLength(1);
+    expect(component['exportCompanyGroups']()[0]).toMatchObject({
+      location: 'Durg',
+      totalBoxes: 15,
+      totalWeightKg: 75,
+      totalAmount: 3750,
+      totalReceived: 2500,
+      totalDue: 1250,
+    });
+    const exportCompanyCard = (fixture.nativeElement as HTMLElement).querySelector('.export-company-card');
+    expect(exportCompanyCard?.textContent).toContain('Lulu Mall And Fruits');
+    expect(exportCompanyCard?.textContent).toContain('Durg');
+    expect(exportCompanyCard?.querySelectorAll('.export-company-dispatch')).toHaveLength(2);
     expect(exportDispatchService.getExportDispatches).toHaveBeenCalledWith(farm.id);
   });
 });

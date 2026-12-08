@@ -160,6 +160,8 @@ export class DailyEntryComponent {
     }
 
     this.busy.set(true);
+    this.syncFertilizerQuantityDisabledState();
+    this.formRevision.update((revision) => revision + 1);
     try {
       await this.entryService.saveDailyEntries({
         farmId: farm.id,
@@ -172,7 +174,7 @@ export class DailyEntryComponent {
       }
       for (const control of fertilizerControls) {
         control.selected.reset(false);
-        control.quantity.reset(null);
+        control.quantity.reset(0);
       }
       this.formRevision.update((revision) => revision + 1);
       this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
@@ -180,10 +182,13 @@ export class DailyEntryComponent {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this entry.');
     } finally {
       this.busy.set(false);
+      this.syncFertilizerQuantityDisabledState();
+      this.formRevision.update((revision) => revision + 1);
     }
   }
 
   protected onFertilizerChange(): void {
+    this.syncFertilizerQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
     this.syncFertilizerSelectAllIndeterminate();
   }
@@ -296,13 +301,17 @@ export class DailyEntryComponent {
     );
     this.fertilizerControls.set(fertilizers.map((fertilizer) => {
       const previous = previousControls.get(fertilizer.id);
+      const selected = fertilizer.is_active ? previous?.selected.value ?? false : false;
       return {
         fertilizer,
         selected: new FormControl({
-          value: fertilizer.is_active ? previous?.selected.value ?? false : false,
+          value: selected,
           disabled: !fertilizer.is_active,
         }, { nonNullable: true }),
-        quantity: new FormControl<number | null>(previous?.quantity.value ?? null, {
+        quantity: new FormControl<number | null>({
+          value: previous?.quantity.value ?? 0,
+          disabled: !selected || this.busy(),
+        }, {
           validators: [
             Validators.required,
             Validators.min(0.01),
@@ -312,8 +321,20 @@ export class DailyEntryComponent {
         }),
       };
     }));
+    this.syncFertilizerQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
     this.syncFertilizerSelectAllIndeterminate();
+  }
+
+  private syncFertilizerQuantityDisabledState(): void {
+    for (const control of this.fertilizerControls()) {
+      const shouldBeDisabled = !control.fertilizer.is_active || !control.selected.value || this.busy();
+      if (shouldBeDisabled && control.quantity.enabled) {
+        control.quantity.disable({ emitEvent: false });
+      } else if (!shouldBeDisabled && control.quantity.disabled) {
+        control.quantity.enable({ emitEvent: false });
+      }
+    }
   }
 
   private syncFertilizerSelectAllIndeterminate(): void {

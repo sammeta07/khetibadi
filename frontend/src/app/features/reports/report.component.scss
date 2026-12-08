@@ -503,6 +503,97 @@
   }
 }
 
+.export-company-card {
+  gap: 8px;
+}
+
+.export-company-header {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.export-company-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.export-company-name-line {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 5px;
+
+  h2 {
+    min-width: 0;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+.export-company-location {
+  color: #64756a;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.export-company-dispatch-count {
+  color: #64756a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.export-company-financials {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+
+  strong {
+    color: #1b4332;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  small {
+    color: #64756a;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+}
+
+.export-company-dispatches {
+  display: grid;
+  gap: 6px;
+}
+
+.export-company-dispatch {
+  min-width: 0;
+  border-top: 1px solid #e5ece7;
+  padding-top: 6px;
+}
+
+.export-dispatch-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #5c7064;
+  font-size: 11px;
+
+  strong {
+    color: #13251b;
+    font-size: 12px;
+  }
+}
+
 .fertilizer-pills {
   display: flex;
   flex-wrap: wrap;
@@ -524,6 +615,14 @@
 }
 
 @media (max-width: 640px) {
+  .export-company-header {
+    gap: 5px;
+  }
+
+  .export-company-financials small {
+    white-space: normal;
+  }
+
   .report-filter-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

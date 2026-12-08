@@ -312,14 +312,14 @@
 
 .fertilizer-row {
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 8px;
   border: 1px solid #dce5dc;
   border-radius: 0.55rem;
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 44px;
+  padding: 8px 10px;
   background: #ffffff;
   transition: border-color 0.12s ease, background 0.12s ease;
 
@@ -338,48 +338,20 @@
 }
 
 .fertilizer-select {
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   color: #203326;
-  font-size: 0.74rem;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   cursor: pointer;
 
   &.disabled {
     color: #94a3b8;
     cursor: not-allowed;
-  }
-
-  .fertilizer-quantity {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: #64748b;
-    font-size: 0.65rem;
-    white-space: nowrap;
-
-    input {
-      box-sizing: border-box;
-      width: 64px;
-      height: 26px;
-      border: 1px solid #cbd8cf;
-      border-radius: 6px;
-      padding: 0 5px;
-      background: #fff;
-      color: #173a2a;
-      font: inherit;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-align: right;
-    }
-
-    input:disabled {
-      background: #f1f5f9;
-      color: #94a3b8;
-    }
   }
 
   input[type='checkbox'] {
@@ -399,12 +371,62 @@
 
   .fertilizer-name {
     flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   span {
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+}
+
+.fertilizer-quantity {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid #d5e0d7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
+  white-space: nowrap;
+
+  input {
+    box-sizing: border-box;
+    width: 52px;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: 0 6px;
+    background: transparent;
+    color: #173a2a;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  input:disabled {
+    background: #f8fafc;
+    color: #64748b;
+  }
+
+  .fertilizer-quantity-unit {
+    box-sizing: border-box;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+    border-left: 1px solid #e2e8f0;
+    padding: 0 8px;
+    background: #f8faf9;
+    color: #64748b;
+    font-size: 11.5px;
+    white-space: nowrap;
   }
 }
 
@@ -468,17 +490,20 @@
   }
 
   .fertilizer-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: 8px;
     border-color: #e2e8f0;
     border-radius: 10px;
-    min-height: 36px;
-    padding: 7px 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .fertilizer-quantity {
+    flex: 0 0 auto;
   }
 
   .fertilizer-select {
-    gap: 6px;
-    font-size: 0.75rem;
+    gap: 8px;
+    font-size: 13px;
 
     input[type='checkbox'] {
       width: 18px;

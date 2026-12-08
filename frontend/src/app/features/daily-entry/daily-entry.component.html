@@ -148,8 +148,8 @@
                         [formControl]="control.selected"
                         (change)="onFertilizerChange()"
                       />
-                    <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
-                    <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
+                      <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
+                      <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
                     </label>
                     <label class="fertilizer-quantity">
                       <input
@@ -158,11 +158,10 @@
                         max="99999999.99"
                         step="0.01"
                         [formControl]="control.quantity"
-                        [disabled]="!control.selected.value || busy()"
                         [attr.aria-label]="'Quantity per chunk for ' + control.fertilizer.name"
                         (input)="refreshFormState()"
                       />
-                      <span>{{ control.fertilizer.default_unit }}/chunk</span>
+                      <span class="fertilizer-quantity-unit">{{ control.fertilizer.default_unit }} / chunk</span>
                     </label>
                   </div>
                 }

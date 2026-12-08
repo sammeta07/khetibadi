@@ -78,6 +78,9 @@ describe('FarmWorkersComponent', () => {
     await vi.waitFor(() => expect(component.loading()).toBe(false));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-identity-row .attendance-worker-name').textContent.trim()).toBe('Shyam Lala');
+    expect(fixture.nativeElement.querySelector('.attendance-base-rate').textContent).toMatch(/Base:.*350.*\/day/);
+    expect(fixture.nativeElement.querySelector('.attendance-action-row')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-rate-field input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.edit-rate')).not.toBeNull();
 
@@ -313,6 +316,7 @@ describe('FarmWorkersComponent', () => {
     expect(fixture.nativeElement.querySelector('.attendance-choice').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.attendance-rate-icon')).toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-rate-readonly')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-rate-readonly').textContent.replace(/\s+/g, '')).toContain('₹350/day');
 
     component.ledger.set([{
       workerId: worker.id,

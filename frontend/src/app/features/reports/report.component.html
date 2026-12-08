@@ -290,28 +290,50 @@
             />
           }
         } @else {
-          @if (exportLogs().length) {
+          @if (exportCompanyGroups().length) {
             <div class="report-record-list">
-              @for (dispatch of exportLogs(); track dispatch.id) {
-                <article class="report-record-card export-record-card">
-                  <div class="report-record-top">
-                    <div class="report-record-inline-meta">
-                      <strong>{{ formatDisplayDate(dispatch.dispatch_date) }}</strong>
-                      <span class="report-record-subtle">• {{ dispatch.payment_status }}</span>
-                    </div>
-                    <span class="report-chunk-pill">{{ formatMoney(dispatch.total_amount) }}</span>
-                  </div>
-                  <h2>{{ dispatch.company_name | smartTitleCase }}</h2>
-                  <div class="export-record-metrics">
-                    <span>{{ dispatch.total_boxes }} boxes</span>
-                    <span>{{ formatQuantity(dispatch.total_weight_kg) }} kg</span>
-                    <span>Received {{ formatMoney(dispatch.amount_received) }}</span>
-                  </div>
-                  <div class="fertilizer-pills">
-                    @for (item of dispatch.items; track item.id) {
-                      <span class="fertilizer-log-pill">
-                        {{ item.crop_name | smartTitleCase }} · {{ item.grade_name | smartTitleCase }}
+              @for (company of exportCompanyGroups(); track company.key) {
+                <article class="report-record-card export-company-card">
+                  <header class="export-company-header">
+                    <div class="export-company-identity">
+                      <div class="export-company-name-line">
+                        <h2>{{ company.companyName | smartTitleCase }}</h2>
+                        @if (company.location) {
+                          <span class="export-company-location">• {{ company.location | smartTitleCase }}</span>
+                        }
+                      </div>
+                      <span class="export-company-dispatch-count">
+                        {{ company.dispatches.length }} {{ company.dispatches.length === 1 ? 'dispatch' : 'dispatches' }}
+                        • {{ company.totalBoxes }} boxes • {{ formatQuantity(company.totalWeightKg) }} kg
                       </span>
+                    </div>
+                    <div class="export-company-financials">
+                      <strong>{{ formatMoney(company.totalAmount) }}</strong>
+                      <small>Received {{ formatMoney(company.totalReceived) }} • Due {{ formatMoney(company.totalDue) }}</small>
+                    </div>
+                  </header>
+                  <div class="export-company-dispatches">
+                    @for (dispatch of company.dispatches; track dispatch.id) {
+                      <div class="export-company-dispatch">
+                        <div class="export-dispatch-meta">
+                          <strong>{{ formatDisplayDate(dispatch.dispatch_date) }}</strong>
+                          <span>• {{ dispatch.payment_status }}</span>
+                        </div>
+                        <div class="export-record-metrics">
+                          <span>{{ dispatch.total_boxes }} boxes</span>
+                          <span>{{ formatQuantity(dispatch.total_weight_kg) }} kg</span>
+                          <span>Received {{ formatMoney(dispatch.amount_received) }}</span>
+                        </div>
+                        @if (dispatch.items.length) {
+                          <div class="fertilizer-pills">
+                            @for (item of dispatch.items; track item.id) {
+                              <span class="fertilizer-log-pill">
+                                {{ item.crop_name | smartTitleCase }} · {{ item.grade_name | smartTitleCase }}
+                              </span>
+                            }
+                          </div>
+                        }
+                      </div>
                     }
                   </div>
                 </article>

@@ -41,90 +41,100 @@
           <div class="workers-list attendance-list">
             @for (worker of activeWorkers(); track worker.id) {
               <article class="worker-row attendance-row">
-                <div class="worker-row-main">
-                  <div class="worker-name-line attendance-name-line">
-                    <strong>{{ worker.name | smartTitleCase }}</strong>
-                    <span class="cycle-badge">{{ worker.paymentCycle }}</span>
-                    <small class="attendance-base-rate">Base: {{ formatMoney(worker.dailyWage) }}/day</small>
-                  </div>
-                  @if (readOnly) {
-                    <div class="attendance-rate-readonly">{{ formatMoney(attendanceRateForDisplay(worker)) }}/day</div>
-                  } @else {
-                    <div class="attendance-rate-row">
-                      <label class="attendance-rate-field">
-                        <span>₹</span>
-                        <input
-                          #rateInput
-                          type="text"
-                          inputmode="numeric"
-                          pattern="[0-9]*"
-                          appDigitsOnly
-                          [attr.aria-label]="'Override daily wage for ' + worker.name"
-                          [value]="attendanceRateInputValue(worker)"
-                          [disabled]="!isEditingWage(worker.id) || attendanceLoading() || attendanceSavingIds().has(worker.id)"
-                          (input)="onAttendanceRateInput(worker, $event)"
-                          (keydown.enter)="saveAttendanceRate(worker, rateInput)"
-                          (keydown.escape)="cancelAttendanceRateEdit(worker, rateInput)"
-                        />
-                        <span>/day</span>
-                      </label>
-                      <div class="attendance-rate-actions">
-                        @if (isEditingWage(worker.id)) {
-                          <button
-                            class="attendance-rate-icon save-rate"
-                            type="button"
-                            [attr.aria-label]="'Save wage override for ' + worker.name"
-                            title="Save wage override"
-                            [disabled]="attendanceSavingIds().has(worker.id)"
-                            (click)="saveAttendanceRate(worker, rateInput)"
-                          >✓</button>
-                          <button
-                            class="attendance-rate-icon cancel-rate"
-                            type="button"
-                            [attr.aria-label]="'Cancel wage edit for ' + worker.name"
-                            title="Cancel wage edit"
-                            [disabled]="attendanceSavingIds().has(worker.id)"
-                            (click)="cancelAttendanceRateEdit(worker, rateInput)"
-                          >×</button>
-                        } @else {
-                          <button
-                            class="attendance-rate-icon edit-rate"
-                            type="button"
-                            [attr.aria-label]="'Edit wage for ' + worker.name"
-                            title="Edit wage"
-                            [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id)"
-                            (click)="editAttendanceRate(worker, rateInput)"
-                          >✎</button>
-                        }
-                      </div>
-                    </div>
-                  }
+                <div class="attendance-identity-row">
+                  <strong class="attendance-worker-name">{{ worker.name | smartTitleCase }}</strong>
+                  <span class="cycle-badge">{{ worker.paymentCycle }}</span>
                 </div>
-                <div class="attendance-buttons" role="group" [attr.aria-label]="'Attendance for ' + worker.name">
-                  <button
-                    type="button"
-                    class="attendance-choice present"
-                    [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
-                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
-                    (click)="setAttendance(worker, 'PRESENT')"
-                  >P</button>
-                  <button
-                    type="button"
-                    class="attendance-choice half-day"
-                    [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
-                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
-                    (click)="setAttendance(worker, 'HALF_DAY')"
-                  >H</button>
-                  <button
-                    type="button"
-                    class="attendance-choice absent"
-                    [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
-                    [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
-                    (click)="setAttendance(worker, 'ABSENT')"
-                  >A</button>
+                <div class="attendance-action-row">
+                  <div class="attendance-rate-block">
+                    <div class="attendance-rate-meta">
+                      <small class="attendance-base-rate">Base: {{ formatMoney(worker.dailyWage) }}/day</small>
+                      @if (attendanceRateForDisplay(worker) !== worker.dailyWage) {
+                        <span class="attendance-overridden">Overridden</span>
+                      }
+                    </div>
+                    @if (readOnly) {
+                      <div class="attendance-rate-readonly">
+                        <strong>{{ formatMoney(attendanceRateForDisplay(worker)) }}</strong>
+                        <span>/day</span>
+                      </div>
+                    } @else {
+                      <div class="attendance-rate-row">
+                        <label class="attendance-rate-field">
+                          <span>₹</span>
+                          <input
+                            #rateInput
+                            type="text"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            appDigitsOnly
+                            [attr.aria-label]="'Override daily wage for ' + worker.name"
+                            [value]="attendanceRateInputValue(worker)"
+                            [disabled]="!isEditingWage(worker.id) || attendanceLoading() || attendanceSavingIds().has(worker.id)"
+                            (input)="onAttendanceRateInput(worker, $event)"
+                            (keydown.enter)="saveAttendanceRate(worker, rateInput)"
+                            (keydown.escape)="cancelAttendanceRateEdit(worker, rateInput)"
+                          />
+                          <span>/day</span>
+                        </label>
+                        <div class="attendance-rate-actions">
+                          @if (isEditingWage(worker.id)) {
+                            <button
+                              class="attendance-rate-icon save-rate"
+                              type="button"
+                              [attr.aria-label]="'Save wage override for ' + worker.name"
+                              title="Save wage override"
+                              [disabled]="attendanceSavingIds().has(worker.id)"
+                              (click)="saveAttendanceRate(worker, rateInput)"
+                            >✓</button>
+                            <button
+                              class="attendance-rate-icon cancel-rate"
+                              type="button"
+                              [attr.aria-label]="'Cancel wage edit for ' + worker.name"
+                              title="Cancel wage edit"
+                              [disabled]="attendanceSavingIds().has(worker.id)"
+                              (click)="cancelAttendanceRateEdit(worker, rateInput)"
+                            >×</button>
+                          } @else {
+                            <button
+                              class="attendance-rate-icon edit-rate"
+                              type="button"
+                              [attr.aria-label]="'Edit wage for ' + worker.name"
+                              title="Edit wage"
+                              [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id)"
+                              (click)="editAttendanceRate(worker, rateInput)"
+                            >✎</button>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                  <div class="attendance-buttons" role="group" [attr.aria-label]="'Attendance for ' + worker.name">
+                    <button
+                      type="button"
+                      class="attendance-choice present"
+                      [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
+                      [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
+                      [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
+                      (click)="setAttendance(worker, 'PRESENT')"
+                    >P</button>
+                    <button
+                      type="button"
+                      class="attendance-choice half-day"
+                      [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
+                      [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
+                      [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
+                      (click)="setAttendance(worker, 'HALF_DAY')"
+                    >H</button>
+                    <button
+                      type="button"
+                      class="attendance-choice absent"
+                      [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
+                      [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
+                      [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
+                      (click)="setAttendance(worker, 'ABSENT')"
+                    >A</button>
+                  </div>
                 </div>
               </article>
             }

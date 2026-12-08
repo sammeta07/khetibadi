@@ -22,6 +22,18 @@ import { ReportService } from './report.service';
 type ReportType = 'plantation' | 'fertilizer' | 'exports';
 type ReportAction = `${'download' | 'share'}-${ReportType}`;
 
+interface ExportCompanyGroup {
+  key: string;
+  companyName: string;
+  location: string;
+  totalBoxes: number;
+  totalWeightKg: number;
+  totalAmount: number;
+  totalReceived: number;
+  totalDue: number;
+  dispatches: ExportDispatch[];
+}
+
 @Component({
   selector: 'app-report',
   standalone: true,
@@ -66,6 +78,40 @@ export class ReportComponent {
     return this.dispatches()
       .filter((dispatch) => dispatch.dispatch_date >= fromDate && dispatch.dispatch_date <= toDate)
       .sort((a, b) => b.dispatch_date.localeCompare(a.dispatch_date));
+  });
+  protected readonly exportCompanyGroups = computed<ExportCompanyGroup[]>(() => {
+    const groups = new Map<string, ExportCompanyGroup>();
+    for (const dispatch of this.exportLogs()) {
+      const companyName = dispatch.company_name.trim();
+      const key = companyName.toLowerCase();
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          companyName,
+          location: dispatch.location.trim(),
+          totalBoxes: 0,
+          totalWeightKg: 0,
+          totalAmount: 0,
+          totalReceived: 0,
+          totalDue: 0,
+          dispatches: [],
+        };
+        groups.set(key, group);
+      }
+
+      if (!group.location && dispatch.location.trim()) {
+        group.location = dispatch.location.trim();
+      }
+      group.totalBoxes += dispatch.total_boxes;
+      group.totalWeightKg += dispatch.total_weight_kg;
+      group.totalAmount += dispatch.total_amount;
+      group.totalReceived += dispatch.amount_received;
+      group.totalDue += Math.max(0, dispatch.total_amount - dispatch.amount_received);
+      group.dispatches.push(dispatch);
+    }
+
+    return [...groups.values()];
   });
   protected readonly loading = signal(false);
   protected readonly activeActions = signal<ReadonlySet<ReportAction>>(new Set());

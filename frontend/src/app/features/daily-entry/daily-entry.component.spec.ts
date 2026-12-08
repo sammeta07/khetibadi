@@ -56,6 +56,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.entry-selection-grid fieldset')).toHaveLength(2);
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-quantity input')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.fertilizer-quantity input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.entry-save-hint')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(2);
@@ -146,8 +147,9 @@ describe('DailyEntryComponent', () => {
     const fertilizerControl = fixture.componentInstance['fertilizerControls']()[0];
     expect(fixture.componentInstance['canSave']()).toBe(false);
     fertilizerControl.selected.setValue(true);
-    fixture.componentInstance['refreshFormState']();
+    fixture.componentInstance['onFertilizerChange']();
     expect(fixture.componentInstance['canSave']()).toBe(false);
+    expect(fertilizerControl.quantity.enabled).toBe(true);
     fertilizerControl.quantity.setValue(12.5);
     fixture.componentInstance['refreshFormState']();
     expect(fixture.componentInstance['canSave']()).toBe(true);
@@ -163,7 +165,7 @@ describe('DailyEntryComponent', () => {
     }));
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
     expect(fertilizerControl.selected.value).toBe(false);
-    expect(fertilizerControl.quantity.value).toBeNull();
+    expect(fertilizerControl.quantity.value).toBe(0);
 
     fixture.componentRef.setInput('farmFertilizers', [{
       id: '22',
