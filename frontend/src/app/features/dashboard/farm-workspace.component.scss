@@ -63,17 +63,32 @@
   box-shadow: 0 8px 24px rgba(32, 54, 38, 0.16);
 }
 
-.farm-switcher-menu a {
+.farm-switcher-menu .farm-switcher-item {
   display: grid;
+  width: 100%;
   gap: 0.1rem;
+  border: 0;
   border-radius: 0.45rem;
   padding: 0.5rem;
+  background: transparent;
   color: #24553c;
+  font: inherit;
   text-decoration: none;
+  text-align: left;
+  cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: #f3f8f3;
   }
+}
+
+.farm-switcher-menu .active-farm,
+.farm-switcher-menu .active-farm:hover,
+.farm-switcher-menu .active-farm:disabled {
+  background: #f1f5f9;
+  color: #475569;
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .farm-switcher-menu small {

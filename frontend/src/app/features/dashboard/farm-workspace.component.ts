@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet, UrlTree } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -15,6 +15,16 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
+const SUPERVISOR_WORKSPACE_SECTIONS = new Set([
+  'entry',
+  'chunks',
+  'fertilizers',
+  'reports',
+  'exports',
+  'workers',
+  'analytics',
+]);
+const OWNER_WORKSPACE_SECTIONS = new Set(['reports', 'exports', 'workers', 'analytics']);
 const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'reports', 'exports']);
 
 @Component({
@@ -62,6 +72,26 @@ export class FarmWorkspaceComponent implements OnInit {
   });
   public readonly defaultWorkspaceTabForFarm = (farmId: string): 'entry' | 'reports' =>
     this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId) ? 'reports' : 'entry';
+  public switchFarmRoute(farmId: string): UrlTree {
+    const parsedUrl = this.router.parseUrl(this.router.url);
+    const pathSegments = parsedUrl.root.children['primary']?.segments.map((segment) => segment.path) ?? [];
+    const currentFarmSections =
+      pathSegments[0] === 'farms' && normalizeFarmId(pathSegments[1])
+        ? pathSegments.slice(2)
+        : [];
+    const isOwner = this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId) ?? false;
+    const allowedSections = isOwner ? OWNER_WORKSPACE_SECTIONS : SUPERVISOR_WORKSPACE_SECTIONS;
+    const currentSection = currentFarmSections[0];
+    const targetSections =
+      currentSection && allowedSections.has(currentSection)
+        ? currentFarmSections
+        : [this.defaultWorkspaceTabForFarm(farmId)];
+
+    return this.router.createUrlTree(
+      ['/farms', farmId, ...targetSections],
+      { queryParams: parsedUrl.queryParams, fragment: parsedUrl.fragment ?? undefined },
+    );
+  }
   public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,

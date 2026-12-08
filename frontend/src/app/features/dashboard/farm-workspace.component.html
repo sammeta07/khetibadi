@@ -16,14 +16,24 @@
         @if (farmSwitcherOpen()) {
           <div class="farm-switcher-menu" role="menu">
             @for (switchableFarm of switchableFarms(); track switchableFarm.id) {
-              <a
+              <button
+                class="farm-switcher-item"
+                [class.active-farm]="switchableFarm.id === activeFarm.id"
+                type="button"
                 role="menuitem"
-                [routerLink]="['/farms', switchableFarm.id, defaultWorkspaceTabForFarm(switchableFarm.id)]"
+                [disabled]="switchableFarm.id === activeFarm.id"
+                [attr.aria-current]="switchableFarm.id === activeFarm.id ? 'true' : null"
+                [routerLink]="switchFarmRoute(switchableFarm.id)"
                 (click)="closeFarmSwitcher()"
               >
-                <strong>{{ switchableFarm.farm_name | smartTitleCase }}</strong>
+                <strong>
+                  {{ switchableFarm.farm_name | smartTitleCase }}
+                  @if (switchableFarm.id === activeFarm.id) {
+                    <span aria-hidden="true">✓</span>
+                  }
+                </strong>
                 <small>{{ switchableFarm.location ? (switchableFarm.location | smartTitleCase) : 'Location not set' }}</small>
-              </a>
+              </button>
             }
           </div>
         }
