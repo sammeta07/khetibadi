@@ -267,8 +267,20 @@
     }
   }
 
-  .register-sunday {
-    background: #fffaf0;
+  .register-day-header.col-saturday,
+  .register-day-header.col-sunday {
+    background: #fff1f2;
+
+    span,
+    small {
+      color: #be123c;
+      font-weight: 700;
+    }
+  }
+
+  td.col-saturday,
+  td.col-sunday {
+    background: #fff7f8;
   }
 
   .register-worker-cell {

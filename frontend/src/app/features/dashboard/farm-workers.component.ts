@@ -26,7 +26,7 @@ interface AttendanceRegisterDay {
   date: string;
   number: string;
   name: string;
-  isSunday: boolean;
+  dayOfWeek: number;
 }
 
 @Component({
@@ -105,7 +105,7 @@ export class FarmWorkersComponent implements OnInit {
         date,
         number: String(dayNumber).padStart(2, '0'),
         name: new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(dateValue),
-        isSunday: dateValue.getUTCDay() === 0,
+        dayOfWeek: (dateValue.getUTCDay() + 6) % 7,
       };
     });
   });

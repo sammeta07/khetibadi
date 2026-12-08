@@ -114,9 +114,11 @@ describe('FarmWorkersComponent', () => {
       date: '2026-12-01',
       number: '01',
       name: 'Tue',
-      isSunday: false,
+      dayOfWeek: 1,
     });
     expect(component.registerDays()).toHaveLength(31);
+    expect(component.registerDays()[4].dayOfWeek).toBe(5);
+    expect(component.registerDays()[5].dayOfWeek).toBe(6);
     expect(component.registerMonthSummary(worker.id)).toBe('0P • 1H • 0A');
 
     const saving = component.cycleRegisterAttendance(worker, date);

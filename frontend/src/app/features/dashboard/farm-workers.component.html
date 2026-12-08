@@ -119,7 +119,12 @@
                 <tr>
                   <th class="register-worker-sticky register-corner" scope="col">Worker</th>
                   @for (day of registerDays(); track day.date) {
-                    <th class="register-day-header" [class.register-sunday]="day.isSunday" scope="col">
+                    <th
+                      class="register-day-header"
+                      [class.col-saturday]="day.dayOfWeek === 5"
+                      [class.col-sunday]="day.dayOfWeek === 6"
+                      scope="col"
+                    >
                       <span>{{ day.number }}</span>
                       <small>{{ day.name }}</small>
                     </th>
@@ -134,7 +139,10 @@
                       <small>{{ registerMonthSummary(worker.id) }}</small>
                     </th>
                     @for (day of registerDays(); track day.date) {
-                      <td [class.register-sunday]="day.isSunday">
+                      <td
+                        [class.col-saturday]="day.dayOfWeek === 5"
+                        [class.col-sunday]="day.dayOfWeek === 6"
+                      >
                         <button
                           type="button"
                           class="attendance-register-cell"
