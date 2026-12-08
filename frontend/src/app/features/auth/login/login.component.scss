@@ -418,12 +418,6 @@
   }
 }
 
-.social-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .remember-me {
   display: flex;
   align-items: center;
@@ -436,30 +430,6 @@
     width: 16px;
     height: 16px;
     accent-color: #2d6a4f;
-  }
-}
-
-.fingerprint-button {
-  gap: 9px;
-  margin-top: 14px;
-  border-color: #b7d4c2;
-  background: #edf6f0;
-  color: #1b4332;
-
-  &:hover:not(:disabled) {
-    background: #e2f0e7;
-    border-color: #9ec5ad;
-  }
-
-  svg {
-    width: 19px;
-    height: 19px;
-    flex-shrink: 0;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 }
 

@@ -18,6 +18,14 @@ describe('LoginComponent', () => {
 
     expect(fixture.nativeElement.querySelector('[role="tab"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.auth-card form')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Quick Unlock with Fingerprint');
+    const rememberMe = fixture.nativeElement.querySelector(
+      '.remember-me input',
+    ) as HTMLInputElement;
+    expect(rememberMe).not.toBeNull();
+    rememberMe.click();
+    fixture.detectChanges();
+    expect(component['form'].controls.rememberMe.value).toBe(true);
     expect(component['isCreateAccountOpen']).toBe(false);
 
     const createAccountLink = fixture.nativeElement.querySelector(

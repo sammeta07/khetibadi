@@ -144,7 +144,7 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
           @if (biometricAuth.available() || biometricAuth.enabled()) {
             <label class="account-biometric">
               <span>
-                <strong>Fingerprint Login</strong>
+                <strong>Enable Fingerprint Unlock</strong>
                 <small>Unlock this device with biometrics</small>
               </span>
               <input

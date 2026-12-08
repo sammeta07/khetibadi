@@ -12,6 +12,7 @@ const biometricMocks = vi.hoisted(() => ({
   getSecureCredentials: vi.fn(),
   setCredentials: vi.fn(),
   deleteCredentials: vi.fn(),
+  verifyIdentity: vi.fn(),
 }));
 
 vi.mock('@capgo/capacitor-native-biometric', () => ({
@@ -71,6 +72,7 @@ describe('BiometricAuthService', () => {
     biometricMocks.getSecureCredentials.mockReset();
     biometricMocks.setCredentials.mockReset().mockResolvedValue(undefined);
     biometricMocks.deleteCredentials.mockReset().mockResolvedValue(undefined);
+    biometricMocks.verifyIdentity.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -78,14 +80,30 @@ describe('BiometricAuthService', () => {
     localStorage.clear();
   });
 
-  it('enables biometrics and saves the first successful login by default', async () => {
+  it('does not enable biometrics just because the device supports them', async () => {
     const service = new BiometricAuthService();
 
+    await service.refreshAvailability();
     await service.saveSessionIfEnabled('test-token', user);
 
     expect(service.available()).toBe(true);
+    expect(service.enabled()).toBe(false);
+    expect(service.hasSavedSession()).toBe(false);
+    expect(biometricMocks.setCredentials).not.toHaveBeenCalled();
+  });
+
+  it('verifies identity once before saving an explicitly enabled biometric session', async () => {
+    const service = new BiometricAuthService();
+    biometricMocks.verifyIdentity.mockImplementation(async () => {
+      expect(biometricMocks.setCredentials).not.toHaveBeenCalled();
+    });
+
+    await service.enableForSession('test-token', user);
+
+    expect(biometricMocks.verifyIdentity).toHaveBeenCalledOnce();
     expect(service.enabled()).toBe(true);
     expect(service.hasSavedSession()).toBe(true);
+    expect(localStorage.getItem('biometricEnabled')).toBe('true');
     expect(biometricMocks.setCredentials).toHaveBeenCalledWith(
       expect.objectContaining({
         username: user.email,
@@ -96,10 +114,12 @@ describe('BiometricAuthService', () => {
 
   it('honors explicit opt-out but saves the session when re-enabled', async () => {
     const service = new BiometricAuthService();
+    localStorage.setItem('khetibadi_remembered_user', user.email ?? '');
 
     await service.refreshAvailability();
     await service.disable();
-    expect(localStorage.getItem('biometric_disabled')).toBe('true');
+    expect(localStorage.getItem('biometricEnabled')).toBe('false');
+    expect(localStorage.getItem('khetibadi_remembered_user')).toBe(user.email);
 
     await service.saveSessionIfEnabled('test-token', user);
     expect(service.enabled()).toBe(false);
@@ -114,6 +134,7 @@ describe('BiometricAuthService', () => {
   });
 
   it('keeps biometric unlock pending only while the prompt is active', async () => {
+    localStorage.setItem('biometricEnabled', 'true');
     const service = new BiometricAuthService();
     const token = tokenWithExpiration(Math.floor(Date.now() / 1000) + 3600);
     biometricMocks.isCredentialsSaved.mockResolvedValue({ isSaved: true });
@@ -126,5 +147,19 @@ describe('BiometricAuthService', () => {
 
     expect(session.token).toBe(token);
     expect(service.isBiometricPending()).toBe(false);
+  });
+
+  it('does not treat sessions automatically enabled by older versions as opted in', async () => {
+    localStorage.setItem('khetibadi-biometric-login-enabled', 'true');
+    biometricMocks.isCredentialsSaved.mockResolvedValue({ isSaved: true });
+
+    const service = new BiometricAuthService();
+    await service.refreshAvailability();
+
+    expect(service.enabled()).toBe(false);
+    expect(service.hasSavedSession()).toBe(false);
+    expect(localStorage.getItem('biometricEnabled')).toBeNull();
+    expect(localStorage.getItem('khetibadi-biometric-login-enabled')).toBeNull();
+    expect(biometricMocks.deleteCredentials).toHaveBeenCalledOnce();
   });
 });

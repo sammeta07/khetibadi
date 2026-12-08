@@ -5,7 +5,8 @@ import { AppUser } from '../../shared/models/domain.models';
 import { isAppUser } from './auth-state.service';
 
 const CREDENTIAL_SERVER = 'com.khetibadi.app';
-const BIOMETRIC_ENABLED_KEY = 'khetibadi-biometric-login-enabled';
+const BIOMETRIC_ENABLED_KEY = 'biometricEnabled';
+const LEGACY_BIOMETRIC_ENABLED_KEY = 'khetibadi-biometric-login-enabled';
 const BIOMETRIC_DISABLED_KEY = 'biometric_disabled';
 const SESSION_EXPIRED_MESSAGE = 'Session expired, please sign in again';
 
@@ -68,28 +69,38 @@ export class BiometricAuthService {
     if (!this.available()) {
       throw new Error('Fingerprint authentication is not available on this device.');
     }
+    await NativeBiometric.verifyIdentity({
+      reason: 'Enable fingerprint unlock for KhetiBadi.',
+      title: 'Enable Fingerprint Unlock',
+      subtitle: 'Confirm your identity',
+      description: 'Verify your fingerprint to enable quick unlock.',
+      negativeButtonText: 'Cancel',
+    });
     await this.saveCredentials(token, user);
   }
 
   async saveSessionIfEnabled(token: string, user: AppUser): Promise<void> {
     await this.refreshAvailability();
-    if (!this.available() || this.isExplicitlyDisabled()) {
+    if (!this.available() || !this.enabled() || this.isExplicitlyDisabled()) {
       return;
     }
     await this.saveCredentials(token, user);
   }
 
   async disable(): Promise<void> {
+    localStorage.setItem(BIOMETRIC_ENABLED_KEY, 'false');
+    localStorage.removeItem(LEGACY_BIOMETRIC_ENABLED_KEY);
+    localStorage.removeItem(BIOMETRIC_DISABLED_KEY);
+    this.enabledState.set(false);
+    this.savedSessionState.set(false);
+    this.biometricPendingState.set(false);
     try {
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
         await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
       }
-    } finally {
-      localStorage.setItem(BIOMETRIC_DISABLED_KEY, 'true');
-      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
-      this.enabledState.set(false);
-      this.savedSessionState.set(false);
-      this.biometricPendingState.set(false);
+    } catch (error) {
+      console.error('Could not clear the fingerprint unlock credentials.', error);
+      throw error;
     }
   }
 
@@ -178,7 +189,7 @@ export class BiometricAuthService {
         await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
       }
     } finally {
-      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+      this.setEnabled(false);
       this.enabledState.set(false);
       this.savedSessionState.set(false);
       this.biometricPendingState.set(false);
@@ -188,30 +199,42 @@ export class BiometricAuthService {
   private async loadAvailability(): Promise<void> {
     const result = await NativeBiometric.isAvailable({ useFallback: false });
     this.availableState.set(result.isAvailable);
+
+    const wasLegacyEnabled = localStorage.getItem(LEGACY_BIOMETRIC_ENABLED_KEY) === 'true';
+    localStorage.removeItem(LEGACY_BIOMETRIC_ENABLED_KEY);
+    if (wasLegacyEnabled && !this.isEnabledInStorage()) {
+      await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
+    }
+
     if (!result.isAvailable) {
       this.enabledState.set(false);
       this.savedSessionState.set(false);
       return;
     }
 
-    if (this.isExplicitlyDisabled()) {
+    if (!this.isEnabledInStorage() || this.isExplicitlyDisabled()) {
       this.enabledState.set(false);
       this.savedSessionState.set(false);
       return;
     }
 
-    this.setEnabled(true);
     const credentials = await NativeBiometric.isCredentialsSaved({ server: CREDENTIAL_SERVER });
     this.savedSessionState.set(credentials.isSaved);
+    if (!credentials.isSaved) {
+      this.setEnabled(false);
+    } else {
+      this.enabledState.set(true);
+    }
   }
 
   private setEnabled(enabled: boolean): void {
-    if (enabled) {
-      localStorage.setItem(BIOMETRIC_ENABLED_KEY, 'true');
-    } else {
-      localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
-    }
+    localStorage.setItem(BIOMETRIC_ENABLED_KEY, String(enabled));
+    localStorage.removeItem(LEGACY_BIOMETRIC_ENABLED_KEY);
     this.enabledState.set(enabled);
+  }
+
+  private isEnabledInStorage(): boolean {
+    return localStorage.getItem(BIOMETRIC_ENABLED_KEY) === 'true';
   }
 
   private isExplicitlyDisabled(): boolean {

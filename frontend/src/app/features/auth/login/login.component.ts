@@ -29,7 +29,7 @@ export class LoginComponent implements OnInit {
   private readonly loginService = inject(LoginService);
   private readonly authState = inject(AuthStateService);
   private readonly credentialStorage = inject(CredentialStorageService);
-  protected readonly biometricAuth = inject(BiometricAuthService);
+  private readonly biometricAuth = inject(BiometricAuthService);
   private readonly dashboardService = inject(DashboardService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -76,21 +76,17 @@ export class LoginComponent implements OnInit {
   protected showRegisterPassword = false;
   protected showConfirmPassword = false;
   protected isSubmitting = false;
-  protected isFingerprintLoading = false;
   protected errorMessage = '';
   protected successMessage = '';
 
   protected get authInProgress(): boolean {
-    return this.isSubmitting || this.isFingerprintLoading || this.isRegisterRequestPending;
+    return this.isSubmitting || this.isRegisterRequestPending;
   }
 
   ngOnInit(): void {
     void this.restoreRememberedCredentials().catch((error: unknown) => {
       console.error('Could not restore saved sign-in credentials.', error);
       this.notifications.error('Could not read saved sign-in details. Enter them manually.');
-    });
-    void this.biometricAuth.refreshAvailability().catch((error: unknown) => {
-      console.warn('Could not check fingerprint availability.', error);
     });
   }
 
@@ -168,25 +164,6 @@ export class LoginComponent implements OnInit {
     } finally {
       this.isSubmitting = false;
       this.isRegisterRequestPending = false;
-    }
-  }
-
-  protected async signInWithFingerprint(): Promise<void> {
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.isFingerprintLoading = true;
-    try {
-      const session = await this.biometricAuth.unlockSession();
-      await this.applyAuthenticatedUser(session.token, session.user, false, false, true);
-    } catch (error) {
-      this.notifications.dismissAll();
-      const message =
-        error instanceof Error ? error.message : 'Fingerprint sign-in failed. Please try again.';
-      this.errorMessage = /cancel|dismiss/i.test(message)
-        ? 'Fingerprint sign-in was cancelled.'
-        : message;
-    } finally {
-      this.isFingerprintLoading = false;
     }
   }
 
