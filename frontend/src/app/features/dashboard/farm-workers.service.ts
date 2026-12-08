@@ -27,6 +27,7 @@ export interface WorkerAttendance {
   date: string;
   status: WorkerAttendanceStatus;
   wageEarned: number;
+  appliedDailyRate?: number | null;
   note: string | null;
 }
 
@@ -36,6 +37,7 @@ export interface WorkerAttendanceRecord {
   date: string;
   status: WorkerAttendanceStatus;
   wageEarned: number;
+  appliedDailyRate?: number | null;
 }
 
 export interface WorkerLedgerEntry {
@@ -86,7 +88,7 @@ export class FarmWorkersService {
     const response = await this.graphql.request<{ workerAttendance: WorkerAttendance[] }>(`
       query($farmId: ID!, $date: String!) {
         workerAttendance(farmId: $farmId, date: $date) {
-          id farmId workerId date status wageEarned note
+          id farmId workerId date status wageEarned appliedDailyRate note
         }
       }
     `, { farmId, date });
@@ -97,7 +99,7 @@ export class FarmWorkersService {
     const response = await this.graphql.request<{ workerAttendanceMonth: WorkerAttendanceRecord[] }>(`
       query($farmId: ID!, $month: String!) {
         workerAttendanceMonth(farmId: $farmId, month: $month) {
-          id workerId date status wageEarned
+          id workerId date status wageEarned appliedDailyRate
         }
       }
     `, { farmId, month });
@@ -151,14 +153,27 @@ export class FarmWorkersService {
     workerId: string,
     date: string,
     status: WorkerAttendanceStatus,
+    dailyWage?: number,
   ): Promise<WorkerAttendance> {
     const response = await this.graphql.request<{ markWorkerAttendance: WorkerAttendance }>(`
-      mutation($farmId: ID!, $workerId: ID!, $date: String!, $status: WorkerAttendanceStatus!) {
-        markWorkerAttendance(farmId: $farmId, workerId: $workerId, date: $date, status: $status) {
-          id farmId workerId date status wageEarned note
+      mutation(
+        $farmId: ID!
+        $workerId: ID!
+        $date: String!
+        $status: WorkerAttendanceStatus!
+        $dailyWage: Float
+      ) {
+        markWorkerAttendance(
+          farmId: $farmId
+          workerId: $workerId
+          date: $date
+          status: $status
+          dailyWage: $dailyWage
+        ) {
+          id farmId workerId date status wageEarned appliedDailyRate note
         }
       }
-    `, { farmId, workerId, date, status });
+    `, { farmId, workerId, date, status, dailyWage });
     return response.markWorkerAttendance;
   }
 
@@ -166,7 +181,7 @@ export class FarmWorkersService {
     const response = await this.graphql.request<{ markAllWorkersPresent: WorkerAttendance[] }>(`
       mutation($farmId: ID!, $date: String!) {
         markAllWorkersPresent(farmId: $farmId, date: $date) {
-          id farmId workerId date status wageEarned note
+          id farmId workerId date status wageEarned appliedDailyRate note
         }
       }
     `, { farmId, date });

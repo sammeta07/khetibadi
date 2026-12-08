@@ -86,7 +86,8 @@ const workerColumns = `
 
 const attendanceColumns = `
   id, farm_id AS "farmId", worker_id AS "workerId",
-  ${dateInput('date')} AS date, status, wage_earned::float8 AS "wageEarned", note
+  ${dateInput('date')} AS date, status, wage_earned::float8 AS "wageEarned",
+  applied_daily_rate::float8 AS "appliedDailyRate", note
 `;
 
 export const workersResolvers = {
@@ -124,7 +125,8 @@ export const workersResolvers = {
       requireFarmSupervisorOrOwner(context, id);
       const result = await pool.query(
         `SELECT id, worker_id AS "workerId", ${dateInput('date')} AS date,
-                status, wage_earned::float8 AS "wageEarned"
+                status, wage_earned::float8 AS "wageEarned",
+                applied_daily_rate::float8 AS "appliedDailyRate"
          FROM worker_attendance
          WHERE farm_id = $1::integer
            AND date >= ($2::text || '-01')::date
@@ -237,7 +239,7 @@ export const workersResolvers = {
       return result.rows[0];
     },
 
-    markWorkerAttendance: async (_, { farmId, workerId, date, status, note }, context) => {
+    markWorkerAttendance: async (_, { farmId, workerId, date, status, dailyWage, note }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);
       const worker = validWorkerId(workerId);
@@ -245,22 +247,30 @@ export const workersResolvers = {
       if (!attendanceStatuses.has(status)) {
         throw fail('Attendance status must be PRESENT, HALF_DAY, or ABSENT.');
       }
+      const appliedDailyRate = dailyWage == null
+        ? null
+        : validAmount(dailyWage, 'Daily wage', true);
       const normalizedNote = optionalText(note, 'Attendance note', 500);
       const result = await pool.query(
-        `INSERT INTO worker_attendance (farm_id, worker_id, date, status, wage_earned, note)
+        `INSERT INTO worker_attendance (
+           farm_id, worker_id, date, status, wage_earned, note, applied_daily_rate
+         )
          SELECT $1::integer, fw.id, $3::date, $4::varchar(10),
-                CASE $4::varchar(10) WHEN 'PRESENT' THEN fw.daily_wage
-                                     WHEN 'HALF_DAY' THEN fw.daily_wage / 2
+                CASE $4::varchar(10)
+                                     WHEN 'PRESENT' THEN COALESCE($5::numeric(10, 2), fw.daily_wage)
+                                     WHEN 'HALF_DAY' THEN COALESCE($5::numeric(10, 2), fw.daily_wage) / 2
                                      ELSE 0::numeric END,
-                $5::varchar(500)
+                $6::varchar(500),
+                COALESCE($5::numeric(10, 2), fw.daily_wage)
          FROM farm_workers fw
          WHERE fw.farm_id = $1::integer AND fw.id = $2::uuid
          ON CONFLICT (farm_id, worker_id, date)
          DO UPDATE SET status = EXCLUDED.status,
                        wage_earned = EXCLUDED.wage_earned,
-                       note = EXCLUDED.note
+                       note = EXCLUDED.note,
+                       applied_daily_rate = EXCLUDED.applied_daily_rate
          RETURNING ${attendanceColumns}`,
-        [id, worker, selectedDate, status, normalizedNote],
+        [id, worker, selectedDate, status, appliedDailyRate, normalizedNote],
       );
       if (!result.rows[0]) {
         throw fail('Worker was not found for this farm.', 'NOT_FOUND');
@@ -273,13 +283,17 @@ export const workersResolvers = {
       requireFarmSupervisorOrOwner(context, id);
       const selectedDate = validDate(date);
       const result = await pool.query(
-        `INSERT INTO worker_attendance (farm_id, worker_id, date, status, wage_earned)
-         SELECT fw.farm_id, fw.id, $2::date, 'PRESENT'::varchar(10), fw.daily_wage
+        `INSERT INTO worker_attendance (
+           farm_id, worker_id, date, status, wage_earned, applied_daily_rate
+         )
+         SELECT fw.farm_id, fw.id, $2::date, 'PRESENT'::varchar(10),
+                fw.daily_wage, fw.daily_wage
          FROM farm_workers fw
          WHERE fw.farm_id = $1::integer AND fw.is_active = TRUE
          ON CONFLICT (farm_id, worker_id, date)
          DO UPDATE SET status = EXCLUDED.status,
                        wage_earned = EXCLUDED.wage_earned,
+                       applied_daily_rate = EXCLUDED.applied_daily_rate,
                        note = NULL
          RETURNING ${attendanceColumns}`,
         [id, selectedDate],

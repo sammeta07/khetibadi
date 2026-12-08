@@ -52,6 +52,7 @@ export const workersTypeDefs = `
     date: String!
     status: WorkerAttendanceStatus!
     wageEarned: Float!
+    appliedDailyRate: Float
     note: String
   }
 
@@ -61,6 +62,7 @@ export const workersTypeDefs = `
     date: String!
     status: WorkerAttendanceStatus!
     wageEarned: Float!
+    appliedDailyRate: Float
   }
 
   type WorkerPayment {
@@ -110,6 +112,7 @@ export const workersTypeDefs = `
       workerId: ID!
       date: String!
       status: WorkerAttendanceStatus!
+      dailyWage: Float
       note: String
     ): WorkerAttendance!
     markAllWorkersPresent(farmId: ID!, date: String!): [WorkerAttendance!]!

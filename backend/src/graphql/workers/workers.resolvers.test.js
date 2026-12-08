@@ -177,7 +177,16 @@ test('workerAttendanceMonth returns farm-scoped records for a validated month', 
   let call;
   pool.query = async (sql, values) => {
     call = { sql, values };
-    return { rows: [{ id: workerId, workerId, date: '2026-12-07', status: 'PRESENT', wageEarned: 350 }] };
+    return {
+      rows: [{
+        id: workerId,
+        workerId,
+        date: '2026-12-07',
+        status: 'PRESENT',
+        wageEarned: 350,
+        appliedDailyRate: 350,
+      }],
+    };
   };
 
   try {
@@ -187,10 +196,12 @@ test('workerAttendanceMonth returns farm-scoped records for a validated month', 
       supervisorContext,
     );
     assert.equal(records[0].date, '2026-12-07');
+    assert.equal(records[0].appliedDailyRate, 350);
     assert.deepEqual(call.values, [farmId, '2026-12']);
     assert.match(call.sql, /farm_id = \$1::integer/);
     assert.match(call.sql, /date >= \(\$2::text \|\| '-01'\)::date/);
     assert.match(call.sql, /date < \(\(\$2::text \|\| '-01'\)::date \+ INTERVAL '1 month'\)/);
+    assert.match(call.sql, /applied_daily_rate::float8 AS "appliedDailyRate"/);
     await assert.rejects(
       workersResolvers.Query.workerAttendanceMonth(
         null,
@@ -236,7 +247,7 @@ test('workerActivityExists checks historical attendance and payments for an auth
   }
 });
 
-test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage', async () => {
+test('markWorkerAttendance upserts the overridden half-day rate and wage', async () => {
   const originalQuery = pool.query;
   let call;
   pool.query = async (sql, values) => {
@@ -248,7 +259,8 @@ test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage
         workerId,
         date: '2026-12-07',
         status: 'HALF_DAY',
-        wageEarned: 175,
+        wageEarned: 250,
+        appliedDailyRate: 500,
         note: null,
       }],
     };
@@ -262,20 +274,44 @@ test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage
         workerId,
         date: '2026-12-07',
         status: 'HALF_DAY',
+        dailyWage: 500,
       },
       ownerContext,
     );
     assert.equal(attendance.status, 'HALF_DAY');
-    assert.deepEqual(call.values, [farmId, workerId, '2026-12-07', 'HALF_DAY', null]);
+    assert.deepEqual(call.values, [farmId, workerId, '2026-12-07', 'HALF_DAY', 500, null]);
     assert.match(call.sql, /ON CONFLICT \(farm_id, worker_id, date\)/);
     assert.match(call.sql, /\$1::integer/);
     assert.match(call.sql, /\$2::uuid/);
     assert.match(call.sql, /\$3::date/);
     assert.match(call.sql, /\$4::varchar\(10\)/);
     assert.match(call.sql, /CASE \$4::varchar\(10\)/);
-    assert.match(call.sql, /\$5::varchar\(500\)/);
-    assert.match(call.sql, /WHEN 'HALF_DAY' THEN fw\.daily_wage \/ 2/);
+    assert.match(call.sql, /\$5::numeric\(10, 2\)/);
+    assert.match(call.sql, /\$6::varchar\(500\)/);
+    assert.match(call.sql, /WHEN 'HALF_DAY' THEN COALESCE\(\$5::numeric\(10, 2\), fw\.daily_wage\) \/ 2/);
+    assert.match(call.sql, /applied_daily_rate = EXCLUDED\.applied_daily_rate/);
     assert.doesNotMatch(call.sql, /fw\.is_active/);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('markWorkerAttendance defaults the applied rate to the worker wage when omitted', async () => {
+  const originalQuery = pool.query;
+  let call;
+  pool.query = async (sql, values) => {
+    call = { sql, values };
+    return { rows: [{ id: workerId, appliedDailyRate: 350, wageEarned: 350 }] };
+  };
+
+  try {
+    await workersResolvers.Mutation.markWorkerAttendance(
+      null,
+      { farmId: String(farmId), workerId, date: '2026-12-07', status: 'PRESENT' },
+      supervisorContext,
+    );
+    assert.deepEqual(call.values, [farmId, workerId, '2026-12-07', 'PRESENT', null, null]);
+    assert.match(call.sql, /COALESCE\(\$5::numeric\(10, 2\), fw\.daily_wage\)/);
   } finally {
     pool.query = originalQuery;
   }
@@ -299,6 +335,7 @@ test('markAllWorkersPresent upserts active workers for the selected date', async
     assert.deepEqual(call.values, [farmId, '2026-12-07']);
     assert.match(call.sql, /fw\.is_active = TRUE/);
     assert.match(call.sql, /ON CONFLICT \(farm_id, worker_id, date\)/);
+    assert.match(call.sql, /applied_daily_rate = EXCLUDED\.applied_daily_rate/);
     assert.match(call.sql, /\$1::integer/);
     assert.match(call.sql, /\$2::date/);
   } finally {

@@ -21,6 +21,14 @@ describe('FarmWorkersComponent', () => {
     createdAt: '2026-12-07T10:00:00Z',
   };
 
+  function rateInputEvent(value: string): Event {
+    const input = document.createElement('input');
+    input.value = value;
+    const event = new Event('input');
+    Object.defineProperty(event, 'target', { value: input });
+    return event;
+  }
+
   async function createComponent(
     markAttendance: () => Promise<WorkerAttendance>,
     monthlyAttendance: WorkerAttendanceRecord[] = [],
@@ -82,6 +90,91 @@ describe('FarmWorkersComponent', () => {
     expect(component.attendanceFor(worker.id)?.id).toBe('saved-attendance-id');
   });
 
+  it('uses the edited rate for marking attendance and recalculates wages optimistically', async () => {
+    let saved!: WorkerAttendance;
+    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
+    const component = fixture.componentInstance;
+    saved = {
+      id: 'saved-custom-rate',
+      farmId: '24',
+      workerId: worker.id,
+      date: component.selectedDate(),
+      status: 'HALF_DAY',
+      wageEarned: 125,
+      appliedDailyRate: 250,
+      note: null,
+    };
+    component.ledger.set([{
+      workerId: worker.id,
+      name: worker.name,
+      mobile: null,
+      roleTag: worker.roleTag,
+      paymentCycle: 'WEEKLY',
+      earned: 0,
+      paid: 0,
+      due: 0,
+    }]);
+    component.onAttendanceRateInput(worker, rateInputEvent('250'));
+
+    const saving = component.setAttendance(worker, 'HALF_DAY');
+    expect(component.attendanceFor(worker.id)?.wageEarned).toBe(125);
+    expect(component.todaysWage()).toBe(125);
+    expect(component.pendingDue()).toBe(125);
+    expect(workersService.markAttendance).toHaveBeenCalledWith(
+      '24',
+      worker.id,
+      component.selectedDate(),
+      'HALF_DAY',
+      250,
+    );
+    await saving;
+  });
+
+  it('saves an edited rate for existing present attendance on blur', async () => {
+    let saved!: WorkerAttendance;
+    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
+    const component = fixture.componentInstance;
+    saved = {
+      id: 'saved-rate-edit',
+      farmId: '24',
+      workerId: worker.id,
+      date: component.selectedDate(),
+      status: 'PRESENT',
+      wageEarned: 500,
+      appliedDailyRate: 500,
+      note: null,
+    };
+    component.attendance.set([{
+      ...saved,
+      wageEarned: 350,
+      appliedDailyRate: 350,
+    }]);
+    component.ledger.set([{
+      workerId: worker.id,
+      name: worker.name,
+      mobile: null,
+      roleTag: worker.roleTag,
+      paymentCycle: 'WEEKLY',
+      earned: 350,
+      paid: 100,
+      due: 250,
+    }]);
+    component.onAttendanceRateInput(worker, rateInputEvent('500'));
+
+    const saving = component.onAttendanceRateBlur(worker);
+    expect(component.attendanceFor(worker.id)?.wageEarned).toBe(500);
+    expect(component.todaysWage()).toBe(500);
+    expect(component.pendingDue()).toBe(400);
+    expect(workersService.markAttendance).toHaveBeenCalledWith(
+      '24',
+      worker.id,
+      component.selectedDate(),
+      'PRESENT',
+      500,
+    );
+    await saving;
+  });
+
   it('loads the monthly register and optimistically updates its summary and due KPI', async () => {
     let resolveAttendance!: (value: WorkerAttendance) => void;
     const pending = new Promise<WorkerAttendance>((resolve) => {
@@ -134,6 +227,7 @@ describe('FarmWorkersComponent', () => {
       date,
       status: 'ABSENT',
       wageEarned: 0,
+      appliedDailyRate: null,
       note: null,
     });
     await saving;
@@ -149,6 +243,7 @@ describe('FarmWorkersComponent', () => {
       date: component.selectedDate(),
       status: 'ABSENT',
       wageEarned: 0,
+      appliedDailyRate: null,
       note: null,
     };
     component.attendance.set([previous]);
@@ -180,7 +275,7 @@ describe('FarmWorkersComponent', () => {
 
     const sectionTabs = fixture.nativeElement.querySelector('.worker-section-tabs').textContent;
     expect(sectionTabs).toContain('Attendance');
-    expect(sectionTabs).toContain('Khata / Pay');
+    expect(sectionTabs).toContain('Payments');
     expect(sectionTabs).toContain('Workers');
     expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-choice').disabled).toBe(true);

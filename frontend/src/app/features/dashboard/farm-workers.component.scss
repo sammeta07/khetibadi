@@ -465,6 +465,42 @@
   }
 }
 
+.attendance-rate-field {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #52665a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  input {
+    box-sizing: border-box;
+    width: 64px;
+    height: 26px;
+    border: 1px solid #cbd8cf;
+    border-radius: 6px;
+    padding: 0 6px;
+    background: #fff;
+    color: #243d2c;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  input:disabled {
+    background: #f8fafc;
+    opacity: 0.6;
+  }
+}
+
+.attendance-rate-readonly {
+  color: #64748b;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
 .worker-name-line,
 .ledger-worker-heading {
   min-width: 0;

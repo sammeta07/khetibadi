@@ -19,7 +19,7 @@
 
     <nav class="worker-section-tabs" aria-label="Workers sections">
       <button type="button" [class.active]="section() === 'attendance'" (click)="section.set('attendance')">Attendance</button>
-      <button type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Khata / Pay</button>
+      <button type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Payments</button>
       <button type="button" [class.active]="section() === 'workers'" (click)="section.set('workers')">Workers</button>
       <button type="button" [class.active]="section() === 'register'" (click)="openRegister()">Register</button>
     </nav>
@@ -54,7 +54,26 @@
                     <strong>{{ worker.name | smartTitleCase }}</strong>
                     <span class="cycle-badge">{{ worker.paymentCycle }}</span>
                   </div>
-                  <small>{{ formatMoney(worker.dailyWage) }}/day</small>
+                  @if (readOnly) {
+                    <small class="attendance-rate-readonly">{{ formatMoney(attendanceRateForDisplay(worker)) }}/day</small>
+                  } @else {
+                    <label class="attendance-rate-field">
+                      <span>₹</span>
+                      <input
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        appDigitsOnly
+                        [attr.aria-label]="'Daily wage for ' + worker.name"
+                        [value]="attendanceRateInputValue(worker)"
+                        [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                        (input)="onAttendanceRateInput(worker, $event)"
+                        (blur)="onAttendanceRateBlur(worker)"
+                        (keydown.enter)="onAttendanceRateBlur(worker)"
+                      />
+                      <span>/day</span>
+                    </label>
+                  }
                 </div>
                 <div class="attendance-buttons" role="group" [attr.aria-label]="'Attendance for ' + worker.name">
                   <button
@@ -62,7 +81,7 @@
                     class="attendance-choice present"
                     [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'PRESENT')"
                   >P</button>
                   <button
@@ -70,7 +89,7 @@
                     class="attendance-choice half-day"
                     [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'HALF_DAY')"
                   >H</button>
                   <button
@@ -78,7 +97,7 @@
                     class="attendance-choice absent"
                     [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'ABSENT')"
                   >A</button>
                 </div>
