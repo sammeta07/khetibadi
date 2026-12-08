@@ -221,33 +221,18 @@
         <header class="chart-heading">
           <div>
             <h3>Fertilizer Consumption</h3>
-            <p>Recorded quantity and chunks used in this period</p>
+            <p>Quantity consumed, or applications when quantity is missing</p>
           </div>
         </header>
         @if (dailyEntriesLoading()) {
           <div class="chart-empty">Loading fertilizer usage…</div>
         } @else if (fertilizerConsumption().length) {
-          <div class="analytics-detail-list">
-            @for (item of fertilizerConsumption(); track item.name + '|' + item.unit) {
-              <article class="analytics-detail-row">
-                <div class="analytics-detail-copy">
-                  <strong>{{ item.name }}</strong>
-                  <small [title]="item.chunks.join(', ')">
-                    {{ item.chunks.length ? item.chunks.join(', ') : 'Chunk not recorded' }}
-                  </small>
-                  @if (item.unrecordedEntries) {
-                    <small class="data-note">{{ item.unrecordedEntries }} older {{ item.unrecordedEntries === 1 ? 'entry has' : 'entries have' }} no quantity</small>
-                  }
-                </div>
-                <div class="analytics-detail-value">
-                  <strong>{{ item.recordedEntries ? (item.quantity | number:'1.0-2') + ' ' + item.unit : 'Quantity not recorded' }}</strong>
-                </div>
-                <div class="consumption-progress" role="img" [attr.aria-label]="item.name + ' consumption proportion'">
-                  <span [style.width.%]="fertilizerProgress(item)"></span>
-                </div>
-              </article>
-            }
-          </div>
+          <app-analytics-chart
+            type="bar"
+            [data]="fertilizerConsumptionChartData()"
+            [options]="fertilizerConsumptionChartOptions()"
+            [height]="fertilizerConsumptionChartHeight()"
+          />
         } @else {
           <div class="chart-empty compact-empty">No fertilizer applied in this period.</div>
         }
@@ -257,26 +242,16 @@
         <header class="chart-heading">
           <div>
             <h3>Crop Selling Rates</h3>
-            <p>Average dispatched selling rate by crop</p>
+            <p>Average selling rate per kg (details on hover)</p>
           </div>
         </header>
         @if (cropSellingRates().length) {
-          <div class="analytics-detail-list">
-            @for (crop of cropSellingRates(); track crop.name) {
-              <article class="analytics-detail-row crop-rate-row">
-                <div class="analytics-detail-copy">
-                  <strong>{{ crop.name }}</strong>
-                  <small>{{ crop.weightKg | number:'1.0-1' }} kg • {{ crop.boxes | number }} {{ crop.boxes === 1 ? 'Box' : 'Boxes' }}</small>
-                </div>
-                <div class="analytics-detail-value">
-                  <strong>Avg {{ (crop.totalAmount / crop.weightKg) | currency:'INR':'symbol':'1.0-2' }}/kg</strong>
-                  @if (crop.minRate !== crop.maxRate) {
-                    <small>{{ crop.minRate | currency:'INR':'symbol':'1.0-2' }} – {{ crop.maxRate | currency:'INR':'symbol':'1.0-2' }}</small>
-                  }
-                </div>
-              </article>
-            }
-          </div>
+          <app-analytics-chart
+            type="bar"
+            [data]="cropSellingRateChartData()"
+            [options]="cropSellingRateChartOptions()"
+            [height]="cropSellingRateChartHeight()"
+          />
         } @else {
           <div class="chart-empty compact-empty">No crop sales for this period.</div>
         }

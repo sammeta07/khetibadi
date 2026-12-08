@@ -40,6 +40,7 @@ interface FertilizerConsumption {
   name: string;
   unit: string;
   quantity: number;
+  entriesCount: number;
   chunks: string[];
   recordedEntries: number;
   unrecordedEntries: number;
@@ -50,6 +51,7 @@ interface CropSellingRate {
   boxes: number;
   weightKg: number;
   totalAmount: number;
+  averageRate: number;
   minRate: number;
   maxRate: number;
 }
@@ -339,10 +341,8 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     for (const dispatch of this.filteredDispatches()) {
       const buyer = dispatch.buyer_id ? buyerMap.get(dispatch.buyer_id) : undefined;
       const company = buyer?.company_name || dispatch.company_name || 'Unknown buyer';
-      const location = buyer?.location || dispatch.location;
-      const label = location ? `${this.titleCase(company)} • ${this.titleCase(location)}` : this.titleCase(company);
-      const key = dispatch.buyer_id || `${normalize(company)}|${normalize(location || '')}`;
-      const summary = groups.get(key) ?? { name: label, collected: 0, due: 0 };
+      const key = dispatch.buyer_id || normalize(company);
+      const summary = groups.get(key) ?? { name: this.titleCase(company), collected: 0, due: 0 };
       const total = this.amount(dispatch.total_amount);
       const received = Math.min(total, this.amount(dispatch.amount_received));
       summary.collected += received;
@@ -466,10 +466,12 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
         name: this.titleCase(rawName),
         unit,
         quantity: 0,
+        entriesCount: 0,
         chunks: [],
         recordedEntries: 0,
         unrecordedEntries: 0,
       };
+      group.entriesCount += 1;
       const chunk = entry.chunk_code.trim();
       if (chunk && !group.chunks.includes(chunk)) {
         group.chunks.push(chunk);
@@ -492,6 +494,66 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
       }))
       .sort((first, second) => second.quantity - first.quantity || first.name.localeCompare(second.name));
   });
+  protected readonly fertilizerConsumptionChartData = computed<ChartData<'bar'>>(() => ({
+    labels: this.fertilizerConsumption().map((item) => item.name),
+    datasets: [{
+      label: 'Consumption',
+      data: this.fertilizerConsumption().map((item) =>
+        item.quantity > 0 ? item.quantity : item.entriesCount,
+      ),
+      backgroundColor: this.fertilizerConsumption().map((_, index) =>
+        [CHART_COLORS.green, CHART_COLORS.blue, CHART_COLORS.amber, CHART_COLORS.rose, CHART_COLORS.emerald, CHART_COLORS.slate][index % 6],
+      ),
+      borderRadius: 6,
+      borderSkipped: false,
+      barThickness: 18,
+    }],
+  }));
+  protected readonly fertilizerConsumptionChartOptions = computed<ChartOptions<'bar'>>(() => ({
+    indexAxis: 'y',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => this.fertilizerConsumption()[items[0]?.dataIndex]?.name ?? '',
+          label: (context) => {
+            const item = this.fertilizerConsumption()[context.dataIndex];
+            if (!item) {
+              return '';
+            }
+            return item.quantity > 0
+              ? `Quantity: ${this.formatQuantity(item.quantity)} ${item.unit}`
+              : `Applications: ${item.entriesCount} ${item.entriesCount === 1 ? 'entry' : 'entries'} (qty not recorded)`;
+          },
+          afterLabel: (context) => {
+            const item = this.fertilizerConsumption()[context.dataIndex];
+            if (!item) {
+              return [];
+            }
+            const details = [`Chunks: ${item.chunks.length ? item.chunks.join(', ') : 'not recorded'}`];
+            if (item.quantity > 0 && item.unrecordedEntries > 0) {
+              details.push(`${item.unrecordedEntries} ${item.unrecordedEntries === 1 ? 'entry' : 'entries'} without quantity`);
+            }
+            return details;
+          },
+        },
+      },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        grid: { color: '#EEF2EF' },
+        ticks: { color: CHART_COLORS.slate, font: { size: 10 }, precision: 0 },
+      },
+      y: {
+        grid: { display: false },
+        ticks: { color: CHART_COLORS.slate, font: { size: 10 }, autoSkip: false },
+      },
+    },
+  }));
+  protected readonly fertilizerConsumptionChartHeight = computed(() =>
+    Math.max(180, this.fertilizerConsumption().length * 36),
+  );
   protected readonly cropSellingRates = computed<CropSellingRate[]>(() => {
     const groups = new Map<string, CropSellingRate>();
     for (const dispatch of this.filteredDispatches()) {
@@ -509,6 +571,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
           boxes: 0,
           weightKg: 0,
           totalAmount: 0,
+          averageRate: 0,
           minRate: rate,
           maxRate: rate,
         };
@@ -520,8 +583,69 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
         groups.set(key, summary);
       }
     }
-    return [...groups.values()].sort((first, second) => second.weightKg - first.weightKg || first.name.localeCompare(second.name));
+    return [...groups.values()]
+      .map((crop) => ({ ...crop, averageRate: crop.totalAmount / crop.weightKg }))
+      .sort((first, second) => second.weightKg - first.weightKg || first.name.localeCompare(second.name));
   });
+  protected readonly cropSellingRateChartData = computed<ChartData<'bar'>>(() => ({
+    labels: this.cropSellingRates().map((crop) => crop.name),
+    datasets: [{
+      label: 'Average selling rate',
+      data: this.cropSellingRates().map((crop) => crop.averageRate),
+      backgroundColor: this.cropSellingRates().map((_, index) =>
+        [CHART_COLORS.green, CHART_COLORS.blue, CHART_COLORS.amber, CHART_COLORS.rose, CHART_COLORS.emerald, CHART_COLORS.slate][index % 6],
+      ),
+      borderRadius: 6,
+      borderSkipped: false,
+      barThickness: 18,
+    }],
+  }));
+  protected readonly cropSellingRateChartOptions = computed<ChartOptions<'bar'>>(() => ({
+    indexAxis: 'y',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => this.cropSellingRates()[items[0]?.dataIndex]?.name ?? '',
+          label: (context) => {
+            const crop = this.cropSellingRates()[context.dataIndex];
+            return crop ? `Avg Rate: ${this.formatMoney(crop.averageRate)}/kg` : '';
+          },
+          afterLabel: (context) => {
+            const crop = this.cropSellingRates()[context.dataIndex];
+            if (!crop) {
+              return [];
+            }
+            const details = [
+              `Volume: ${this.formatWeight(crop.weightKg)} (${this.formatInteger(crop.boxes)} ${crop.boxes === 1 ? 'Box' : 'Boxes'})`,
+            ];
+            if (crop.minRate !== crop.maxRate) {
+              details.push(`Range: ${this.formatMoney(crop.minRate)} – ${this.formatMoney(crop.maxRate)}/kg`);
+            }
+            return details;
+          },
+        },
+      },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        grid: { color: '#EEF2EF' },
+        ticks: {
+          color: CHART_COLORS.slate,
+          font: { size: 10 },
+          callback: (value) => `₹${this.formatInteger(Number(value))}`,
+        },
+      },
+      y: {
+        grid: { display: false },
+        ticks: { color: CHART_COLORS.slate, font: { size: 10 }, autoSkip: false },
+      },
+    },
+  }));
+  protected readonly cropSellingRateChartHeight = computed(() =>
+    Math.max(180, this.cropSellingRates().length * 36),
+  );
   protected readonly fertilizerChartData = computed<ChartData<'bar'>>(() => ({
     labels: this.fertilizerUsage().map((fertilizer) => fertilizer.name),
     datasets: [{
@@ -605,16 +729,6 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
 
   protected get hasFertilizerData(): boolean {
     return this.filteredDailyEntries().some((entry) => Boolean(entry.fertilizer_name?.trim()));
-  }
-
-  protected fertilizerProgress(item: FertilizerConsumption): number {
-    const maximum = Math.max(
-      0,
-      ...this.fertilizerConsumption()
-        .filter((other) => normalize(other.unit) === normalize(item.unit))
-        .map((other) => other.quantity),
-    );
-    return maximum > 0 ? (item.quantity / maximum) * 100 : 0;
   }
 
   protected get rangeOptions(): Array<{ value: AnalyticsRange; label: string }> {
@@ -821,6 +935,10 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
 
   protected formatWeight(value: number): string {
     return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)} kg`;
+  }
+
+  private formatQuantity(value: number): string {
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
   }
 
   private compactMoney(value: number): string {

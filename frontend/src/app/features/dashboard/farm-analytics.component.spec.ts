@@ -86,6 +86,8 @@ describe('FarmAnalyticsComponent', () => {
       reportEntry('Urea', 'kg', 12, 'C1'),
       reportEntry('urea', 'kg', 33, 'F3'),
       reportEntry('Urea', 'kg', null, 'C1'),
+      reportEntry('Gypsum', 'kg', null, 'C3'),
+      reportEntry('Gypsum', 'kg', null, 'C4'),
     ]);
     component['attendanceRecords'].set([
       { id: 'attendance-1', workerId: 'worker-1', date: '2026-12-01', status: 'PRESENT', wageEarned: 500 },
@@ -99,22 +101,32 @@ describe('FarmAnalyticsComponent', () => {
     expect(component['revenueLabourChartData']().datasets.map((dataset) =>
       (dataset.data as number[]).reduce((total, value) => total + value, 0),
     )).toEqual([6560, 750]);
-    expect(component['fertilizerConsumption']()).toEqual([expect.objectContaining({
+    expect(component['fertilizerConsumption']()).toEqual(expect.arrayContaining([expect.objectContaining({
       name: 'Urea',
       unit: 'kg',
       quantity: 45,
+      entriesCount: 3,
       chunks: ['C1', 'F3'],
       recordedEntries: 2,
       unrecordedEntries: 1,
-    })]);
+    })]));
+    expect(component['fertilizerConsumptionChartData']().datasets[0].data).toEqual([45, 2]);
+    expect(component['fertilizerConsumptionChartOptions']().indexAxis).toBe('y');
+    expect(component['fertilizerConsumptionChartHeight']()).toBe(180);
     expect(component['cropSellingRates']()).toEqual([expect.objectContaining({
       name: 'Dragon',
       boxes: 3,
       weightKg: 22,
       totalAmount: 6560,
+      averageRate: 6560 / 22,
       minRate: 280,
       maxRate: 320,
     })]);
+    expect(component['cropSellingRateChartData']().datasets[0].data[0]).toBeCloseTo(6560 / 22);
+    expect(component['cropSellingRateChartOptions']().indexAxis).toBe('y');
+    expect(component['buyerSummary']()).toEqual([
+      expect.objectContaining({ name: 'Buyer', collected: 6560, due: 0 }),
+    ]);
 
     fixture.destroy();
   });
