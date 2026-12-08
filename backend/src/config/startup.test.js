@@ -18,7 +18,21 @@ test('initializeDatabase creates the base schema before compatibility and index 
     statements[0].indexOf('CREATE TABLE IF NOT EXISTS farms'));
   assert.match(statements[1], /ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL/);
   assert.match(statements[1], /ALTER TABLE IF EXISTS users ALTER COLUMN password_hash DROP NOT NULL/);
+  assert.match(statements[1], /ADD COLUMN IF NOT EXISTS is_disabled BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(statements[1], /ADD COLUMN IF NOT EXISTS applied_daily_rate NUMERIC\(10, 2\)/);
   assert.match(statements[1], /ALTER TABLE IF EXISTS fertilizers\s+ADD COLUMN IF NOT EXISTS total_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
+  for (const table of [
+    'harvest_batches',
+    'dispatch_buyers',
+    'export_dispatches',
+    'export_dispatch_items',
+  ]) {
+    assert.match(statements[1], new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
+  }
+  assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS harvest_batches') <
+    statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches'));
+  assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches') <
+    statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatch_items'));
   for (const index of [
     'farm_members_user_active_idx',
     'farms_owner_id_id_idx',
@@ -28,6 +42,11 @@ test('initializeDatabase creates the base schema before compatibility and index 
     'daily_fertilizer_entries_farm_date_idx',
     'daily_fertilizer_entries_chunk_id_idx',
     'daily_fertilizer_entries_farm_chunk_date_idx',
+    'harvest_batches_farm_date_idx',
+    'export_dispatches_farm_date_idx',
+    'export_dispatches_buyer_idx',
+    'export_dispatch_items_dispatch_idx',
+    'export_dispatch_items_batch_idx',
   ]) {
     assert.match(statements[1], new RegExp(`CREATE INDEX IF NOT EXISTS ${index}`));
   }
