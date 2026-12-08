@@ -87,6 +87,26 @@ describe('LoginComponent', () => {
     expect(submitButton.textContent).toContain('Sign In');
   });
 
+  it('shows an invalid-credentials notification when sign-in is rejected', async () => {
+    const notifications = { success: vi.fn(), error: vi.fn() };
+    const fixture = await createFixture({
+      login: vi.fn().mockRejectedValue(new Error('Email/mobile or password is incorrect.')),
+      registerAccount: vi.fn(),
+    }, notifications);
+    const component = fixture.componentInstance;
+    component['form'].setValue({
+      emailOrMobile: 'person@example.com',
+      password: 'wrong-password',
+      rememberMe: false,
+    });
+
+    await component['onLogin']();
+
+    expect(component['errorMessage']).toBe('Email/mobile or password is incorrect.');
+    expect(notifications.error).toHaveBeenCalledOnce();
+    expect(notifications.error).toHaveBeenCalledWith('Email/mobile or password is incorrect.');
+  });
+
   it('does not show a notification after a successful sign-in', async () => {
     const notifications = { success: vi.fn(), error: vi.fn() };
     const fixture = await createFixture({

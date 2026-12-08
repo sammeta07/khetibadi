@@ -12,6 +12,8 @@ import { EnvironmentBadgeComponent } from '../../../shared/components/environmen
 import { LoginService } from './login.service';
 import { DashboardService } from '../../dashboard/dashboard.service';
 
+const invalidCredentialsMessage = 'Email/mobile or password is incorrect.';
+
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -124,6 +126,9 @@ export class LoginComponent implements OnInit {
       await this.applyAuthenticatedUser(login.token, login.user, value.rememberMe);
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not connect to the server.';
+      if (this.errorMessage === invalidCredentialsMessage) {
+        this.notifications.error(invalidCredentialsMessage);
+      }
     } finally {
       this.isSubmitting = false;
     }
