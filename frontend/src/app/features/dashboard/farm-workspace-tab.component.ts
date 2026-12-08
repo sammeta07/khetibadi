@@ -70,6 +70,10 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly chunkCodes = this.workspace.chunkCodes;
   readonly fertilizerName = this.workspace.fertilizerName;
   readonly fertilizerUnit = this.workspace.fertilizerUnit;
+  readonly fertilizerInitialQuantity = this.workspace.fertilizerInitialQuantity;
+  readonly fertilizerRestockEditorId = this.workspace.fertilizerRestockEditorId;
+  readonly fertilizerRestockQuantity = this.workspace.fertilizerRestockQuantity;
+  readonly fertilizerStockChangingIds = this.workspace.fertilizerStockChangingIds;
   readonly plantationChunkId = this.workspace.plantationChunkId;
   readonly editingPlantation = this.workspace.editingPlantation;
   readonly plantationForm = this.workspace.plantationForm;
@@ -121,6 +125,13 @@ export class FarmWorkspaceTabComponent implements OnInit {
   closePlantationForm = (): void => this.workspace.closePlantationForm();
   savePlantation = (): Promise<void> => this.workspace.savePlantation();
   addFertilizer = (event: SubmitEvent): Promise<void> => this.workspace.addFertilizer(event);
+  openFertilizerRestock = (fertilizer: Fertilizer): void => this.workspace.openFertilizerRestock(fertilizer);
+  cancelFertilizerRestock = (): void => this.workspace.cancelFertilizerRestock();
+  addFertilizerStock = (fertilizer: Fertilizer, event: SubmitEvent): Promise<void> =>
+    this.workspace.addFertilizerStock(fertilizer, event);
+  formatStockQuantity = (value: number): string => this.workspace.formatStockQuantity(value);
+  applyStockConsumption = (items: Array<{ fertilizerId: string; quantity: number }>): void =>
+    this.workspace.applyFertilizerConsumption(items);
   setFertilizerActive = (fertilizer: Fertilizer, isActive: boolean): Promise<void> =>
     this.workspace.setFertilizerActive(fertilizer, isActive);
   setFertilizerActiveFromCheckbox = (fertilizer: Fertilizer, event: Event): Promise<void> =>

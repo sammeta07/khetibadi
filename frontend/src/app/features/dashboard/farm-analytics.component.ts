@@ -46,6 +46,18 @@ interface FertilizerConsumption {
   unrecordedEntries: number;
 }
 
+interface FertilizerInventoryItem {
+  id: string;
+  name: string;
+  unit: string;
+  total: number;
+  used: number;
+  remaining: number;
+  remainingPercent: number;
+  usedPercent: number;
+  lowStock: boolean;
+}
+
 interface CropSellingRate {
   name: string;
   boxes: number;
@@ -494,6 +506,30 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
       }))
       .sort((first, second) => second.quantity - first.quantity || first.name.localeCompare(second.name));
   });
+  protected readonly fertilizerInventory = computed<FertilizerInventoryItem[]>(() =>
+    this.fertilizers()
+      .filter((fertilizer) => fertilizer.totalQuantity > 0)
+      .map((fertilizer) => {
+        const total = fertilizer.totalQuantity;
+        const used = Math.min(total, Math.max(0, fertilizer.usedQuantity));
+        const remaining = Math.min(total, Math.max(0, fertilizer.remainingQuantity));
+        return {
+          id: fertilizer.id,
+          name: this.titleCase(fertilizer.name),
+          unit: fertilizer.default_unit,
+          total,
+          used,
+          remaining,
+          remainingPercent: Math.round((remaining / total) * 100),
+          usedPercent: Math.round((used / total) * 100),
+          lowStock: remaining / total < 0.2,
+        };
+      })
+      .sort((first, second) =>
+        first.remainingPercent - second.remainingPercent ||
+        first.name.localeCompare(second.name, undefined, { sensitivity: 'base' }),
+      ),
+  );
   protected readonly fertilizerConsumptionChartData = computed<ChartData<'bar'>>(() => ({
     labels: this.fertilizerConsumption().map((item) => item.name),
     datasets: [{

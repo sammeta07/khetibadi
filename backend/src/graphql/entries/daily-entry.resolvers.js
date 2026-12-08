@@ -26,7 +26,7 @@ export const dailyEntryResolvers = {
         return {
           fertilizerId,
           unit: item.unit == null || item.unit.trim() === ''
-            ? 'kg'
+            ? null
             : requiredText(normalizeLower(item.unit), 'Unit', 20),
           quantity: item.quantity == null ? null : Number(item.quantity),
         };
@@ -69,11 +69,51 @@ export const dailyEntryResolvers = {
 
         const fertilizerIds = selectedItems.map((item) => item.fertilizerId);
         const fertilizers = await client.query(
-          'SELECT id FROM fertilizers WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])',
+          `SELECT id, name, default_unit, total_quantity::float8 AS total_quantity
+           FROM fertilizers
+           WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])
+           ORDER BY id
+           FOR UPDATE`,
           [id, fertilizerIds],
         );
         if (fertilizers.rowCount !== fertilizerIds.length) {
           throw fail('One or more selected fertilizers do not belong to this farm.');
+        }
+        const usedStock = await client.query(
+          `SELECT fertilizer_id, COALESCE(SUM(quantity), 0)::float8 AS used_quantity
+           FROM daily_fertilizer_entries
+           WHERE farm_id = $1 AND fertilizer_id = ANY($2::int[])
+           GROUP BY fertilizer_id`,
+          [id, fertilizerIds],
+        );
+        const usedByFertilizer = new Map(
+          usedStock.rows.map((row) => [Number(row.fertilizer_id), Number(row.used_quantity)]),
+        );
+        const fertilizerById = new Map(
+          fertilizers.rows.map((row) => [Number(row.id), row]),
+        );
+        for (const item of selectedItems) {
+          const fertilizer = fertilizerById.get(item.fertilizerId);
+          if (item.unit !== null && item.unit !== fertilizer.default_unit) {
+            throw fail(`Use ${fertilizer.default_unit} for ${fertilizer.name} so stock is tracked consistently.`);
+          }
+          item.unit = fertilizer.default_unit;
+          if (item.quantity == null) {
+            continue;
+          }
+          const totalQuantity = Number(fertilizer.total_quantity);
+          if (totalQuantity <= 0) {
+            continue;
+          }
+          const usedQuantity = usedByFertilizer.get(item.fertilizerId) ?? 0;
+          const requestedQuantity = item.quantity * selectedChunkIds.length;
+          const remainingQuantity = Math.max(0, totalQuantity - usedQuantity);
+          if (requestedQuantity > remainingQuantity + 1e-8) {
+            throw fail(
+              `${fertilizer.name} has ${remainingQuantity} ${fertilizer.default_unit} remaining, but this entry needs ${requestedQuantity} ${fertilizer.default_unit}. Restock or reduce the quantity.`,
+              'INSUFFICIENT_FERTILIZER_STOCK',
+            );
+          }
         }
         await client.query(
           `INSERT INTO daily_fertilizer_entries
@@ -110,12 +150,22 @@ export const dailyEntryResolvers = {
       if (!isValidDate(entryDate)) {
         throw fail('Enter a valid entry date.');
       }
-      const normalizedUnit = fertilizer === null
+      let normalizedUnit = fertilizer === null
         ? 'kg'
         : unit == null || unit.trim() === ''
-          ? 'kg'
+          ? null
           : requiredText(normalizeLower(unit), 'Unit', 20);
       await withTransaction(async (client) => {
+        const currentEntry = await client.query(
+          `SELECT fertilizer_id, quantity
+           FROM daily_fertilizer_entries
+           WHERE id = $1 AND farm_id = $2
+           FOR UPDATE`,
+          [entry, id],
+        );
+        if (!currentEntry.rows[0]) {
+          throw fail('Entry was not found for this farm.', 'NOT_FOUND');
+        }
         const selectedChunk = await client.query(
           'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
           [chunk, id],
@@ -125,11 +175,45 @@ export const dailyEntryResolvers = {
         }
         if (fertilizer !== null) {
           const selectedFertilizer = await client.query(
-            'SELECT id FROM fertilizers WHERE id = $1 AND farm_id = $2',
+            `SELECT id, name, default_unit, total_quantity::float8 AS total_quantity
+             FROM fertilizers WHERE id = $1 AND farm_id = $2
+             FOR UPDATE`,
             [fertilizer, id],
           );
-          if (!selectedFertilizer.rows[0]) {
+          const fertilizerRecord = selectedFertilizer.rows[0];
+          if (!fertilizerRecord) {
             throw fail('Fertilizer was not found for this farm.', 'NOT_FOUND');
+          }
+          if (normalizedUnit !== null && normalizedUnit !== fertilizerRecord.default_unit) {
+            throw fail(`Use ${fertilizerRecord.default_unit} for ${fertilizerRecord.name} so stock is tracked consistently.`);
+          }
+          normalizedUnit = fertilizerRecord.default_unit;
+          const currentFertilizerId = Number(currentEntry.rows[0].fertilizer_id);
+          const currentQuantity = currentEntry.rows[0].quantity == null
+            ? 0
+            : Number(currentEntry.rows[0].quantity);
+          const totalQuantity = Number(fertilizerRecord.total_quantity);
+          if (
+            currentFertilizerId !== fertilizer &&
+            currentQuantity > 0 &&
+            totalQuantity > 0
+          ) {
+            const used = await client.query(
+              `SELECT COALESCE(SUM(quantity), 0)::float8 AS used_quantity
+               FROM daily_fertilizer_entries
+               WHERE farm_id = $1 AND fertilizer_id = $2`,
+              [id, fertilizer],
+            );
+            const remainingQuantity = Math.max(
+              0,
+              totalQuantity - Number(used.rows[0]?.used_quantity ?? 0),
+            );
+            if (currentQuantity > remainingQuantity + 1e-8) {
+              throw fail(
+                `${fertilizerRecord.name} has ${remainingQuantity} ${fertilizerRecord.default_unit} remaining, but this entry needs ${currentQuantity} ${fertilizerRecord.default_unit}. Restock or reduce the quantity.`,
+                'INSUFFICIENT_FERTILIZER_STOCK',
+              );
+            }
           }
         }
         const updated = await client.query(

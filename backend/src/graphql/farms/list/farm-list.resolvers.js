@@ -2,6 +2,7 @@ import { pool } from '../../../config/db.js';
 import { requireFarmMember } from '../../../authorization/guards.js';
 import { positiveId } from '../../shared/validation.js';
 import { fail } from '../../shared/errors.js';
+import { getFertilizersWithStock } from '../masters/fertilizers.resolvers.js';
 
 export const farmListResolvers = {
   Query: {
@@ -27,12 +28,7 @@ export const farmListResolvers = {
            ORDER BY id`,
           [id],
         ),
-        pool.query(
-          `SELECT id, farm_id, name, default_unit, is_active
-           FROM fertilizers WHERE farm_id = $1
-           ORDER BY id`,
-          [id],
-        ),
+        getFertilizersWithStock(pool, id),
         pool.query(
           `SELECT u.id AS user_id, u.name, u.email, fm.role, fm.is_active,
                   fm.joined_at::text AS joined_at
@@ -46,9 +42,9 @@ export const farmListResolvers = {
       ]);
       return {
         farm,
-        chunks: chunks.rows,
-        fertilizers: fertilizers.rows,
-        members: members.rows,
+        chunks: Array.isArray(chunks.rows) ? chunks.rows : [],
+        fertilizers: Array.isArray(fertilizers) ? fertilizers : [],
+        members: Array.isArray(members.rows) ? members.rows : [],
       };
     },
   },

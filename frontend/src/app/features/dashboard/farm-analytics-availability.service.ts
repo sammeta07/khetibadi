@@ -71,11 +71,14 @@ export class FarmAnalyticsAvailabilityService {
       });
 
     const activeChunkIds = new Set(
-      masterData.chunks
+      (masterData?.chunks ?? [])
         .filter((chunk) => chunk.is_active && !chunk.isDisabled)
         .map((chunk) => chunk.id),
     );
-    const hasActivePlantationData = plantations.some((plantation) =>
+    const hasFertilizerStock = (masterData?.fertilizers ?? []).some((fertilizer) =>
+      Number(fertilizer.totalQuantity ?? 0) > 0,
+    );
+    const hasActivePlantationData = (plantations ?? []).some((plantation) =>
       activeChunkIds.has(plantation.chunk_id) &&
       (
         plantation.plant_count > 0 ||
@@ -84,9 +87,10 @@ export class FarmAnalyticsAvailabilityService {
       ),
     );
     const hasData =
-      harvestBatches.length > 0 ||
-      dispatches.length > 0 ||
-      report.dailyEntries.length > 0 ||
+      hasFertilizerStock ||
+      (harvestBatches?.length ?? 0) > 0 ||
+      (dispatches?.length ?? 0) > 0 ||
+      (report?.dailyEntries?.length ?? 0) > 0 ||
       workerActivity ||
       hasActivePlantationData;
 

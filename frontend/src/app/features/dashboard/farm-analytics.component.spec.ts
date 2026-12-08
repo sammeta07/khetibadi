@@ -31,6 +31,38 @@ describe('FarmAnalyticsComponent', () => {
       plantation('Tree', 1, 'tonne'),
       plantation('Fallback', 3, 'boxes'),
     ]);
+    fixture.componentRef.setInput('fertilizers', [
+      {
+        id: 'fertilizer-1',
+        farm_id: 'farm-1',
+        name: 'Urea',
+        default_unit: 'kg',
+        totalQuantity: 50,
+        usedQuantity: 15,
+        remainingQuantity: 35,
+        is_active: true,
+      },
+      {
+        id: 'fertilizer-2',
+        farm_id: 'farm-1',
+        name: 'Low Stock',
+        default_unit: 'kg',
+        totalQuantity: 100,
+        usedQuantity: 82,
+        remainingQuantity: 18,
+        is_active: true,
+      },
+      {
+        id: 'fertilizer-3',
+        farm_id: 'farm-1',
+        name: 'Untracked',
+        default_unit: 'kg',
+        totalQuantity: 0,
+        usedQuantity: 0,
+        remainingQuantity: 0,
+        is_active: true,
+      },
+    ]);
 
     const component = fixture.componentInstance;
     component['selectedRange'].set('ALL');
@@ -113,6 +145,24 @@ describe('FarmAnalyticsComponent', () => {
     expect(component['fertilizerConsumptionChartData']().datasets[0].data).toEqual([45, 2]);
     expect(component['fertilizerConsumptionChartOptions']().indexAxis).toBe('y');
     expect(component['fertilizerConsumptionChartHeight']()).toBe(180);
+    expect(component['fertilizerInventory']()).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 'fertilizer-1',
+        name: 'Urea',
+        total: 50,
+        used: 15,
+        remaining: 35,
+        remainingPercent: 70,
+        usedPercent: 30,
+        lowStock: false,
+      }),
+      expect.objectContaining({
+        id: 'fertilizer-2',
+        remainingPercent: 18,
+        lowStock: true,
+      }),
+    ]));
+    expect(component['fertilizerInventory']()).toHaveLength(2);
     expect(component['cropSellingRates']()).toEqual([expect.objectContaining({
       name: 'Dragon',
       boxes: 3,

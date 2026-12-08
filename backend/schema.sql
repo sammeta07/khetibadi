@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS fertilizers (
   farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
   name VARCHAR(100) NOT NULL,
   default_unit VARCHAR(20) NOT NULL DEFAULT 'kg',
+  total_quantity NUMERIC(12, 2) NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   UNIQUE (farm_id, name)
 );

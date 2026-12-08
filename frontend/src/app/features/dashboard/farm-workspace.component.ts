@@ -61,6 +61,10 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly chunkCodes = signal('');
   public readonly fertilizerName = signal('');
   public readonly fertilizerUnit = signal('kg');
+  public readonly fertilizerInitialQuantity = signal('0');
+  public readonly fertilizerRestockEditorId = signal<string | null>(null);
+  public readonly fertilizerRestockQuantity = signal('');
+  public readonly fertilizerStockChangingIds = signal<ReadonlySet<string>>(new Set());
   public readonly plantationChunkId = signal('');
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
   public readonly farmSwitcherOpen = signal(false);
@@ -345,15 +349,21 @@ export class FarmWorkspaceComponent implements OnInit {
     event.preventDefault();
     this.clearMessages();
     const name = this.fertilizerName().trim();
+    const totalQuantity = Number(this.fertilizerInitialQuantity());
     if (!name) {
       this.errorMessage.set('Enter a fertilizer name.');
+      return;
+    }
+    if (!this.isValidStockQuantity(totalQuantity, true)) {
+      this.errorMessage.set('Initial stock must be a non-negative number with at most two decimal places.');
       return;
     }
     this.busy.set(true);
     try {
       const farmId = this.requireValidFarmId();
-      await this.workspaceService.addFertilizer(farmId, name, this.fertilizerUnit());
+      await this.workspaceService.addFertilizer(farmId, name, this.fertilizerUnit(), totalQuantity);
       this.fertilizerName.set('');
+      this.fertilizerInitialQuantity.set('0');
       const freshMaster = await this.workspaceService.getMasterData(farmId);
       this.applyMasterData(freshMaster);
       this.notifications.success('Fertilizer added.');
@@ -362,6 +372,68 @@ export class FarmWorkspaceComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  public openFertilizerRestock(fertilizer: Fertilizer): void {
+    this.fertilizerRestockEditorId.set(fertilizer.id);
+    this.fertilizerRestockQuantity.set('');
+    this.errorMessage.set('');
+  }
+
+  public cancelFertilizerRestock(): void {
+    this.fertilizerRestockEditorId.set(null);
+    this.fertilizerRestockQuantity.set('');
+  }
+
+  public async addFertilizerStock(fertilizer: Fertilizer, event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    this.clearMessages();
+    const addedQuantity = Number(this.fertilizerRestockQuantity());
+    if (!this.isValidStockQuantity(addedQuantity, false)) {
+      this.errorMessage.set('Added stock must be greater than zero with at most two decimal places.');
+      return;
+    }
+    if (this.fertilizerStockChangingIds().has(fertilizer.id)) {
+      return;
+    }
+    this.fertilizerStockChangingIds.update((ids) => new Set(ids).add(fertilizer.id));
+    try {
+      const updated = await this.workspaceService.addFertilizerStock(fertilizer.id, addedQuantity);
+      this.fertilizers.update((fertilizers) =>
+        fertilizers.map((current) => current.id === fertilizer.id ? updated : current),
+      );
+      this.cancelFertilizerRestock();
+      this.notifications.success(`Added ${this.formatStockQuantity(addedQuantity)} ${fertilizer.default_unit} to ${fertilizer.name}.`);
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Could not add fertilizer stock.');
+    } finally {
+      this.fertilizerStockChangingIds.update((ids) => {
+        const remaining = new Set(ids);
+        remaining.delete(fertilizer.id);
+        return remaining;
+      });
+    }
+  }
+
+  public applyFertilizerConsumption(
+    consumption: Array<{ fertilizerId: string; quantity: number }>,
+  ): void {
+    const consumedById = new Map<string, number>();
+    for (const item of consumption) {
+      consumedById.set(item.fertilizerId, (consumedById.get(item.fertilizerId) ?? 0) + item.quantity);
+    }
+    this.fertilizers.update((fertilizers) => fertilizers.map((fertilizer) => {
+      const usedQuantity = fertilizer.usedQuantity + (consumedById.get(fertilizer.id) ?? 0);
+      return {
+        ...fertilizer,
+        usedQuantity,
+        remainingQuantity: Math.max(0, fertilizer.totalQuantity - usedQuantity),
+      };
+    }));
+  }
+
+  public formatStockQuantity(value: number): string {
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value);
   }
 
   public async setFertilizerActive(
@@ -537,6 +609,13 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private clearMessages(): void {
     this.errorMessage.set('');
+  }
+
+  private isValidStockQuantity(value: number, allowZero: boolean): boolean {
+    return Number.isFinite(value) &&
+      value >= (allowZero ? 0 : 0.01) &&
+      value <= 9999999999.99 &&
+      Math.abs(value * 100 - Math.round(value * 100)) <= 1e-8;
   }
 
   private workspaceRoleForFarm(farmId: string): WorkspaceRole | null {

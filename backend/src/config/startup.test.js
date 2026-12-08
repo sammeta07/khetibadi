@@ -25,4 +25,5 @@ test('initializeDatabase performs compatibility and idempotent performance-index
   }
   assert.match(statements[0], /ALTER TABLE users ALTER COLUMN mobile DROP NOT NULL/);
   assert.match(statements[0], /ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL/);
+  assert.match(statements[0], /ALTER TABLE fertilizers\s+ADD COLUMN IF NOT EXISTS total_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
 });

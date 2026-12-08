@@ -13,8 +13,14 @@ describe('DailyEntryComponent', () => {
         { id: '13', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: true },
       ],
       fertilizers: [
-        { id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true },
-        { id: '22', farm_id: '1', name: 'DAP', default_unit: 'kg', is_active: false },
+        {
+          id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',
+          totalQuantity: 100, usedQuantity: 0, remainingQuantity: 100, is_active: true,
+        },
+        {
+          id: '22', farm_id: '1', name: 'DAP', default_unit: 'kg',
+          totalQuantity: 0, usedQuantity: 0, remainingQuantity: 0, is_active: false,
+        },
       ],
       workers: [],
     };
@@ -44,6 +50,8 @@ describe('DailyEntryComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DailyEntryComponent);
+    const stockChanges: Array<{ fertilizerId: string; quantity: number }> = [];
+    fixture.componentInstance.stockConsumed.subscribe((items) => stockChanges.push(...items));
     fixture.componentRef.setInput('farmFertilizers', masterData.fertilizers);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -66,13 +74,22 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Urea');
     expect(fixture.nativeElement.querySelectorAll('.plot-toggle')[1].classList).toContain('disabled');
     expect(fixture.nativeElement.querySelectorAll('.plot-toggle input')[1].disabled).toBe(true);
-    expect(fixture.nativeElement.querySelectorAll('.fertilizer-select')[1].classList).toContain('disabled');
-    expect(fixture.nativeElement.querySelectorAll('.fertilizer-select input')[1].disabled).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-identity-choice')[1].classList).toContain('disabled');
+    expect(fixture.nativeElement.querySelectorAll('.fertilizer-identity-choice input')[1].disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('C2');
     fixture.componentRef.setInput('farmFertilizers', [
-      { id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg', is_active: true },
-      { id: '23', farm_id: '1', name: 'Potassium', default_unit: 'kg', is_active: true },
-      { id: '24', farm_id: '1', name: 'Calcium Ammonium Nitrate', default_unit: 'kg', is_active: false },
+      {
+        id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',
+        totalQuantity: 100, usedQuantity: 0, remainingQuantity: 100, is_active: true,
+      },
+      {
+        id: '23', farm_id: '1', name: 'Potassium', default_unit: 'kg',
+        totalQuantity: 0, usedQuantity: 0, remainingQuantity: 0, is_active: true,
+      },
+      {
+        id: '24', farm_id: '1', name: 'Calcium Ammonium Nitrate', default_unit: 'kg',
+        totalQuantity: 0, usedQuantity: 0, remainingQuantity: 0, is_active: false,
+      },
     ]);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -153,6 +170,12 @@ describe('DailyEntryComponent', () => {
     fertilizerControl.quantity.setValue(12.5);
     fixture.componentInstance['refreshFormState']();
     expect(fixture.componentInstance['canSave']()).toBe(true);
+    expect(fixture.componentInstance['stockPreview'](fertilizerControl)).toMatchObject({
+      chunkCount: 1,
+      totalQuantity: 12.5,
+      remainingAfter: 87.5,
+      exceeds: false,
+    });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
     await fixture.componentInstance['save']();
@@ -166,12 +189,26 @@ describe('DailyEntryComponent', () => {
     expect(fixture.componentInstance['plotSelection']()['12'].value).toBe(false);
     expect(fertilizerControl.selected.value).toBe(false);
     expect(fertilizerControl.quantity.value).toBe(0);
+    expect(stockChanges).toEqual([{ fertilizerId: '21', quantity: 12.5 }]);
+
+    fixture.componentInstance['plotSelection']()['12'].setValue(true);
+    fertilizerControl.selected.setValue(true);
+    fixture.componentInstance['onFertilizerChange']();
+    fertilizerControl.quantity.setValue(100.01);
+    fixture.componentInstance['refreshFormState']();
+    expect(fixture.componentInstance['canSave']()).toBe(false);
+    await fixture.componentInstance['save']();
+    expect(saveDailyEntries).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance['errorMessage']()).toContain('Urea needs 100.01 kg');
 
     fixture.componentRef.setInput('farmFertilizers', [{
       id: '22',
       farm_id: '1',
       name: 'DAP',
       default_unit: 'kg',
+      totalQuantity: 0,
+      usedQuantity: 0,
+      remainingQuantity: 0,
       is_active: true,
     }]);
     fixture.detectChanges();

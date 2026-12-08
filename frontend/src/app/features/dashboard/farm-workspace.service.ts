@@ -29,12 +29,12 @@ export interface WorkspaceMasterData {
 }
 
 interface FarmMasterDataResponse {
-  getFarmMasterData: {
+  getFarmMasterData?: {
     farm: Farm;
-    chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
-    fertilizers: Fertilizer[];
-    members: WorkspaceMasterData['members'];
-  };
+    chunks?: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }> | null;
+    fertilizers?: Fertilizer[] | null;
+    members?: WorkspaceMasterData['members'] | null;
+  } | null;
 }
 
 export interface PlantationInput {
@@ -61,11 +61,15 @@ export class FarmWorkspaceService {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
           chunks { id farm_id chunk_code is_active isDisabled }
-          fertilizers { id farm_id name default_unit is_active }
+          fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
           members { user_id name role is_active }
         }
       }
-    `, { farmId }, (fresh) => onRefresh?.(this.mapMasterData(fresh.getFarmMasterData)));
+    `, { farmId }, (fresh) => {
+      if (fresh.getFarmMasterData) {
+        onRefresh?.(this.mapMasterData(fresh.getFarmMasterData));
+      }
+    });
     return this.mapMasterData(result.getFarmMasterData);
   }
 
@@ -84,18 +88,24 @@ export class FarmWorkspaceService {
     return result.getChunkPlantations;
   }
 
-  private mapMasterData(masterData: FarmMasterDataResponse['getFarmMasterData']): WorkspaceMasterData {
+  private mapMasterData(
+    masterData: FarmMasterDataResponse['getFarmMasterData'],
+  ): WorkspaceMasterData {
+    if (!masterData) {
+      throw new Error('Farm master data was not returned.');
+    }
+
     return {
       farm: masterData.farm,
-      chunks: masterData.chunks.map((chunk) => ({
+      chunks: (masterData.chunks ?? []).map((chunk) => ({
         id: chunk.id,
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
       })),
-      fertilizers: masterData.fertilizers,
-      members: masterData.members,
+      fertilizers: masterData?.fertilizers ?? [],
+      members: masterData.members ?? [],
     };
   }
 
@@ -155,14 +165,36 @@ export class FarmWorkspaceService {
     return response.deleteChunkPlantation;
   }
 
-  async addFertilizer(farmId: string, name: string, defaultUnit: string): Promise<void> {
-    await this.graphql.request<{ addFertilizer: Fertilizer }>(`
-      mutation($farmId: ID!, $name: String!, $defaultUnit: String) {
-        addFertilizer(farmId: $farmId, name: $name, defaultUnit: $defaultUnit) {
-          id
+  async addFertilizer(
+    farmId: string,
+    name: string,
+    defaultUnit: string,
+    totalQuantity: number,
+  ): Promise<Fertilizer> {
+    const response = await this.graphql.request<{ createFertilizer: Fertilizer }>(`
+      mutation($farmId: ID!, $name: String!, $defaultUnit: String, $totalQuantity: Float) {
+        createFertilizer(
+          farmId: $farmId,
+          name: $name,
+          defaultUnit: $defaultUnit,
+          totalQuantity: $totalQuantity
+        ) {
+          id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active
         }
       }
-    `, { farmId, name, defaultUnit });
+    `, { farmId, name, defaultUnit, totalQuantity });
+    return response.createFertilizer;
+  }
+
+  async addFertilizerStock(fertilizerId: string, addedQuantity: number): Promise<Fertilizer> {
+    const response = await this.graphql.request<{ addFertilizerStock: Fertilizer }>(`
+      mutation($id: ID!, $addedQuantity: Float!) {
+        addFertilizerStock(id: $id, addedQuantity: $addedQuantity) {
+          id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active
+        }
+      }
+    `, { id: fertilizerId, addedQuantity });
+    return response.addFertilizerStock;
   }
 
   async setFertilizerActive(

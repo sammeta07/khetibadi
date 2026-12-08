@@ -8,6 +8,7 @@ import { ReportService } from '../reports/report.service';
 describe('FarmAnalyticsAvailabilityService', () => {
   async function createService(options: {
     workerActivity?: boolean;
+    fertilizers?: Array<{ totalQuantity: number }> | null;
     plantations?: Array<{
       chunk_id: string;
       plant_count: number;
@@ -25,6 +26,7 @@ describe('FarmAnalyticsAvailabilityService', () => {
     const workspaceService = {
       getMasterData: vi.fn().mockResolvedValue({
         chunks: [{ id: 'chunk-1', is_active: true, isDisabled: false }],
+        fertilizers: options.fertilizers,
       }),
       getPlantations: vi.fn().mockResolvedValue(options.plantations ?? []),
     };
@@ -84,5 +86,15 @@ describe('FarmAnalyticsAvailabilityService', () => {
     });
 
     await expect(service.refresh('24')).resolves.toBe(false);
+  });
+
+  it('handles an empty fertilizer array without marking an empty farm as chartable', async () => {
+    const { service } = await createService({ fertilizers: null });
+    await expect(service.refresh('24')).resolves.toBe(false);
+  });
+
+  it('recognizes tracked fertilizer stock as chartable data', async () => {
+    const stocked = await createService({ fertilizers: [{ totalQuantity: 50 }] });
+    await expect(stocked.service.refresh('25')).resolves.toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, ElementRef, inject, input, signal, untracked, ViewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, output, signal, untracked, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -34,6 +34,7 @@ type ChunkSortOrder = 'default' | 'asc' | 'desc';
 })
 export class DailyEntryComponent {
   @ViewChild('fertilizerSelectAll') private fertilizerSelectAll?: ElementRef<HTMLInputElement>;
+  readonly stockConsumed = output<Array<{ fertilizerId: string; quantity: number }>>();
   private readonly entryService = inject(DailyEntryService);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
@@ -102,7 +103,9 @@ export class DailyEntryComponent {
     const selectedFertilizers = this.selectableFertilizerControls().filter((control) => control.selected.value);
     return hasSelectedChunk &&
       selectedFertilizers.length > 0 &&
-      selectedFertilizers.every((control) => control.quantity.valid);
+      selectedFertilizers.every((control) =>
+        control.quantity.valid && !this.stockPreview(control)?.exceeds,
+      );
   });
 
   constructor() {
@@ -158,6 +161,16 @@ export class DailyEntryComponent {
       this.errorMessage.set('Select at least one fertilizer.');
       return;
     }
+    const overdrawn = fertilizerControls.find((control) =>
+      control.selected.value && this.stockPreview(control)?.exceeds,
+    );
+    if (overdrawn) {
+      const preview = this.stockPreview(overdrawn);
+      this.errorMessage.set(
+        `${overdrawn.fertilizer.name} needs ${this.formatStockQuantity(preview?.totalQuantity ?? 0)} ${overdrawn.fertilizer.default_unit}, but only ${this.formatStockQuantity(overdrawn.fertilizer.remainingQuantity)} ${overdrawn.fertilizer.default_unit} remains. Restock or reduce the quantity.`,
+      );
+      return;
+    }
 
     this.busy.set(true);
     this.syncFertilizerQuantityDisabledState();
@@ -177,6 +190,10 @@ export class DailyEntryComponent {
         control.quantity.reset(0);
       }
       this.formRevision.update((revision) => revision + 1);
+      this.stockConsumed.emit(items.map((item) => ({
+        fertilizerId: item.fertilizerId,
+        quantity: item.quantity * chunkIds.length,
+      })));
       this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this entry.');
@@ -236,6 +253,57 @@ export class DailyEntryComponent {
 
   protected refreshFormState(): void {
     this.formRevision.update((revision) => revision + 1);
+  }
+
+  protected selectedChunkCount(): number {
+    this.formRevision();
+    const selection = this.plotSelection();
+    return this.selectablePlots().filter((plot) => selection[plot.id]?.value).length;
+  }
+
+  protected stockPreview(control: FertilizerControl): {
+    chunkCount: number;
+    quantityPerChunk: number;
+    totalQuantity: number;
+    remainingAfter: number | null;
+    exceeds: boolean;
+  } | null {
+    this.formRevision();
+    if (!control.selected.value) {
+      return null;
+    }
+    const chunkCount = this.selectedChunkCount();
+    const quantityPerChunk = Number(control.quantity.value);
+    if (chunkCount === 0 || !Number.isFinite(quantityPerChunk) || quantityPerChunk <= 0) {
+      return null;
+    }
+    const totalQuantity = quantityPerChunk * chunkCount;
+    const stockTracked = control.fertilizer.totalQuantity > 0;
+    return {
+      chunkCount,
+      quantityPerChunk,
+      totalQuantity,
+      remainingAfter: stockTracked
+        ? Math.max(0, control.fertilizer.remainingQuantity - totalQuantity)
+        : null,
+      exceeds: stockTracked && totalQuantity > control.fertilizer.remainingQuantity + 1e-8,
+    };
+  }
+
+  protected stockLevelClass(fertilizer: Fertilizer): string {
+    if (fertilizer.totalQuantity <= 0) {
+      return 'stock-untracked';
+    }
+    if (fertilizer.remainingQuantity <= 0) {
+      return 'stock-empty';
+    }
+    return fertilizer.remainingQuantity / fertilizer.totalQuantity < 0.2
+      ? 'stock-low'
+      : 'stock-healthy';
+  }
+
+  protected formatStockQuantity(value: number): string {
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value);
   }
 
   protected formatEntryDate(value: string): string {

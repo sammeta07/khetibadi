@@ -120,7 +120,10 @@
         <app-skeleton-loader variant="daily" />
       </section>
     } @else {
-      <app-daily-entry [farmFertilizers]="fertilizers()" />
+      <app-daily-entry
+        [farmFertilizers]="fertilizers()"
+        (stockConsumed)="applyStockConsumption($event)"
+      />
     }
   }
 
@@ -253,6 +256,18 @@
                 <option value="bag">bag</option>
               </select>
             </label>
+            <label>
+              Initial Qty
+              <input
+                type="number"
+                min="0"
+                max="9999999999.99"
+                step="0.01"
+                [value]="fertilizerInitialQuantity()"
+                (input)="fertilizerInitialQuantity.set(inputValue($event))"
+                placeholder="0"
+              />
+            </label>
             <button
               class="workspace-button primary-button"
               type="submit"
@@ -271,19 +286,63 @@
                   <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
                   <span class="fertilizer-name">{{ fertilizer.name | smartTitleCase }}</span>
                   <span class="fertilizer-unit">{{ fertilizer.default_unit }}</span>
+                  <span
+                    class="fertilizer-stock-badge"
+                    [attr.title]="'Remaining / total fertilizer stock'"
+                  >
+                    {{ formatStockQuantity(fertilizer.remainingQuantity) }} /
+                    {{ formatStockQuantity(fertilizer.totalQuantity) }} {{ fertilizer.default_unit }}
+                  </span>
                 </span>
                 @if (role() === 'SUPERVISOR') {
-                  <label class="chunk-enable-toggle fertilizer-toggle" [attr.title]="fertilizer.is_active ? 'Disable fertilizer' : 'Enable fertilizer'">
-                    <input
-                      type="checkbox"
-                      [attr.aria-label]="'Enable ' + fertilizer.name"
-                      [checked]="fertilizer.is_active"
-                      [disabled]="fertilizerStatusChangingIds().has(fertilizer.id)"
-                      (change)="setFertilizerActiveFromCheckbox(fertilizer, $event)"
-                    />
-                  </label>
+                  <span class="fertilizer-actions">
+                    @if (fertilizerRestockEditorId() !== fertilizer.id) {
+                      <button
+                        class="fertilizer-stock-button"
+                        type="button"
+                        [disabled]="fertilizerStockChangingIds().has(fertilizer.id)"
+                        (click)="openFertilizerRestock(fertilizer)"
+                      >+ Stock</button>
+                    }
+                    <label class="chunk-enable-toggle fertilizer-toggle" [attr.title]="fertilizer.is_active ? 'Disable fertilizer' : 'Enable fertilizer'">
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'Enable ' + fertilizer.name"
+                        [checked]="fertilizer.is_active"
+                        [disabled]="fertilizerStatusChangingIds().has(fertilizer.id)"
+                        (change)="setFertilizerActiveFromCheckbox(fertilizer, $event)"
+                      />
+                    </label>
+                  </span>
                 }
               </div>
+              @if (fertilizerRestockEditorId() === fertilizer.id) {
+                <form class="fertilizer-restock-form" (submit)="addFertilizerStock(fertilizer, $event)">
+                  <label>
+                    Add stock ({{ fertilizer.default_unit }})
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="9999999999.99"
+                      step="0.01"
+                      [value]="fertilizerRestockQuantity()"
+                      (input)="fertilizerRestockQuantity.set(inputValue($event))"
+                      required
+                    />
+                  </label>
+                  <button
+                    class="fertilizer-stock-button"
+                    type="submit"
+                    [disabled]="fertilizerStockChangingIds().has(fertilizer.id)"
+                  >{{ fertilizerStockChangingIds().has(fertilizer.id) ? 'Saving…' : 'Add' }}</button>
+                  <button
+                    class="fertilizer-stock-cancel"
+                    type="button"
+                    [disabled]="fertilizerStockChangingIds().has(fertilizer.id)"
+                    (click)="cancelFertilizerRestock()"
+                  >Cancel</button>
+                </form>
+              }
             }
           </div>
         } @else {

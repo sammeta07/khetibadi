@@ -241,6 +241,49 @@
       <article class="analytics-card">
         <header class="chart-heading">
           <div>
+            <h3>Fertilizer Stock &amp; Remaining Inventory</h3>
+            <p>Recorded stock compared with total chunk-wise consumption</p>
+          </div>
+        </header>
+        @if (fertilizerInventory().length) {
+          <div class="fertilizer-inventory-list">
+            @for (item of fertilizerInventory(); track item.id) {
+              <article
+                class="fertilizer-inventory-row"
+                [class.stock-low]="item.lowStock"
+              >
+                <header class="fertilizer-inventory-heading">
+                  <strong>{{ item.name }} • {{ item.unit }}</strong>
+                  <span>{{ item.remainingPercent }}% left</span>
+                </header>
+                <div
+                  class="fertilizer-inventory-bar"
+                  role="img"
+                  [attr.aria-label]="item.name + ': ' + item.usedPercent + '% used, ' + item.remainingPercent + '% remaining'"
+                >
+                  <span class="inventory-used" [style.width.%]="item.usedPercent"></span>
+                  <span
+                    class="inventory-remaining"
+                    [class.inventory-low]="item.lowStock"
+                    [style.width.%]="item.remainingPercent"
+                  ></span>
+                </div>
+                <div class="fertilizer-inventory-summary">
+                  <span>Remaining: <strong>{{ formatQuantity(item.remaining) }} {{ item.unit }}</strong></span>
+                  <span>Used: <strong>{{ formatQuantity(item.used) }} {{ item.unit }}</strong></span>
+                  <span>Total: <strong>{{ formatQuantity(item.total) }} {{ item.unit }}</strong></span>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="chart-empty compact-empty">No fertilizer stock recorded for this farm.</div>
+        }
+      </article>
+
+      <article class="analytics-card">
+        <header class="chart-heading">
+          <div>
             <h3>Crop Selling Rates</h3>
             <p>Average selling rate per kg (details on hover)</p>
           </div>

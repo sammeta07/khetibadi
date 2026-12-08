@@ -71,7 +71,7 @@ export class FarmSetupService {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location total_area }
           chunks { id farm_id chunk_code is_active isDisabled }
-          fertilizers { id farm_id name default_unit is_active }
+          fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
           members { user_id name email role is_active }
         }
       }`,

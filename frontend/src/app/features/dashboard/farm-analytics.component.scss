@@ -437,6 +437,88 @@
   }
 }
 
+.fertilizer-inventory-list {
+  display: grid;
+  gap: 7px;
+}
+
+.fertilizer-inventory-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: #f8fafc;
+
+  &.stock-low {
+    border-color: #f5d6a5;
+    background: #fffbeb;
+  }
+}
+
+.fertilizer-inventory-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  strong {
+    min-width: 0;
+    color: #173a2a;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    flex: 0 0 auto;
+    color: #1b5e20;
+    font-size: 10px;
+    font-weight: 800;
+  }
+}
+
+.fertilizer-inventory-row.stock-low .fertilizer-inventory-heading span {
+  color: #b45309;
+}
+
+.fertilizer-inventory-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+
+  .inventory-used {
+    height: 100%;
+    background: #2e7d32;
+  }
+
+  .inventory-remaining {
+    height: 100%;
+    background: #a5d6a7;
+  }
+
+  .inventory-remaining.inventory-low {
+    background: #f59e0b;
+  }
+}
+
+.fertilizer-inventory-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  color: #64748b;
+  font-size: 10px;
+
+  strong {
+    color: #334155;
+    font-weight: 700;
+  }
+}
+
 @media (min-width: 768px) {
   .analytics-view {
     gap: 14px;

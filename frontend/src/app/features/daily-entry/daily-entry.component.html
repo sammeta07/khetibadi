@@ -138,19 +138,47 @@
                     [class.selected]="control.selected.value"
                     [class.disabled]="!control.fertilizer.is_active"
                   >
-                    <label
-                      class="fertilizer-select"
-                      [class.disabled]="!control.fertilizer.is_active"
-                      [attr.aria-disabled]="!control.fertilizer.is_active"
-                    >
-                      <input
-                        type="checkbox"
-                        [formControl]="control.selected"
-                        (change)="onFertilizerChange()"
-                      />
-                      <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
-                      <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
-                    </label>
+                    <div class="fertilizer-select">
+                      <label
+                        class="fertilizer-identity-choice"
+                        [class.disabled]="!control.fertilizer.is_active"
+                        [attr.aria-disabled]="!control.fertilizer.is_active"
+                      >
+                        <input
+                          type="checkbox"
+                          [formControl]="control.selected"
+                          (change)="onFertilizerChange()"
+                        />
+                        <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
+                        <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
+                      </label>
+                      <div class="fertilizer-stock-details">
+                        <span
+                          class="fertilizer-stock-pill"
+                          [ngClass]="stockLevelClass(control.fertilizer)"
+                        >
+                          Remaining: {{ formatStockQuantity(control.fertilizer.remainingQuantity) }} /
+                          {{ formatStockQuantity(control.fertilizer.totalQuantity) }} {{ control.fertilizer.default_unit }}
+                        </span>
+                        @if (stockPreview(control); as preview) {
+                          <span class="fertilizer-usage-preview" [class.exceeds-stock]="preview.exceeds">
+                            Total: {{ formatStockQuantity(preview.totalQuantity) }} {{ control.fertilizer.default_unit }}
+                            ({{ preview.chunkCount }} {{ preview.chunkCount === 1 ? 'chunk' : 'chunks' }} ×
+                            {{ formatStockQuantity(preview.quantityPerChunk) }} {{ control.fertilizer.default_unit }})
+                            @if (preview.remainingAfter !== null) {
+                              • Left: {{ formatStockQuantity(preview.remainingAfter) }} {{ control.fertilizer.default_unit }}
+                            } @else {
+                              • Stock not tracked
+                            }
+                          </span>
+                          @if (preview.exceeds) {
+                            <span class="fertilizer-stock-warning" role="alert">
+                              Insufficient stock. Restock or reduce the quantity.
+                            </span>
+                          }
+                        }
+                      </div>
+                    </div>
                     <label class="fertilizer-quantity">
                       <input
                         type="number"
