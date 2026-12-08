@@ -29,6 +29,33 @@ interface StockBatchGroup {
   batches: HarvestBatch[];
 }
 
+type DispatchDisplayStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
+
+interface DispatchRecordView {
+  record: ExportDispatch;
+  id: string;
+  dispatchDate: string;
+  status: DispatchDisplayStatus;
+  boxes: number;
+  weightKg: number;
+  totalAmount: number;
+  receivedAmount: number;
+  dueAmount: number;
+}
+
+interface CompanyDispatchGroup {
+  key: string;
+  companyName: string;
+  contactSummary: string;
+  totalBoxes: number;
+  totalKg: number;
+  totalAmount: number;
+  totalReceived: number;
+  totalDue: number;
+  dispatchCount: number;
+  dispatches: DispatchRecordView[];
+}
+
 type DispatchItemForm = FormGroup<{
   stockGroupKey: FormControl<string>;
   boxesSold: FormControl<number>;
@@ -69,6 +96,57 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly batches = signal<HarvestBatch[]>([]);
   protected readonly availableStockGroups = signal<GroupedStockItem[]>([]);
   protected readonly dispatches = signal<ExportDispatch[]>([]);
+  protected readonly companyDispatchGroups = computed<CompanyDispatchGroup[]>(() => {
+    const groups = new Map<string, CompanyDispatchGroup>();
+    const newestFirst = [...this.dispatches()].sort((left, right) =>
+      right.dispatch_date.localeCompare(left.dispatch_date) ||
+      right.created_at.localeCompare(left.created_at) ||
+      right.id.localeCompare(left.id),
+    );
+
+    for (const dispatch of newestFirst) {
+      const key = dispatch.company_name.trim().toLowerCase();
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          companyName: dispatch.company_name.trim(),
+          contactSummary: this.contactSummary(dispatch),
+          totalBoxes: 0,
+          totalKg: 0,
+          totalAmount: 0,
+          totalReceived: 0,
+          totalDue: 0,
+          dispatchCount: 0,
+          dispatches: [],
+        };
+        groups.set(key, group);
+      }
+
+      const dueAmount = Math.max(0, dispatch.total_amount - dispatch.amount_received);
+      group.totalBoxes += dispatch.total_boxes;
+      group.totalKg += dispatch.total_weight_kg;
+      group.totalAmount += dispatch.total_amount;
+      group.totalReceived += dispatch.amount_received;
+      group.totalDue += dueAmount;
+      group.dispatches.push({
+        record: dispatch,
+        id: dispatch.id,
+        dispatchDate: dispatch.dispatch_date,
+        status: dispatch.payment_status === 'PENDING' ? 'UNPAID' : dispatch.payment_status,
+        boxes: dispatch.total_boxes,
+        weightKg: dispatch.total_weight_kg,
+        totalAmount: dispatch.total_amount,
+        receivedAmount: dispatch.amount_received,
+        dueAmount,
+      });
+    }
+
+    return [...groups.values()].map((group) => ({
+      ...group,
+      dispatchCount: group.dispatches.length,
+    }));
+  });
   protected readonly expandedStockGroups = signal<Set<string>>(new Set());
   protected readonly stockGroups = computed(() => {
     const groups = new Map<string, StockBatchGroup>();
@@ -723,6 +801,14 @@ export class ExportDispatchComponent implements OnInit {
 
   protected formatWeight(weight: number): string {
     return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(weight);
+  }
+
+  private contactSummary(dispatch: ExportDispatch): string {
+    return [
+      dispatch.contact_person.trim(),
+      dispatch.contact_mobile?.trim(),
+      dispatch.location.trim(),
+    ].filter((value): value is string => Boolean(value)).join(' • ');
   }
 
   private resetBuyerForm(): void {

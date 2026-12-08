@@ -560,6 +560,118 @@ describe('ExportDispatchComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Other Produce West');
   });
 
+  it('groups dispatches by normalized buyer name while preserving individual records', async () => {
+    const exportService = {
+      getHarvestBatches: vi.fn().mockResolvedValue([]),
+      getGroupedAvailableStock: vi.fn().mockResolvedValue([]),
+      getExportDispatches: vi.fn().mockResolvedValue([]),
+      getDispatchBuyers: vi.fn().mockResolvedValue([]),
+      createDispatchBuyer: vi.fn(),
+      updateDispatchBuyer: vi.fn(),
+      createHarvestBatch: vi.fn(),
+      createExportDispatch: vi.fn(),
+      updateDispatchPayment: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [ExportDispatchComponent],
+      providers: [
+        { provide: ExportDispatchService, useValue: exportService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDispatchComponent);
+    fixture.componentRef.setInput('farmId', '1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+
+    const component = fixture.componentInstance;
+    const makeDispatch = (
+      overrides: Partial<ExportDispatch>,
+    ): ExportDispatch => ({
+      id: 'dispatch-default',
+      farm_id: '1',
+      buyer_id: null,
+      dispatch_date: '2026-12-06',
+      company_name: 'Lulu Mall And Fruits',
+      location: 'Durg',
+      contact_person: 'Ganesh Gupta',
+      contact_mobile: '457896895',
+      total_boxes: 1,
+      total_weight_kg: 12,
+      total_amount: 660,
+      amount_received: 600,
+      payment_status: 'PARTIAL',
+      notes: null,
+      created_by: '2',
+      created_at: '2026-12-06T10:00:00Z',
+      items: [{
+        id: 'item-default',
+        dispatch_id: 'dispatch-default',
+        harvest_batch_id: null,
+        chunk_id: null,
+        crop_name: 'Sitafal',
+        grade_name: 'Grade B',
+        boxes_sold: 1,
+        weight_kg: 12,
+        rate_per_kg: 55,
+        line_amount: 660,
+        chunk_code: null,
+      }],
+      ...overrides,
+    });
+    component['dispatches'].set([
+      makeDispatch({
+        id: 'older',
+        dispatch_date: '2026-12-05',
+        created_at: '2026-12-05T10:00:00Z',
+        company_name: ' lulu mall and fruits ',
+        total_boxes: 3,
+        total_weight_kg: 8,
+        total_amount: 360,
+        amount_received: 360,
+        payment_status: 'PAID',
+        contact_person: 'Older Contact',
+        contact_mobile: null,
+      }),
+      makeDispatch({
+        id: 'newer',
+        dispatch_date: '2026-12-07',
+        created_at: '2026-12-07T10:00:00Z',
+      }),
+      makeDispatch({
+        id: 'other-company',
+        company_name: 'Other Produce',
+        dispatch_date: '2026-12-04',
+      }),
+    ]);
+    component['selectTab']('dispatches');
+    fixture.detectChanges();
+
+    const groups = component['companyDispatchGroups']();
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({
+      companyName: 'Lulu Mall And Fruits',
+      contactSummary: 'Ganesh Gupta • 457896895 • Durg',
+      totalBoxes: 4,
+      totalKg: 20,
+      totalAmount: 1020,
+      totalReceived: 960,
+      totalDue: 60,
+      dispatchCount: 2,
+    });
+    expect(groups[0].dispatches.map((dispatch) => dispatch.id)).toEqual(['newer', 'older']);
+    expect(groups[0].dispatches.map((dispatch) => dispatch.status)).toEqual(['PARTIAL', 'PAID']);
+
+    const companyCards = [...fixture.nativeElement.querySelectorAll('.company-dispatch-card')] as HTMLElement[];
+    expect(companyCards).toHaveLength(2);
+    expect(companyCards[0].querySelectorAll('.dispatch-subcard')).toHaveLength(2);
+    expect(companyCards[0].textContent).toContain('Ganesh Gupta • 457896895 • Durg');
+    expect(companyCards[0].textContent).toContain('Sitafal • Grade B • 1 Boxes (12 kg) @ ₹55.00/kg');
+    expect(companyCards[0].querySelectorAll('.payment-open')).toHaveLength(1);
+  });
+
   it('hides export mutations and blocks their handlers in read-only mode', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),

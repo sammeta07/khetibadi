@@ -228,17 +228,7 @@
   padding-right: 2px;
 }
 
-.dispatch-card {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  margin-left: 0;
-  margin-right: 0;
-  overflow: hidden;
-}
-
-.stock-card,
-.dispatch-card {
+.stock-card {
   min-width: 0;
   border: 1px solid #d1e2d5;
   border-radius: 9px;
@@ -378,28 +368,24 @@
   min-width: 0;
 }
 
-.stock-description h3,
-.dispatch-card h3 {
+.stock-description h3 {
   margin: 0;
   color: #1b3b2b;
   font-size: 0.76rem;
   font-weight: 700;
 }
 
-.stock-description h3 span,
-.dispatch-card h3 span {
+.stock-description h3 span {
   color: #94a3a0;
 }
 
-.stock-description p,
-.dispatch-card-heading p {
+.stock-description p {
   margin: 3px 0 0;
   color: #64756a;
   font-size: 0.66rem;
 }
 
-.stock-card time,
-.dispatch-card time {
+.stock-card time {
   flex: 0 0 auto;
   color: #64756a;
   font-size: 0.64rem;
@@ -412,14 +398,112 @@
   color: #64748b;
 }
 
-.dispatch-card {
+.company-dispatch-card {
+  box-sizing: border-box;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   min-width: 0;
-  gap: 6px;
+  border: 1px solid #d9e4dc;
+  border-radius: 10px;
   padding: 8px 10px;
-  overflow: visible;
+  background: #ffffff;
+}
+
+.company-dispatch-header {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.company-dispatch-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.company-dispatch-name-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.company-dispatch-name-row h3 {
+  min-width: 0;
+  margin: 0;
+  color: #173a2a;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.dispatch-count-pill {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 3px 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.company-contact-summary {
+  margin: 3px 0 0;
+  color: #475569;
+  font-size: 11.5px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.company-financial-summary {
+  flex: 0 0 auto;
+  display: grid;
+  max-width: 48%;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+
+.company-financial-summary > strong {
+  color: #15803d;
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.company-financial-summary > small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #64756a;
+  font-size: 0.61rem;
+  white-space: nowrap;
+}
+
+.company-dispatch-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dispatch-subcard {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid #e2ebe4;
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: #f8fbf9;
 }
 
 .dispatch-list {
@@ -432,17 +516,7 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.dispatch-company-name {
-  width: 100%;
-  color: #173a2a !important;
-  font-size: 0.84rem !important;
-  font-weight: 800 !important;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.dispatch-meta-row,
+.dispatch-subrow,
 .dispatch-meta-info {
   display: flex;
   min-width: 0;
@@ -451,7 +525,7 @@
   gap: 6px;
 }
 
-.dispatch-meta-row {
+.dispatch-subrow-header {
   justify-content: space-between;
 }
 
@@ -459,7 +533,9 @@
   flex: 1 1 auto;
 }
 
-.dispatch-card time {
+.dispatch-subcard time {
+  flex: 0 0 auto;
+  color: #64756a;
   border-radius: 999px;
   padding: 3px 6px;
   background: #f3f7f4;
@@ -491,47 +567,26 @@
   color: #b91c1c;
 }
 
-.dispatch-summary-row {
-  display: flex;
+.dispatch-subrow-summary {
   min-width: 0;
-  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 6px 8px;
 }
 
-.dispatch-contact-row {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  color: #475569;
-  font-size: 0.72rem;
-}
-
-.dispatch-contact-row > span {
-  overflow-wrap: anywhere;
-}
-
-.dispatch-contact-row .dispatch-mobile {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 .dispatch-quantity-summary {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
   color: #1e293b;
   font-size: 0.72rem;
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dispatch-financial-summary {
   flex: 0 1 auto;
   display: grid;
   min-width: 0;
-  max-width: 100%;
+  max-width: 65%;
   margin-left: auto;
   justify-items: end;
   gap: 2px;
