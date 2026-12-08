@@ -102,7 +102,7 @@ export class DashboardService {
 
   async createFarm(input: RegisterFarmInput): Promise<Farm> {
     const result = await this.graphql.request<{ createFarm: Farm }>(`
-      mutation($farmName: String!, $location: String, $totalArea: Float) {
+      mutation($farmName: String!, $location: String!, $totalArea: Float!) {
         createFarm(farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }
@@ -114,7 +114,7 @@ export class DashboardService {
 
   async updateFarm(farmId: string, input: RegisterFarmInput): Promise<Farm> {
     const result = await this.graphql.request<{ updateFarm: Farm }>(`
-      mutation($farmId: ID!, $farmName: String!, $location: String, $totalArea: Float) {
+      mutation($farmId: ID!, $farmName: String!, $location: String!, $totalArea: Float!) {
         updateFarm(farmId: $farmId, farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }

@@ -75,6 +75,21 @@
   font-weight: 700;
 }
 
+.required-marker,
+.field-error {
+  color: #b42318;
+}
+
+.required-marker {
+  font-size: 0.78em;
+}
+
+.field-error {
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
 .setup-panel .field-input {
   width: 100%;
   height: 40px;

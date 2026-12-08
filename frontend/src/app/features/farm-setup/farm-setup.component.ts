@@ -34,9 +34,9 @@ export class FarmSetupComponent implements OnInit {
   private user: AppUser | null = null;
 
   protected readonly farmForm = this.fb.group({
-    farmName: ['', [Validators.required, Validators.maxLength(150)]],
-    location: ['', Validators.maxLength(150)],
-    totalArea: [null as number | null, [Validators.min(0)]],
+    farmName: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
+    location: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
+    totalArea: [null as number | null, [Validators.required, Validators.min(0.01)]],
   });
   protected readonly fertilizerForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -82,17 +82,18 @@ export class FarmSetupComponent implements OnInit {
 
   protected async registerFarm(): Promise<void> {
     this.clearMessages();
-    if (this.farmForm.invalid) {
+    const value = this.farmForm.getRawValue();
+    const totalArea = value.totalArea;
+    if (this.farmForm.invalid || totalArea === null) {
       this.farmForm.markAllAsTouched();
       return;
     }
     this.busy = true;
     try {
-      const value = this.farmForm.getRawValue();
       const result = await this.setupService.createFarm({
         farmName: value.farmName.trim(),
-        location: value.location.trim() || null,
-        totalArea: value.totalArea,
+        location: value.location.trim(),
+        totalArea,
       });
       this.farm = result;
       this.farmForm.controls.farmName.reset('');

@@ -17,7 +17,7 @@ export class FarmSetupService {
 
   async createFarm(input: RegisterFarmInput): Promise<RegisterFarmResponse['createFarm']> {
     const result = await this.graphql.request<RegisterFarmResponse>(
-      `mutation($farmName: String!, $location: String, $totalArea: Float) {
+      `mutation($farmName: String!, $location: String!, $totalArea: Float!) {
         createFarm(farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }

@@ -7,8 +7,8 @@ export interface FertilizerDraft {
 
 export interface RegisterFarmInput {
   farmName: string;
-  location: string | null;
-  totalArea: number | null;
+  location: string;
+  totalArea: number;
 }
 
 export interface RegisterFarmResult {

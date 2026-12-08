@@ -10,15 +10,14 @@ export const farmCreateResolvers = {
     createFarm: async (_, { farmName, location, totalArea }, context) => {
       const owner = requireAuth(context);
       const normalizedName = requiredText(normalizeLower(farmName), 'Farm name', 150);
-      const normalizedLocation = normalizeLower(location);
-      const farmLocation = normalizedLocation == null || normalizedLocation === ''
-        ? null
-        : requiredText(normalizedLocation, 'Location', 150);
+      const farmLocation = requiredText(normalizeLower(location), 'Location', 150);
       if (
-        totalArea != null &&
-        (!Number.isFinite(totalArea) || totalArea < 0 || totalArea > 9999999999.99)
+        totalArea == null ||
+        !Number.isFinite(totalArea) ||
+        totalArea <= 0 ||
+        totalArea > 9999999999.99
       ) {
-        throw fail('Total area must be a non-negative number within the supported range.');
+        throw fail('Total area must be greater than zero and within the supported range.');
       }
 
       return withTransaction(async (client) => {
@@ -44,27 +43,24 @@ export const farmCreateResolvers = {
       const id = positiveId(args.farmId, 'Farm ID');
       requireFarmOwner(context, id);
       const farmName = requiredText(normalizeLower(args.farmName), 'Farm name', 150);
-      const hasLocation = Object.prototype.hasOwnProperty.call(args, 'location');
-      const hasTotalArea = Object.prototype.hasOwnProperty.call(args, 'totalArea');
-      const normalizedLocation = normalizeLower(args.location);
-      const location = !hasLocation || normalizedLocation == null || normalizedLocation === ''
-        ? null
-        : requiredText(normalizedLocation, 'Location', 150);
-      const totalArea = hasTotalArea ? args.totalArea : null;
+      const location = requiredText(normalizeLower(args.location), 'Location', 150);
+      const totalArea = args.totalArea;
       if (
-        totalArea != null &&
-        (!Number.isFinite(totalArea) || totalArea < 0 || totalArea > 9999999999.99)
+        totalArea == null ||
+        !Number.isFinite(totalArea) ||
+        totalArea <= 0 ||
+        totalArea > 9999999999.99
       ) {
-        throw fail('Total area must be a non-negative number within the supported range.');
+        throw fail('Total area must be greater than zero and within the supported range.');
       }
       const result = await pool.query(
         `UPDATE farms
          SET farm_name = $2,
-             location = CASE WHEN $3::boolean THEN $4 ELSE location END,
-             total_area = CASE WHEN $5::boolean THEN $6 ELSE total_area END
+             location = $3,
+             total_area = $4
          WHERE id = $1
          RETURNING id, owner_id, farm_name, location, total_area::float8 AS total_area`,
-        [id, farmName, hasLocation, location, hasTotalArea, totalArea],
+        [id, farmName, location, totalArea],
       );
       if (!result.rows[0]) {
         throw fail('Farm was not found.', 'NOT_FOUND');

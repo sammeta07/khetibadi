@@ -17,40 +17,66 @@
   @if (!farm) {
     <form class="form-stack setup-scroll-area" [formGroup]="farmForm" (ngSubmit)="registerFarm()">
       <label class="field-label">
-        <span>Farm name</span>
+        <span>Farm name <small class="required-marker" aria-hidden="true">*</small></span>
         <input
           class="field-input"
           formControlName="farmName"
           appNormalizeText
           maxlength="150"
+          required
           placeholder="e.g. Sharma Ji Ka Khet"
+          [attr.aria-invalid]="farmForm.controls.farmName.touched && farmForm.controls.farmName.invalid"
+          [attr.aria-describedby]="farmForm.controls.farmName.touched && farmForm.controls.farmName.invalid ? 'setup-farm-name-error' : null"
         />
+        @if (farmForm.controls.farmName.touched && farmForm.controls.farmName.invalid) {
+          <small id="setup-farm-name-error" class="field-error" role="alert">
+            {{ farmForm.controls.farmName.hasError('maxlength') ? 'Farm name must be 150 characters or fewer.' : 'Farm name is required.' }}
+          </small>
+        }
       </label>
       <div class="field-grid-2">
         <label class="field-label">
-          <span>Location <small class="optional-label">(optional)</small></span>
+          <span>Location <small class="required-marker" aria-hidden="true">*</small></span>
           <input
             class="field-input"
             formControlName="location"
             appNormalizeText
             maxlength="150"
+            required
             placeholder="Village / City"
+            [attr.aria-invalid]="farmForm.controls.location.touched && farmForm.controls.location.invalid"
+            [attr.aria-describedby]="farmForm.controls.location.touched && farmForm.controls.location.invalid ? 'setup-farm-location-error' : null"
           />
+          @if (farmForm.controls.location.touched && farmForm.controls.location.invalid) {
+            <small id="setup-farm-location-error" class="field-error" role="alert">
+              {{ farmForm.controls.location.hasError('maxlength') ? 'Location must be 150 characters or fewer.' : 'Location is required.' }}
+            </small>
+          }
         </label>
         <label class="field-label">
-          <span>Total area <small class="optional-label">(optional)</small></span>
+          <span>Total area (acres) <small class="required-marker" aria-hidden="true">*</small></span>
           <input
             class="field-input"
             formControlName="totalArea"
             appDigitsOnly
-            type="text"
-            inputmode="numeric"
-            placeholder="Acres / Bigha"
+            [allowDecimal]="true"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            placeholder="5"
+            [attr.aria-invalid]="farmForm.controls.totalArea.touched && farmForm.controls.totalArea.invalid"
+            [attr.aria-describedby]="farmForm.controls.totalArea.touched && farmForm.controls.totalArea.invalid ? 'setup-farm-area-error' : null"
           />
+          @if (farmForm.controls.totalArea.touched && farmForm.controls.totalArea.invalid) {
+            <small id="setup-farm-area-error" class="field-error" role="alert">
+              Enter a valid area greater than 0.
+            </small>
+          }
         </label>
       </div>
       <div class="setup-footer">
-        <button class="button button-primary button-wide" type="submit" [disabled]="busy">
+        <button class="button button-primary button-wide" type="submit" [disabled]="busy || farmForm.invalid">
           {{ busy ? 'Registering…' : 'Register Farm' }}
         </button>
       </div>
