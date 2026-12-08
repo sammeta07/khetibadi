@@ -35,14 +35,6 @@
             Date
             <input type="date" [value]="selectedDate()" [disabled]="attendanceLoading() || markAllSaving()" (change)="changeDate($event)" />
           </label>
-          @if (!readOnly) {
-            <button
-              class="workers-primary-button mark-all-button"
-              type="button"
-              [disabled]="attendanceLoading() || markAllSaving() || !activeWorkers().length"
-              (click)="markAllPresent()"
-            >{{ markAllSaving() ? 'Marking…' : 'Mark All P' }}</button>
-          }
         </div>
 
         @if (activeWorkers().length) {
@@ -50,29 +42,62 @@
             @for (worker of activeWorkers(); track worker.id) {
               <article class="worker-row attendance-row">
                 <div class="worker-row-main">
-                  <div class="worker-name-line">
+                  <div class="worker-name-line attendance-name-line">
                     <strong>{{ worker.name | smartTitleCase }}</strong>
                     <span class="cycle-badge">{{ worker.paymentCycle }}</span>
+                    <small class="attendance-base-rate">Base: {{ formatMoney(worker.dailyWage) }}/day</small>
                   </div>
                   @if (readOnly) {
-                    <small class="attendance-rate-readonly">{{ formatMoney(attendanceRateForDisplay(worker)) }}/day</small>
+                    <div class="attendance-rate-readonly">{{ formatMoney(attendanceRateForDisplay(worker)) }}/day</div>
                   } @else {
-                    <label class="attendance-rate-field">
-                      <span>₹</span>
-                      <input
-                        type="text"
-                        inputmode="numeric"
-                        pattern="[0-9]*"
-                        appDigitsOnly
-                        [attr.aria-label]="'Daily wage for ' + worker.name"
-                        [value]="attendanceRateInputValue(worker)"
-                        [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
-                        (input)="onAttendanceRateInput(worker, $event)"
-                        (blur)="onAttendanceRateBlur(worker)"
-                        (keydown.enter)="onAttendanceRateBlur(worker)"
-                      />
-                      <span>/day</span>
-                    </label>
+                    <div class="attendance-rate-row">
+                      <label class="attendance-rate-field">
+                        <span>₹</span>
+                        <input
+                          #rateInput
+                          type="text"
+                          inputmode="numeric"
+                          pattern="[0-9]*"
+                          appDigitsOnly
+                          [attr.aria-label]="'Override daily wage for ' + worker.name"
+                          [value]="attendanceRateInputValue(worker)"
+                          [disabled]="!isEditingWage(worker.id) || attendanceLoading() || attendanceSavingIds().has(worker.id)"
+                          (input)="onAttendanceRateInput(worker, $event)"
+                          (keydown.enter)="saveAttendanceRate(worker, rateInput)"
+                          (keydown.escape)="cancelAttendanceRateEdit(worker, rateInput)"
+                        />
+                        <span>/day</span>
+                      </label>
+                      <div class="attendance-rate-actions">
+                        @if (isEditingWage(worker.id)) {
+                          <button
+                            class="attendance-rate-icon save-rate"
+                            type="button"
+                            [attr.aria-label]="'Save wage override for ' + worker.name"
+                            title="Save wage override"
+                            [disabled]="attendanceSavingIds().has(worker.id)"
+                            (click)="saveAttendanceRate(worker, rateInput)"
+                          >✓</button>
+                          <button
+                            class="attendance-rate-icon cancel-rate"
+                            type="button"
+                            [attr.aria-label]="'Cancel wage edit for ' + worker.name"
+                            title="Cancel wage edit"
+                            [disabled]="attendanceSavingIds().has(worker.id)"
+                            (click)="cancelAttendanceRateEdit(worker, rateInput)"
+                          >×</button>
+                        } @else {
+                          <button
+                            class="attendance-rate-icon edit-rate"
+                            type="button"
+                            [attr.aria-label]="'Edit wage for ' + worker.name"
+                            title="Edit wage"
+                            [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id)"
+                            (click)="editAttendanceRate(worker, rateInput)"
+                          >✎</button>
+                        }
+                      </div>
+                    </div>
                   }
                 </div>
                 <div class="attendance-buttons" role="group" [attr.aria-label]="'Attendance for ' + worker.name">
@@ -81,7 +106,7 @@
                     class="attendance-choice present"
                     [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'PRESENT')"
                   >P</button>
                   <button
@@ -89,7 +114,7 @@
                     class="attendance-choice half-day"
                     [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'HALF_DAY')"
                   >H</button>
                   <button
@@ -97,7 +122,7 @@
                     class="attendance-choice absent"
                     [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
-                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || attendanceRateValue(worker) === null"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving() || isEditingWage(worker.id) || attendanceRateValue(worker) === null"
                     (click)="setAttendance(worker, 'ABSENT')"
                   >A</button>
                 </div>
@@ -205,21 +230,27 @@
           <div class="workers-list ledger-list">
             @for (entry of filteredLedger(); track entry.workerId) {
               <article class="worker-ledger-card">
-                <div class="ledger-worker-heading">
-                  <strong>{{ entry.name | smartTitleCase }}</strong>
-                  <span class="cycle-badge">{{ entry.paymentCycle }}</span>
-                </div>
-                <div class="ledger-amounts">
-                  <span>Earned <b>{{ formatMoney(entry.earned) }}</b></span>
-                  <span>Paid <b>{{ formatMoney(entry.paid) }}</b></span>
-                  <span class="ledger-due">Due <b>{{ formatMoney(entry.due) }}</b></span>
-                </div>
-                @if (!readOnly) {
-                  <div class="ledger-actions">
-                    <button class="workers-secondary-button" type="button" (click)="openPaymentForm('ADVANCE', entry)">+ Advance</button>
-                    <button class="workers-primary-button" type="button" [disabled]="entry.due <= 0 || paymentSaving()" (click)="settleDue(entry)">Settle Due</button>
+                <div class="ledger-row ledger-row-top">
+                  <div class="ledger-worker-heading">
+                    <strong>{{ entry.name | smartTitleCase }}</strong>
+                    <span class="cycle-badge">{{ entry.paymentCycle }}</span>
                   </div>
-                }
+                  <span class="ledger-due" [class.no-due]="entry.due <= 0">
+                    Due <b>{{ formatMoney(entry.due) }}</b>
+                  </span>
+                </div>
+                <div class="ledger-row ledger-row-bottom">
+                  <div class="ledger-amounts">
+                    <span>Earned <b>{{ formatMoney(entry.earned) }}</b></span>
+                    <span>Paid <b>{{ formatMoney(entry.paid) }}</b></span>
+                  </div>
+                  @if (!readOnly) {
+                    <div class="ledger-actions">
+                      <button class="workers-secondary-button" type="button" (click)="openPaymentForm('ADVANCE', entry)">+ Advance</button>
+                      <button class="workers-primary-button" type="button" [disabled]="entry.due <= 0 || paymentSaving()" (click)="settleDue(entry)">Settle Due</button>
+                    </div>
+                  }
+                </div>
               </article>
             }
           </div>

@@ -22,8 +22,9 @@
                 type="button"
                 role="menuitem"
                 [disabled]="switchableFarm.id === activeFarm.id"
+                [attr.aria-disabled]="switchableFarm.id === activeFarm.id ? 'true' : null"
                 [attr.aria-current]="switchableFarm.id === activeFarm.id ? 'true' : null"
-                [routerLink]="switchFarmRoute(switchableFarm.id)"
+                [routerLink]="switchableFarm.id === activeFarm.id ? null : switchFarmRoute(switchableFarm.id)"
                 (click)="closeFarmSwitcher()"
               >
                 <strong>

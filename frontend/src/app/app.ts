@@ -236,9 +236,12 @@ export class App implements OnInit, OnDestroy {
         this.authState.activeFarm()?.id === farmId &&
         this.router.url.split(/[?#]/, 1)[0] === `/farms/${farmId}/analytics`
       ) {
-        const defaultTab = this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId)
-          ? 'reports'
-          : 'entry';
+        const user = this.authState.user();
+        const defaultTab = user?.managedFarms.some((farm) => farm.id === farmId)
+          ? 'entry'
+          : user?.ownedFarms.some((farm) => farm.id === farmId)
+            ? 'reports'
+            : 'entry';
         await this.router.navigate(['/farms', farmId, defaultTab], { replaceUrl: true });
       }
     } catch (error) {

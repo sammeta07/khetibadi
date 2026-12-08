@@ -71,25 +71,34 @@ export class FarmWorkspaceComponent implements OnInit {
     ).values()];
   });
   public readonly defaultWorkspaceTabForFarm = (farmId: string): 'entry' | 'reports' =>
-    this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId) ? 'reports' : 'entry';
+    this.workspaceRoleForFarm(farmId) === 'OWNER' ? 'reports' : 'entry';
   public switchFarmRoute(farmId: string): UrlTree {
     const parsedUrl = this.router.parseUrl(this.router.url);
     const pathSegments = parsedUrl.root.children['primary']?.segments.map((segment) => segment.path) ?? [];
+    const currentFarmId =
+      pathSegments[0] === 'farms' ? normalizeFarmId(pathSegments[1]) : null;
     const currentFarmSections =
-      pathSegments[0] === 'farms' && normalizeFarmId(pathSegments[1])
+      currentFarmId
         ? pathSegments.slice(2)
         : [];
-    const isOwner = this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId) ?? false;
-    const allowedSections = isOwner ? OWNER_WORKSPACE_SECTIONS : SUPERVISOR_WORKSPACE_SECTIONS;
+    const currentRole = this.role() ?? (
+      currentFarmId ? this.workspaceRoleForFarm(currentFarmId) : null
+    );
+    const targetRole = this.workspaceRoleForFarm(farmId);
+    const sameRole = currentRole !== null && currentRole === targetRole;
+    const allowedSections = targetRole === 'OWNER'
+      ? OWNER_WORKSPACE_SECTIONS
+      : SUPERVISOR_WORKSPACE_SECTIONS;
     const currentSection = currentFarmSections[0];
-    const targetSections =
-      currentSection && allowedSections.has(currentSection)
-        ? currentFarmSections
-        : [this.defaultWorkspaceTabForFarm(farmId)];
+    const targetSections = sameRole && currentSection && allowedSections.has(currentSection)
+      ? currentFarmSections
+      : [this.defaultWorkspaceTabForFarm(farmId)];
 
     return this.router.createUrlTree(
       ['/farms', farmId, ...targetSections],
-      { queryParams: parsedUrl.queryParams, fragment: parsedUrl.fragment ?? undefined },
+      sameRole
+        ? { queryParams: parsedUrl.queryParams, fragment: parsedUrl.fragment ?? undefined }
+        : undefined,
     );
   }
   public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
@@ -528,5 +537,19 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private clearMessages(): void {
     this.errorMessage.set('');
+  }
+
+  private workspaceRoleForFarm(farmId: string): WorkspaceRole | null {
+    const user = this.authState.user();
+    if (user?.managedFarms.some((farm) => farm.id === farmId)) {
+      return 'SUPERVISOR';
+    }
+    if (user?.ownedFarms.some((farm) => farm.id === farmId)) {
+      return 'OWNER';
+    }
+    if (user?.workerFarms.some((farm) => farm.id === farmId)) {
+      return 'WORKER';
+    }
+    return null;
   }
 }

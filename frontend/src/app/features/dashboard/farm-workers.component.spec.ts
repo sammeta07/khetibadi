@@ -21,9 +21,13 @@ describe('FarmWorkersComponent', () => {
     createdAt: '2026-12-07T10:00:00Z',
   };
 
-  function rateInputEvent(value: string): Event {
+  function rateInput(value: string): HTMLInputElement {
     const input = document.createElement('input');
     input.value = value;
+    return input;
+  }
+
+  function rateInputEvent(input: HTMLInputElement): Event {
     const event = new Event('input');
     Object.defineProperty(event, 'target', { value: input });
     return event;
@@ -71,6 +75,11 @@ describe('FarmWorkersComponent', () => {
     });
     const { fixture } = await createComponent(() => pending);
     const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-rate-field input').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.edit-rate')).not.toBeNull();
 
     const saving = component.setAttendance(worker, 'HALF_DAY');
     expect(component.attendanceFor(worker.id)?.status).toBe('HALF_DAY');
@@ -114,7 +123,11 @@ describe('FarmWorkersComponent', () => {
       paid: 0,
       due: 0,
     }]);
-    component.onAttendanceRateInput(worker, rateInputEvent('250'));
+    const input = rateInput('350');
+    component.editAttendanceRate(worker, input);
+    input.value = '250';
+    component.onAttendanceRateInput(worker, rateInputEvent(input));
+    await component.saveAttendanceRate(worker, input);
 
     const saving = component.setAttendance(worker, 'HALF_DAY');
     expect(component.attendanceFor(worker.id)?.wageEarned).toBe(125);
@@ -130,7 +143,7 @@ describe('FarmWorkersComponent', () => {
     await saving;
   });
 
-  it('saves an edited rate for existing present attendance on blur', async () => {
+  it('saves an edited rate for existing present attendance and updates wages optimistically', async () => {
     let saved!: WorkerAttendance;
     const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
     const component = fixture.componentInstance;
@@ -159,9 +172,12 @@ describe('FarmWorkersComponent', () => {
       paid: 100,
       due: 250,
     }]);
-    component.onAttendanceRateInput(worker, rateInputEvent('500'));
+    const input = rateInput('350');
+    component.editAttendanceRate(worker, input);
+    input.value = '500';
+    component.onAttendanceRateInput(worker, rateInputEvent(input));
 
-    const saving = component.onAttendanceRateBlur(worker);
+    const saving = component.saveAttendanceRate(worker, input);
     expect(component.attendanceFor(worker.id)?.wageEarned).toBe(500);
     expect(component.todaysWage()).toBe(500);
     expect(component.pendingDue()).toBe(400);
@@ -173,6 +189,22 @@ describe('FarmWorkersComponent', () => {
       500,
     );
     await saving;
+  });
+
+  it('cancels a wage edit and restores the effective rate', async () => {
+    const { fixture, workersService } = await createComponent(() => Promise.reject(new Error('unexpected')));
+    const component = fixture.componentInstance;
+    const input = rateInput('350');
+    component.editAttendanceRate(worker, input);
+    input.value = '500';
+    component.onAttendanceRateInput(worker, rateInputEvent(input));
+
+    component.cancelAttendanceRateEdit(worker, input);
+
+    expect(component.isEditingWage(worker.id)).toBe(false);
+    expect(component.attendanceRateInputValue(worker)).toBe('350');
+    expect(input.value).toBe('350');
+    expect(workersService.markAttendance).not.toHaveBeenCalled();
   });
 
   it('loads the monthly register and optimistically updates its summary and due KPI', async () => {
@@ -279,10 +311,26 @@ describe('FarmWorkersComponent', () => {
     expect(sectionTabs).toContain('Workers');
     expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-choice').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.attendance-rate-icon')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-rate-readonly')).not.toBeNull();
 
+    component.ledger.set([{
+      workerId: worker.id,
+      name: worker.name,
+      mobile: null,
+      roleTag: worker.roleTag,
+      paymentCycle: 'WEEKLY',
+      earned: 175,
+      paid: 350,
+      due: 0,
+    }]);
     component.section.set('ledger');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('+ Advance / Pay');
+    expect(fixture.nativeElement.querySelector('.ledger-row-top')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.ledger-row-bottom').textContent).toContain('Earned');
+    expect(fixture.nativeElement.querySelector('.ledger-row-bottom').textContent).toContain('Paid');
+    expect(fixture.nativeElement.querySelector('.ledger-actions')).toBeNull();
 
     component.section.set('workers');
     fixture.detectChanges();

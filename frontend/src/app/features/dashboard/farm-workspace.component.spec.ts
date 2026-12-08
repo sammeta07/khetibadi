@@ -10,6 +10,7 @@ describe('FarmWorkspaceComponent farm switching', () => {
     url: string,
     segments: string[],
     ownedFarmIds: string[],
+    managedFarmIds: string[] = [],
   ) {
     const parsedUrl = {
       root: {
@@ -32,7 +33,13 @@ describe('FarmWorkspaceComponent farm switching', () => {
         { provide: Router, useValue: router },
         {
           provide: AuthStateService,
-          useValue: { user: () => ({ ownedFarms: ownedFarmIds.map((id) => ({ id })) }) },
+          useValue: {
+            user: () => ({
+              ownedFarms: ownedFarmIds.map((id) => ({ id })),
+              managedFarms: managedFarmIds.map((id) => ({ id })),
+              workerFarms: [],
+            }),
+          },
         },
         { provide: NotificationService, useValue: {} },
         { provide: FarmWorkspaceService, useValue: {} },
@@ -61,7 +68,7 @@ describe('FarmWorkspaceComponent farm switching', () => {
     const { component, router } = await createComponent(
       '/farms/1/chunks?month=2026-12#details',
       ['farms', '1', 'chunks'],
-      ['2'],
+      ['1', '2'],
     );
 
     component.switchFarmRoute('2');
@@ -77,6 +84,55 @@ describe('FarmWorkspaceComponent farm switching', () => {
       '/farms/1',
       ['farms', '1'],
       [],
+      ['2'],
+    );
+
+    component.switchFarmRoute('2');
+
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/farms', '2', 'entry'],
+      undefined,
+    );
+  });
+
+  it('resets to the target role landing tab on a cross-role switch', async () => {
+    const { component, router } = await createComponent(
+      '/farms/1/exports?month=2026-12#details',
+      ['farms', '1', 'exports'],
+      ['2'],
+      ['1'],
+    );
+
+    component.switchFarmRoute('2');
+
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/farms', '2', 'reports'],
+      undefined,
+    );
+  });
+
+  it('preserves supervisor tabs and nested route state on a same-role switch', async () => {
+    const { component, router } = await createComponent(
+      '/farms/1/workers/ledger?cycle=monthly#due',
+      ['farms', '1', 'workers', 'ledger'],
+      [],
+      ['1', '2'],
+    );
+
+    component.switchFarmRoute('2');
+
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/farms', '2', 'workers', 'ledger'],
+      { queryParams: { month: '2026-12' }, fragment: 'details' },
+    );
+  });
+
+  it('uses supervisor role priority when the target farm is both owned and managed', async () => {
+    const { component, router } = await createComponent(
+      '/farms/1',
+      ['farms', '1'],
+      ['2'],
+      ['1', '2'],
     );
 
     component.switchFarmRoute('2');

@@ -57,6 +57,8 @@ export class FarmWorkersComponent implements OnInit {
   readonly workers = signal<FarmWorker[]>([]);
   readonly attendance = signal<WorkerAttendance[]>([]);
   readonly attendanceRateDrafts = signal<Record<string, string>>({});
+  readonly attendanceRateOverrides = signal<Record<string, string>>({});
+  readonly editingAttendanceRateIds = signal<ReadonlySet<string>>(new Set());
   readonly monthAttendance = signal<WorkerAttendanceRecord[]>([]);
   readonly loadedAttendanceMonth = signal('');
   readonly ledger = signal<WorkerLedgerEntry[]>([]);
@@ -278,10 +280,17 @@ export class FarmWorkersComponent implements OnInit {
     );
   }
 
+  isEditingWage(workerId: string): boolean {
+    return this.editingAttendanceRateIds().has(workerId);
+  }
+
   attendanceRateInputValue(worker: FarmWorker): string {
-    const draft = this.attendanceRateDrafts()[this.attendanceRateDraftKey(worker.id, this.selectedDate())];
-    if (draft !== undefined) {
-      return draft;
+    const key = this.attendanceRateDraftKey(worker.id, this.selectedDate());
+    if (this.isEditingWage(worker.id)) {
+      const draft = this.attendanceRateDrafts()[key];
+      if (draft !== undefined) {
+        return draft;
+      }
     }
     return String(Math.round(this.attendanceRateForDisplay(worker)));
   }
@@ -296,10 +305,36 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   attendanceRateForDisplay(worker: FarmWorker): number {
-    return this.attendanceFor(worker.id)?.appliedDailyRate ?? worker.dailyWage;
+    const attendance = this.attendanceFor(worker.id);
+    const localOverride = this.attendanceRateOverrides()[
+      this.attendanceRateDraftKey(worker.id, this.selectedDate())
+    ];
+    if (attendance?.status === 'ABSENT' && localOverride !== undefined) {
+      return Number(localOverride);
+    }
+    return attendance?.appliedDailyRate ??
+      (localOverride === undefined ? worker.dailyWage : Number(localOverride));
+  }
+
+  editAttendanceRate(worker: FarmWorker, input: HTMLInputElement): void {
+    if (this.readOnly || this.attendanceLoading() || this.attendanceSavingIds().has(worker.id)) {
+      return;
+    }
+    const key = this.attendanceRateDraftKey(worker.id, this.selectedDate());
+    this.attendanceRateDrafts.update((drafts) => ({
+      ...drafts,
+      [key]: String(Math.round(this.attendanceRateForDisplay(worker))),
+    }));
+    this.editingAttendanceRateIds.update((ids) => new Set(ids).add(worker.id));
+    input.disabled = false;
+    input.focus();
+    input.select();
   }
 
   onAttendanceRateInput(worker: FarmWorker, event: Event): void {
+    if (!this.isEditingWage(worker.id)) {
+      return;
+    }
     const input = event.target as HTMLInputElement;
     const value = input.value.replace(/[^0-9]/g, '');
     if (input.value !== value) {
@@ -309,33 +344,64 @@ export class FarmWorkersComponent implements OnInit {
     this.attendanceRateDrafts.update((drafts) => ({ ...drafts, [key]: value }));
   }
 
-  async onAttendanceRateBlur(worker: FarmWorker): Promise<void> {
-    if (this.readOnly) {
+  cancelAttendanceRateEdit(worker: FarmWorker, input: HTMLInputElement): void {
+    const key = this.attendanceRateDraftKey(worker.id, this.selectedDate());
+    this.attendanceRateDrafts.update((drafts) => {
+      const updated = { ...drafts };
+      delete updated[key];
+      return updated;
+    });
+    this.editingAttendanceRateIds.update((ids) => {
+      const updated = new Set(ids);
+      updated.delete(worker.id);
+      return updated;
+    });
+    input.value = String(Math.round(this.attendanceRateForDisplay(worker)));
+  }
+
+  async saveAttendanceRate(worker: FarmWorker, input: HTMLInputElement): Promise<void> {
+    if (this.readOnly || !this.isEditingWage(worker.id)) {
       return;
     }
-    const value = this.attendanceRateInputValue(worker);
-    if (!value) {
-      const key = this.attendanceRateDraftKey(worker.id, this.selectedDate());
-      this.attendanceRateDrafts.update((drafts) => {
-        const updated = { ...drafts };
-        delete updated[key];
-        return updated;
-      });
+    const value = input.value.replace(/[^0-9]/g, '');
+    input.value = value;
+    const key = this.attendanceRateDraftKey(worker.id, this.selectedDate());
+    this.attendanceRateDrafts.update((drafts) => ({ ...drafts, [key]: value }));
+    if (value.length === 0) {
+      this.errorMessage.set('Enter a whole-number daily wage before saving.');
       return;
     }
-    const rate = this.attendanceRateValue(worker);
-    if (rate === null) {
+    const rate = Number(value);
+    if (!Number.isSafeInteger(rate) || rate > 99999999) {
       this.errorMessage.set('Daily wage must be a whole number between 0 and 99999999.');
       return;
     }
-    const current = this.attendanceFor(worker.id);
-    if (
-      current &&
-      current.status !== 'ABSENT' &&
-      rate !== (current.appliedDailyRate ?? worker.dailyWage)
-    ) {
-      await this.saveAttendance(worker, current.status, this.selectedDate(), false, rate);
+
+    const date = this.selectedDate();
+    const current = this.attendance().find((row) => row.workerId === worker.id && row.date === date);
+    if (current && current.status !== 'ABSENT') {
+      const saved = await this.saveAttendance(worker, current.status, date, false, rate);
+      if (!saved) {
+        return;
+      }
+      this.attendanceRateOverrides.update((overrides) => {
+        const updated = { ...overrides };
+        delete updated[key];
+        return updated;
+      });
+    } else {
+      this.attendanceRateOverrides.update((overrides) => ({ ...overrides, [key]: value }));
     }
+    this.attendanceRateDrafts.update((drafts) => {
+      const updated = { ...drafts };
+      delete updated[key];
+      return updated;
+    });
+    this.editingAttendanceRateIds.update((ids) => {
+      const updated = new Set(ids);
+      updated.delete(worker.id);
+      return updated;
+    });
   }
 
   async changeDate(event: Event): Promise<void> {
@@ -343,6 +409,17 @@ export class FarmWorkersComponent implements OnInit {
     if (!date || date === this.selectedDate()) {
       return;
     }
+    const previousDate = this.selectedDate();
+    this.editingAttendanceRateIds.set(new Set());
+    this.attendanceRateDrafts.update((drafts) => {
+      const updated = { ...drafts };
+      for (const key of Object.keys(updated)) {
+        if (key.endsWith(`:${previousDate}`)) {
+          delete updated[key];
+        }
+      }
+      return updated;
+    });
     this.selectedDate.set(date);
     this.attendanceLoading.set(true);
     this.errorMessage.set('');
@@ -368,7 +445,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async setAttendance(worker: FarmWorker, status: WorkerAttendanceStatus): Promise<void> {
-    if (this.readOnly) {
+    if (this.readOnly || this.isEditingWage(worker.id)) {
       return;
     }
     const dailyWage = this.attendanceRateValue(worker);
@@ -385,9 +462,9 @@ export class FarmWorkersComponent implements OnInit {
     date: string,
     fromRegister: boolean,
     dailyWage?: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (this.readOnly || this.attendanceSavingIds().has(worker.id)) {
-      return;
+      return false;
     }
     const previousRecord = fromRegister
       ? this.registerAttendanceFor(worker.id, date)
@@ -425,10 +502,12 @@ export class FarmWorkersComponent implements OnInit {
       );
       this.updateAttendanceRecord(saved, worker.id, date);
       await this.refreshLedgerSafely();
+      return true;
     } catch (error) {
       this.updateAttendanceRecord(previous, worker.id, date);
       this.restoreLedgerEntry(worker.id, previousLedgerEntry);
       this.errorMessage.set(this.errorText(error, 'Could not save attendance.'));
+      return false;
     } finally {
       this.removePending(this.attendanceSavingIds, worker.id);
     }
