@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeDatabase } from './startup.js';
 
-test('initializeDatabase performs compatibility and idempotent performance-index setup', async () => {
+test('initializeDatabase creates the base schema before compatibility and index setup', async () => {
   const statements = [];
   await initializeDatabase({
     async query(sql) {
@@ -10,7 +10,15 @@ test('initializeDatabase performs compatibility and idempotent performance-index
     },
   });
 
-  assert.equal(statements.length, 1);
+  assert.equal(statements.length, 2);
+  assert.match(statements[0], /CREATE TABLE IF NOT EXISTS users/);
+  assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farms/);
+  assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farm_members/);
+  assert.ok(statements[0].indexOf('CREATE TABLE IF NOT EXISTS users') <
+    statements[0].indexOf('CREATE TABLE IF NOT EXISTS farms'));
+  assert.match(statements[1], /ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL/);
+  assert.match(statements[1], /ALTER TABLE IF EXISTS users ALTER COLUMN password_hash DROP NOT NULL/);
+  assert.match(statements[1], /ALTER TABLE IF EXISTS fertilizers\s+ADD COLUMN IF NOT EXISTS total_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
   for (const index of [
     'farm_members_user_active_idx',
     'farms_owner_id_id_idx',
@@ -21,9 +29,6 @@ test('initializeDatabase performs compatibility and idempotent performance-index
     'daily_fertilizer_entries_chunk_id_idx',
     'daily_fertilizer_entries_farm_chunk_date_idx',
   ]) {
-    assert.match(statements[0], new RegExp(`CREATE INDEX IF NOT EXISTS ${index}`));
+    assert.match(statements[1], new RegExp(`CREATE INDEX IF NOT EXISTS ${index}`));
   }
-  assert.match(statements[0], /ALTER TABLE users ALTER COLUMN mobile DROP NOT NULL/);
-  assert.match(statements[0], /ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL/);
-  assert.match(statements[0], /ALTER TABLE fertilizers\s+ADD COLUMN IF NOT EXISTS total_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
 });

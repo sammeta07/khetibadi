@@ -1,13 +1,19 @@
+import { readFile } from 'node:fs/promises';
 import { pool } from './db.js';
 
+const schemaSql = await readFile(
+  new URL('../../schema.sql', import.meta.url),
+  'utf8',
+);
+
 const startupSql = `
-  ALTER TABLE users ALTER COLUMN mobile DROP NOT NULL;
-  ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
-  ALTER TABLE fertilizers
+  ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
+  ALTER TABLE IF EXISTS users ALTER COLUMN password_hash DROP NOT NULL;
+  ALTER TABLE IF EXISTS fertilizers
     ADD COLUMN IF NOT EXISTS total_quantity NUMERIC(12, 2) NOT NULL DEFAULT 0;
-  ALTER TABLE fertilizers ALTER COLUMN total_quantity SET DEFAULT 0;
+  ALTER TABLE IF EXISTS fertilizers ALTER COLUMN total_quantity SET DEFAULT 0;
   UPDATE fertilizers SET total_quantity = 0 WHERE total_quantity IS NULL;
-  ALTER TABLE fertilizers ALTER COLUMN total_quantity SET NOT NULL;
+  ALTER TABLE IF EXISTS fertilizers ALTER COLUMN total_quantity SET NOT NULL;
 
   CREATE INDEX IF NOT EXISTS farm_members_user_active_idx
     ON farm_members (user_id, is_active, role);
@@ -28,5 +34,6 @@ const startupSql = `
 `;
 
 export async function initializeDatabase(db = pool) {
+  await db.query(schemaSql);
   await db.query(startupSql);
 }
