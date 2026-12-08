@@ -106,18 +106,20 @@
         </span>
         <span>Workers</span>
       </a>
-      <a
-        class="bottom-nav-item"
-        [class.active]="isFarmSectionRoute('analytics')"
-        [routerLink]="activeFarmLink('analytics')"
-      >
-        <span class="bottom-nav-icon">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-          </svg>
-        </span>
-        <span>Analytics</span>
-      </a>
+      @if (hasAnalyticsData()) {
+        <a
+          class="bottom-nav-item"
+          [class.active]="isFarmSectionRoute('analytics')"
+          [routerLink]="activeFarmLink('analytics')"
+        >
+          <span class="bottom-nav-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+            </svg>
+          </span>
+          <span>Analytics</span>
+        </a>
+      }
       <a
         class="bottom-nav-item"
         routerLink="/farms/invitations"

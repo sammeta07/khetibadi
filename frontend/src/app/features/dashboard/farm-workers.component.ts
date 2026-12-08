@@ -47,6 +47,7 @@ export class FarmWorkersComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   @Input({ required: true }) farmId = '';
+  @Input({ alias: 'readonly' }) readOnly = false;
 
   readonly section = signal<WorkersSection>('attendance');
   readonly ledgerFilter = signal<WorkerCycleFilter>('WEEKLY');
@@ -238,7 +239,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async cycleRegisterAttendance(worker: FarmWorker, date: string): Promise<void> {
-    if (this.isRegisterDateFuture(date)) {
+    if (this.readOnly || this.isRegisterDateFuture(date)) {
       return;
     }
     const current = this.registerAttendanceFor(worker.id, date)?.status;
@@ -306,6 +307,9 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async setAttendance(worker: FarmWorker, status: WorkerAttendanceStatus): Promise<void> {
+    if (this.readOnly) {
+      return;
+    }
     await this.saveAttendance(worker, status, this.selectedDate(), false);
   }
 
@@ -315,7 +319,7 @@ export class FarmWorkersComponent implements OnInit {
     date: string,
     fromRegister: boolean,
   ): Promise<void> {
-    if (this.attendanceSavingIds().has(worker.id)) {
+    if (this.readOnly || this.attendanceSavingIds().has(worker.id)) {
       return;
     }
     const previousRecord = fromRegister
@@ -356,7 +360,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async markAllPresent(): Promise<void> {
-    if (this.markAllSaving()) {
+    if (this.readOnly || this.markAllSaving()) {
       return;
     }
     const date = this.selectedDate();
@@ -396,6 +400,9 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   openNewWorkerForm(): void {
+    if (this.readOnly) {
+      return;
+    }
     this.editingWorker.set(null);
     this.workerForm.reset({
       name: '',
@@ -408,6 +415,9 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   openEditWorkerForm(worker: FarmWorker): void {
+    if (this.readOnly) {
+      return;
+    }
     this.editingWorker.set(worker);
     this.workerForm.reset({
       name: worker.name,
@@ -427,7 +437,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async saveWorker(): Promise<void> {
-    if (this.workerForm.invalid || this.workerSaving()) {
+    if (this.readOnly || this.workerForm.invalid || this.workerSaving()) {
       this.workerForm.markAllAsTouched();
       return;
     }
@@ -460,7 +470,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async toggleWorkerActive(worker: FarmWorker, event: Event): Promise<void> {
-    if (this.activeSavingIds().has(worker.id)) {
+    if (this.readOnly || this.activeSavingIds().has(worker.id)) {
       return;
     }
     const isActive = (event.target as HTMLInputElement).checked;
@@ -486,6 +496,9 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   openPaymentForm(type: WorkerPaymentType, worker?: WorkerLedgerEntry, amount?: number): void {
+    if (this.readOnly) {
+      return;
+    }
     this.selectedPaymentType.set(type);
     this.paymentForm.reset({
       workerId: worker?.workerId ?? this.workers()[0]?.id ?? '',
@@ -504,7 +517,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async savePayment(): Promise<void> {
-    if (this.paymentForm.invalid || this.paymentSaving()) {
+    if (this.readOnly || this.paymentForm.invalid || this.paymentSaving()) {
       this.paymentForm.markAllAsTouched();
       return;
     }
@@ -532,7 +545,7 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async settleDue(entry: WorkerLedgerEntry): Promise<void> {
-    if (entry.due <= 0 || this.paymentSaving()) {
+    if (this.readOnly || entry.due <= 0 || this.paymentSaving()) {
       return;
     }
     this.paymentSaving.set(true);

@@ -99,6 +99,7 @@ export const workersTypeDefs = `
     workerAttendance(farmId: ID!, date: String!): [WorkerAttendance!]!
     workerAttendanceMonth(farmId: ID!, month: String!): [WorkerAttendanceRecord!]!
     workerLedger(farmId: ID!, cycleFilter: WorkerCycleFilter = ALL): [WorkerLedgerEntry!]!
+    workerActivityExists(farmId: ID!): Boolean!
   }
 
   extend type Mutation {

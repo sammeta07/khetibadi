@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
+import { CanActivateFn, CanMatchFn, RedirectCommand, Router } from '@angular/router';
 import { AuthStateService } from '../auth/auth-state.service';
 import { BiometricAuthService } from '../auth/biometric-auth.service';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
@@ -28,6 +28,21 @@ export const managedFarmGuard: CanActivateFn = () => {
   return auth.activeFarm()?.role === 'Owner' || auth.activeFarm()?.role === 'Supervisor'
     ? true
     : router.createUrlTree(['/farms', 'managed']);
+};
+
+export const ownerWorkspaceSectionGuard: CanActivateFn = (route) => {
+  const auth = inject(AuthStateService);
+  const router = inject(Router);
+  const farmId = route.paramMap.get('farmId') ?? route.parent?.paramMap.get('farmId');
+  const isOwner = Boolean(
+    farmId && auth.user()?.ownedFarms.some((farm) => farm.id === farmId),
+  );
+  return isOwner && farmId
+    ? new RedirectCommand(
+      router.createUrlTree(['/farms', farmId, 'reports']),
+      { replaceUrl: true },
+    )
+    : true;
 };
 
 export const guestGuard: CanActivateFn = (route) => {

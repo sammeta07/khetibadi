@@ -1,8 +1,10 @@
 import { Location } from '@angular/common';
 import { App as CapacitorApp } from '@capacitor/app';
+import { DestroyRef, Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, effect, inject, untracked } from '@angular/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { AuthStateService } from './core/auth/auth-state.service';
 import { BiometricAuthService, isJwtExpired } from './core/auth/biometric-auth.service';
 import { NotificationService } from './core/notifications/notification.service';
@@ -11,6 +13,7 @@ import { ToastNotificationsComponent } from './shared/notifications/toast-notifi
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
 import { normalizeFarmId } from './shared/utils/farm-id.util';
+import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-analytics-availability.service';
 
 @Component({
   selector: 'app-root',
@@ -35,12 +38,34 @@ export class App implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly analyticsAvailability = inject(FarmAnalyticsAvailabilityService);
+  private readonly analyticsAvailabilityEffect = effect(() => {
+    if (!this.authState.isAuthenticatedSessionReady()) {
+      return;
+    }
+    const farmId = this.authState.activeFarm()?.id;
+    if (farmId) {
+      untracked(() => void this.refreshAnalyticsAvailability(farmId));
+    }
+  });
   private backButtonListener: PluginListenerHandle | null = null;
   private destroyed = false;
   protected accountDetailsOpen = false;
 
   ngOnInit(): void {
     void this.initializeStoredSession();
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        const farmId = this.authState.activeFarm()?.id;
+        if (farmId && this.authState.isAuthenticatedSessionReady()) {
+          void this.refreshAnalyticsAvailability(farmId, true);
+        }
+      });
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
       this.handleBackButton(canGoBack);
     }).then((listener) => {
@@ -93,7 +118,16 @@ export class App implements OnInit, OnDestroy {
 
   protected activeFarmLink(section: string): string[] {
     const farm = this.authState.activeFarm();
-    return farm ? ['/farms', farm.id, section] : ['/farms', 'my-farms'];
+    if (!farm) {
+      return ['/farms', 'my-farms'];
+    }
+    const targetSection = section === 'entry' && farm.role === 'Owner' ? 'reports' : section;
+    return ['/farms', farm.id, targetSection];
+  }
+
+  protected hasAnalyticsData(): boolean {
+    const farmId = this.authState.activeFarm()?.id;
+    return Boolean(farmId && this.analyticsAvailability.hasData(farmId));
   }
 
   protected isFarmSectionRoute(section: string): boolean {
@@ -191,6 +225,24 @@ export class App implements OnInit, OnDestroy {
       if (!this.router.url.startsWith('/login')) {
         await this.router.navigate(['/login']);
       }
+    }
+  }
+
+  private async refreshAnalyticsAvailability(farmId: string, force = false): Promise<void> {
+    try {
+      const hasData = await this.analyticsAvailability.refresh(farmId, force);
+      if (
+        !hasData &&
+        this.authState.activeFarm()?.id === farmId &&
+        this.router.url.split(/[?#]/, 1)[0] === `/farms/${farmId}/analytics`
+      ) {
+        const defaultTab = this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId)
+          ? 'reports'
+          : 'entry';
+        await this.router.navigate(['/farms', farmId, defaultTab], { replaceUrl: true });
+      }
+    } catch (error) {
+      console.error(`Could not check analytics activity for farm ${farmId}.`, error);
     }
   }
 

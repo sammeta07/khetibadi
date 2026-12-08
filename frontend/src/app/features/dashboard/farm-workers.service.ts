@@ -115,6 +115,15 @@ export class FarmWorkersService {
     return response.workerLedger;
   }
 
+  async hasRecordedActivity(farmId: string): Promise<boolean> {
+    const response = await this.graphql.request<{ workerActivityExists: boolean }>(`
+      query($farmId: ID!) {
+        workerActivityExists(farmId: $farmId)
+      }
+    `, { farmId });
+    return response.workerActivityExists;
+  }
+
   async upsertWorker(farmId: string, input: FarmWorkerInput): Promise<FarmWorker> {
     const response = await this.graphql.request<{ upsertFarmWorker: FarmWorker }>(`
       mutation($farmId: ID!, $input: FarmWorkerInput!) {

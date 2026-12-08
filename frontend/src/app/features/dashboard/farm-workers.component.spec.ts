@@ -24,6 +24,7 @@ describe('FarmWorkersComponent', () => {
   async function createComponent(
     markAttendance: () => Promise<WorkerAttendance>,
     monthlyAttendance: WorkerAttendanceRecord[] = [],
+    readOnly = false,
   ) {
     const workersService = {
       getFarmWorkers: vi.fn().mockResolvedValue([worker]),
@@ -48,6 +49,7 @@ describe('FarmWorkersComponent', () => {
 
     const fixture = TestBed.createComponent(FarmWorkersComponent);
     fixture.componentRef.setInput('farmId', '24');
+    fixture.componentRef.setInput('readonly', readOnly);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -154,5 +156,52 @@ describe('FarmWorkersComponent', () => {
     expect(component.attendanceFor(worker.id)).toEqual(previous);
     expect(component.todaysWage()).toBe(0);
     expect(component.errorMessage()).toBe('offline');
+  });
+
+  it('keeps OWNER worker views visible but blocks attendance and worker mutations', async () => {
+    const { fixture, workersService } = await createComponent(
+      () => Promise.resolve({
+        id: 'readonly-attendance',
+        farmId: '24',
+        workerId: worker.id,
+        date: '2026-12-07',
+        status: 'PRESENT',
+        wageEarned: 350,
+        note: null,
+      }),
+      [],
+      true,
+    );
+    const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    fixture.detectChanges();
+
+    const sectionTabs = fixture.nativeElement.querySelector('.worker-section-tabs').textContent;
+    expect(sectionTabs).toContain('Attendance');
+    expect(sectionTabs).toContain('Khata / Pay');
+    expect(sectionTabs).toContain('Workers');
+    expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-choice').disabled).toBe(true);
+
+    component.section.set('ledger');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('+ Advance / Pay');
+
+    component.section.set('workers');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('+ Add Worker');
+    expect(fixture.nativeElement.querySelector('.worker-edit-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.worker-active-toggle')).toBeNull();
+
+    await component.markAllPresent();
+    await component.setAttendance(worker, 'PRESENT');
+    component.openNewWorkerForm();
+    component.openPaymentForm('ADVANCE');
+    await component.savePayment();
+
+    expect(workersService.markAllPresent).not.toHaveBeenCalled();
+    expect(workersService.markAttendance).not.toHaveBeenCalled();
+    expect(workersService.upsertWorker).not.toHaveBeenCalled();
+    expect(workersService.recordPayment).not.toHaveBeenCalled();
   });
 });

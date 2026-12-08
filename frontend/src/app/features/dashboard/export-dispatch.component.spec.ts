@@ -559,4 +559,72 @@ describe('ExportDispatchComponent', () => {
     expect(component['addCompanyModalOpen']()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Other Produce West');
   });
+
+  it('hides export mutations and blocks their handlers in read-only mode', async () => {
+    const exportService = {
+      getHarvestBatches: vi.fn().mockResolvedValue([batch]),
+      getGroupedAvailableStock: vi.fn().mockResolvedValue(groupedStock),
+      getExportDispatches: vi.fn().mockResolvedValue([]),
+      getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
+      createDispatchBuyer: vi.fn(),
+      updateDispatchBuyer: vi.fn(),
+      createHarvestBatch: vi.fn(),
+      createExportDispatch: vi.fn(),
+      updateDispatchPayment: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [ExportDispatchComponent],
+      providers: [
+        { provide: ExportDispatchService, useValue: exportService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDispatchComponent);
+    fixture.componentRef.setInput('farmId', '1');
+    fixture.componentRef.setInput('readonly', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+
+    const component = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelector('.exports-toolbar .primary-action')).toBeNull();
+    component['activeTab'].set('dispatches');
+    const dispatch: ExportDispatch = {
+      id: 'readonly-dispatch',
+      farm_id: '1',
+      buyer_id: savedBuyers[0].id,
+      dispatch_date: '2026-12-07',
+      company_name: savedBuyers[0].company_name,
+      location: savedBuyers[0].location,
+      contact_person: savedBuyers[0].contact_person,
+      contact_mobile: null,
+      total_boxes: 10,
+      total_weight_kg: 100,
+      total_amount: 500,
+      amount_received: 0,
+      payment_status: 'PENDING',
+      notes: null,
+      created_by: '2',
+      created_at: '2026-12-07T10:00:00Z',
+      items: [],
+    };
+    component['dispatches'].set([dispatch]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.payment-open')).toBeNull();
+
+    component['startPaymentEdit'](dispatch);
+    await component['saveStock']();
+    await component['saveDispatch']();
+    await component['savePayment'](dispatch);
+    component['openAddCompanyModal']();
+
+    expect(component['paymentEditId']()).toBeNull();
+    expect(component['stockModalOpen']()).toBe(false);
+    expect(component['dispatchModalOpen']()).toBe(false);
+    expect(component['addCompanyModalOpen']()).toBe(false);
+    expect(exportService.createHarvestBatch).not.toHaveBeenCalled();
+    expect(exportService.createExportDispatch).not.toHaveBeenCalled();
+    expect(exportService.updateDispatchPayment).not.toHaveBeenCalled();
+  });
 });

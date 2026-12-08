@@ -205,6 +205,37 @@ test('workerAttendanceMonth returns farm-scoped records for a validated month', 
   }
 });
 
+test('workerActivityExists checks historical attendance and payments for an authorized farm', async () => {
+  const originalQuery = pool.query;
+  let call;
+  pool.query = async (sql, values) => {
+    call = { sql, values };
+    return { rows: [{ hasActivity: true }] };
+  };
+
+  try {
+    const hasActivity = await workersResolvers.Query.workerActivityExists(
+      null,
+      { farmId: String(farmId) },
+      ownerContext,
+    );
+    assert.equal(hasActivity, true);
+    assert.deepEqual(call.values, [farmId]);
+    assert.match(call.sql, /FROM worker_attendance WHERE farm_id = \$1::integer/);
+    assert.match(call.sql, /FROM worker_payments WHERE farm_id = \$1::integer/);
+    await assert.rejects(
+      workersResolvers.Query.workerActivityExists(
+        null,
+        { farmId: String(farmId) },
+        { user: { id: 10 }, ownedFarmIds: new Set(), supervisorFarmIds: new Set() },
+      ),
+      (error) => error.extensions.code === 'FORBIDDEN',
+    );
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('markWorkerAttendance upserts the farm-worker-date row with a half-day wage', async () => {
   const originalQuery = pool.query;
   let call;

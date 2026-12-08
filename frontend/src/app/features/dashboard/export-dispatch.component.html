@@ -38,14 +38,16 @@
         (click)="selectTab('dispatches')"
       >Dispatches</button>
     </div>
-    <div class="exports-toolbar-actions">
-      <button
-        class="primary-action"
-        type="button"
-        [disabled]="busy() || loading() || (activeTab() === 'dispatches' && !availableStockGroups().length)"
-        (click)="activeTab() === 'stock' ? openStockModal() : openDispatchModal()"
-      >{{ activeTab() === 'stock' ? '+ Add Stock' : '+ New Dispatch' }}</button>
-    </div>
+    @if (!readOnly()) {
+      <div class="exports-toolbar-actions">
+        <button
+          class="primary-action"
+          type="button"
+          [disabled]="busy() || loading() || (activeTab() === 'dispatches' && !availableStockGroups().length)"
+          (click)="activeTab() === 'stock' ? openStockModal() : openDispatchModal()"
+        >{{ activeTab() === 'stock' ? '+ Add Stock' : '+ New Dispatch' }}</button>
+      </div>
+    }
   </div>
 
   @if (errorMessage()) {
@@ -121,7 +123,7 @@
                   [class.payment-pending]="dispatch.payment_status === 'PENDING'"
                 >{{ dispatch.payment_status === 'PENDING' ? 'UNPAID' : dispatch.payment_status }}</span>
               </div>
-              @if (paymentEditId() !== dispatch.id) {
+              @if (!readOnly() && paymentEditId() !== dispatch.id) {
                 <button type="button" class="payment-open" (click)="startPaymentEdit(dispatch)">Update Payment</button>
               }
             </div>
@@ -147,7 +149,7 @@
                 </small>
               </div>
             </div>
-            @if (paymentEditId() === dispatch.id) {
+            @if (!readOnly() && paymentEditId() === dispatch.id) {
               <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch)">
                 <div class="payment-fields-grid">
                   <label>
@@ -199,7 +201,7 @@
   }
 </section>
 
-@if (stockModalOpen()) {
+@if (!readOnly() && stockModalOpen()) {
   <div class="exports-backdrop">
     <section class="exports-dialog" role="dialog" aria-modal="true" aria-labelledby="stock-dialog-title">
       <header class="dialog-heading">
@@ -261,7 +263,7 @@
   </div>
 }
 
-@if (dispatchModalOpen()) {
+@if (!readOnly() && dispatchModalOpen()) {
   <div class="exports-backdrop">
     <section class="exports-dialog dispatch-dialog" role="dialog" aria-modal="true" aria-labelledby="dispatch-dialog-title">
       <header class="dialog-heading">
@@ -280,7 +282,9 @@
           <div class="form-span buyer-select-field">
             <span class="buyer-select-label">
               <label for="dispatch-buyer-id">Company name</label>
-              <button type="button" class="text-action" (click)="openAddCompanyModal(true)">Add / Edit Company</button>
+              @if (!readOnly()) {
+                <button type="button" class="text-action" (click)="openAddCompanyModal(true)">Add / Edit Company</button>
+              }
             </span>
             <div class="buyer-select-row">
               <select id="dispatch-buyer-id" formControlName="buyerId">
@@ -289,7 +293,7 @@
                   <option [value]="buyer.id">{{ buyer.company_name | titlecase }} — {{ buyer.location | titlecase }}</option>
                 }
               </select>
-              @if (selectedBuyer(); as buyer) {
+              @if (!readOnly() && selectedBuyer(); as buyer) {
                 <button
                   type="button"
                   class="icon-action buyer-edit-action"
@@ -347,7 +351,7 @@
               <div class="line-summary">
                 <span>Line total</span>
                 <strong>{{ formatMoney(lineTotal(item)) }}</strong>
-                @if (dispatchItems.length > 1) {
+                @if (!readOnly() && dispatchItems.length > 1) {
                   <button type="button" class="text-action remove-item" (click)="removeDispatchItem($index)">Remove</button>
                 }
               </div>
@@ -392,7 +396,7 @@
   </div>
 }
 
-@if (addCompanyModalOpen()) {
+@if (!readOnly() && addCompanyModalOpen()) {
   <div class="exports-backdrop buyer-modal-backdrop">
     <section class="exports-dialog buyer-dialog companies-dialog" role="dialog" aria-modal="true" aria-labelledby="buyer-dialog-title">
       <header class="dialog-heading">

@@ -173,6 +173,20 @@ export const workersResolvers = {
       );
       return result.rows;
     },
+
+    workerActivityExists: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const result = await pool.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM worker_attendance WHERE farm_id = $1::integer
+           UNION ALL
+           SELECT 1 FROM worker_payments WHERE farm_id = $1::integer
+         ) AS "hasActivity"`,
+        [id],
+      );
+      return result.rows[0].hasActivity;
+    },
   },
 
   Mutation: {

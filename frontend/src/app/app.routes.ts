@@ -1,5 +1,21 @@
-import { Routes } from '@angular/router';
-import { guestGuard, signedInGuard, validFarmIdGuard } from './core/guards/app.guards';
+import { inject } from '@angular/core';
+import { RedirectFunction, Routes } from '@angular/router';
+import { AuthStateService } from './core/auth/auth-state.service';
+import {
+  guestGuard,
+  ownerWorkspaceSectionGuard,
+  signedInGuard,
+  validFarmIdGuard,
+} from './core/guards/app.guards';
+
+const defaultFarmWorkspaceRedirect: RedirectFunction = (route) => {
+  const farmId = route.paramMap.get('farmId');
+  const isOwner = Boolean(
+    farmId &&
+    inject(AuthStateService).user()?.ownedFarms.some((farm) => farm.id === farmId),
+  );
+  return `/farms/${farmId}/${isOwner ? 'reports' : 'entry'}`;
+};
 
 export const appRoutes: Routes = [
   {
@@ -53,9 +69,10 @@ export const appRoutes: Routes = [
     loadComponent: () =>
       import('./features/dashboard/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'entry' },
+      { path: '', pathMatch: 'full', redirectTo: defaultFarmWorkspaceRedirect },
       {
         path: 'entry',
+        canActivate: [ownerWorkspaceSectionGuard],
         data: { workspaceTab: 'entry' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
@@ -64,6 +81,7 @@ export const appRoutes: Routes = [
       },
       {
         path: 'chunks',
+        canActivate: [ownerWorkspaceSectionGuard],
         data: { workspaceTab: 'chunks' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
@@ -72,6 +90,7 @@ export const appRoutes: Routes = [
       },
       {
         path: 'fertilizers',
+        canActivate: [ownerWorkspaceSectionGuard],
         data: { workspaceTab: 'fertilizers' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(

@@ -47,6 +47,7 @@ export class ExportDispatchComponent implements OnInit {
   readonly farmId = input.required<string>();
   readonly chunks = input<Plot[]>([]);
   readonly plantations = input<ChunkPlantation[]>([]);
+  readonly readOnly = input(false, { alias: 'readonly' });
 
   private readonly exportService = inject(ExportDispatchService);
   private readonly notifications = inject(NotificationService);
@@ -183,6 +184,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected openAddCompanyModal(fromDispatch = false): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.buyerFormError.set('');
     this.addCompanyFromDispatch.set(fromDispatch);
     this.resetBuyerForm();
@@ -190,6 +194,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected editCompany(buyer: DispatchBuyer, fromDispatch = false): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.buyerFormError.set('');
     this.addCompanyFromDispatch.set(fromDispatch);
     this.editingBuyerId.set(buyer.id);
@@ -217,6 +224,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async saveCompany(): Promise<void> {
+    if (this.readOnly()) {
+      return;
+    }
     this.buyerFormError.set('');
     if (this.buyerForm.invalid) {
       this.buyerForm.markAllAsTouched();
@@ -268,6 +278,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected openStockModal(): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.clearMessages();
     this.stockForm.reset({
       harvestDate: getTodayDate(),
@@ -290,6 +303,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async saveStock(): Promise<void> {
+    if (this.readOnly()) {
+      return;
+    }
     this.clearMessages();
     if (this.stockForm.invalid) {
       this.stockForm.markAllAsTouched();
@@ -332,6 +348,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected openDispatchModal(): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.clearMessages();
     this.dispatchForm.reset({
       dispatchDate: getTodayDate(),
@@ -354,6 +373,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected addDispatchItem(): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.dispatchItems.push(new FormGroup({
       stockGroupKey: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       boxesSold: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
@@ -363,7 +385,7 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected removeDispatchItem(index: number): void {
-    if (this.dispatchItems.length > 1) {
+    if (!this.readOnly() && this.dispatchItems.length > 1) {
       this.dispatchItems.removeAt(index);
       this.onDispatchTotalsChange();
     }
@@ -476,6 +498,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async saveDispatch(): Promise<void> {
+    if (this.readOnly()) {
+      return;
+    }
     this.clearMessages();
     const value = this.dispatchForm.getRawValue();
     if (!value.buyerId || !this.buyers().some((buyer) => buyer.id === value.buyerId)) {
@@ -582,6 +607,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected startPaymentEdit(dispatch: ExportDispatch): void {
+    if (this.readOnly()) {
+      return;
+    }
     this.errorMessage.set('');
     this.paymentEditId.set(dispatch.id);
     this.paymentForm.reset({
@@ -630,6 +658,9 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async savePayment(dispatch: ExportDispatch): Promise<void> {
+    if (this.readOnly()) {
+      return;
+    }
     this.errorMessage.set('');
     this.onPaymentAmountChange(dispatch);
     const value = this.paymentForm.getRawValue();

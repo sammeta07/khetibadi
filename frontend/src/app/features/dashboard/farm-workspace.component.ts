@@ -60,6 +60,8 @@ export class FarmWorkspaceComponent implements OnInit {
       [...(user?.ownedFarms ?? []), ...(user?.managedFarms ?? [])].map((farm) => [farm.id, farm]),
     ).values()];
   });
+  public readonly defaultWorkspaceTabForFarm = (farmId: string): 'entry' | 'reports' =>
+    this.authState.user()?.ownedFarms.some((farm) => farm.id === farmId) ? 'reports' : 'entry';
   public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
@@ -451,6 +453,10 @@ export class FarmWorkspaceComponent implements OnInit {
         ? 'OWNER'
         : 'WORKER';
     this.role.set(role);
+    const section = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean)[2];
+    if (role === 'OWNER' && ['entry', 'chunks', 'fertilizers'].includes(section ?? '')) {
+      void this.router.navigate(['/farms', this.farmId, 'reports'], { replaceUrl: true });
+    }
   }
 
   private parseChunkCodes(raw: string): string[] | null {

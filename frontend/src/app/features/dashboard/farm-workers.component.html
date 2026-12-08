@@ -35,12 +35,14 @@
             Date
             <input type="date" [value]="selectedDate()" [disabled]="attendanceLoading() || markAllSaving()" (change)="changeDate($event)" />
           </label>
-          <button
-            class="workers-primary-button mark-all-button"
-            type="button"
-            [disabled]="attendanceLoading() || markAllSaving() || !activeWorkers().length"
-            (click)="markAllPresent()"
-          >{{ markAllSaving() ? 'Marking…' : 'Mark All P' }}</button>
+          @if (!readOnly) {
+            <button
+              class="workers-primary-button mark-all-button"
+              type="button"
+              [disabled]="attendanceLoading() || markAllSaving() || !activeWorkers().length"
+              (click)="markAllPresent()"
+            >{{ markAllSaving() ? 'Marking…' : 'Mark All P' }}</button>
+          }
         </div>
 
         @if (activeWorkers().length) {
@@ -60,7 +62,7 @@
                     class="attendance-choice present"
                     [class.selected]="attendanceFor(worker.id)?.status === 'PRESENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'PRESENT'"
-                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
                     (click)="setAttendance(worker, 'PRESENT')"
                   >P</button>
                   <button
@@ -68,7 +70,7 @@
                     class="attendance-choice half-day"
                     [class.selected]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'HALF_DAY'"
-                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
                     (click)="setAttendance(worker, 'HALF_DAY')"
                   >H</button>
                   <button
@@ -76,7 +78,7 @@
                     class="attendance-choice absent"
                     [class.selected]="attendanceFor(worker.id)?.status === 'ABSENT'"
                     [attr.aria-pressed]="attendanceFor(worker.id)?.status === 'ABSENT'"
-                    [disabled]="attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
+                    [disabled]="readOnly || attendanceLoading() || attendanceSavingIds().has(worker.id) || markAllSaving()"
                     (click)="setAttendance(worker, 'ABSENT')"
                   >A</button>
                 </div>
@@ -139,7 +141,7 @@
                           [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
                           [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
                           [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
-                          [disabled]="monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
+                          [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
                           [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
                           (click)="cycleRegisterAttendance(worker, day.date)"
                         >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
@@ -167,7 +169,9 @@
             <button type="button" [class.active]="ledgerFilter() === 'WEEKLY'" (click)="ledgerFilter.set('WEEKLY')">Weekly</button>
             <button type="button" [class.active]="ledgerFilter() === 'MONTHLY'" (click)="ledgerFilter.set('MONTHLY')">Monthly</button>
           </div>
-          <button class="workers-primary-button" type="button" [disabled]="!workers().length" (click)="openPaymentForm('ADVANCE')">+ Advance / Pay</button>
+          @if (!readOnly) {
+            <button class="workers-primary-button" type="button" [disabled]="!workers().length" (click)="openPaymentForm('ADVANCE')">+ Advance / Pay</button>
+          }
         </div>
 
         @if (filteredLedger().length) {
@@ -183,10 +187,12 @@
                   <span>Paid <b>{{ formatMoney(entry.paid) }}</b></span>
                   <span class="ledger-due">Due <b>{{ formatMoney(entry.due) }}</b></span>
                 </div>
-                <div class="ledger-actions">
-                  <button class="workers-secondary-button" type="button" (click)="openPaymentForm('ADVANCE', entry)">+ Advance</button>
-                  <button class="workers-primary-button" type="button" [disabled]="entry.due <= 0 || paymentSaving()" (click)="settleDue(entry)">Settle Due</button>
-                </div>
+                @if (!readOnly) {
+                  <div class="ledger-actions">
+                    <button class="workers-secondary-button" type="button" (click)="openPaymentForm('ADVANCE', entry)">+ Advance</button>
+                    <button class="workers-primary-button" type="button" [disabled]="entry.due <= 0 || paymentSaving()" (click)="settleDue(entry)">Settle Due</button>
+                  </div>
+                }
               </article>
             }
           </div>
@@ -203,7 +209,9 @@
       <section class="workers-content">
         <div class="workers-list-heading">
           <strong>Farm Workers <span>{{ workers().length }}</span></strong>
-          <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+          @if (!readOnly) {
+            <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+          }
         </div>
         @if (workers().length) {
           <div class="workers-list master-list">
@@ -220,7 +228,8 @@
                     @if (worker.mobile) { <span> · {{ worker.mobile }}</span> }
                   </small>
                 </div>
-                <div class="master-worker-actions">
+                @if (!readOnly) {
+                  <div class="master-worker-actions">
                   <button
                     class="worker-edit-button"
                     type="button"
@@ -237,7 +246,8 @@
                       (change)="toggleWorkerActive(worker, $event)"
                     />
                   </label>
-                </div>
+                  </div>
+                }
               </article>
             }
           </div>
@@ -252,7 +262,7 @@
   }
 </section>
 
-@if (workerFormOpen()) {
+@if (!readOnly && workerFormOpen()) {
   <div class="worker-modal-backdrop" (click)="closeWorkerForm()">
     <section class="worker-modal" role="dialog" aria-modal="true" aria-labelledby="worker-form-title" (click)="$event.stopPropagation()">
       <div class="worker-modal-heading">
@@ -302,7 +312,7 @@
   </div>
 }
 
-@if (paymentFormOpen()) {
+@if (!readOnly && paymentFormOpen()) {
   <div class="worker-modal-backdrop" (click)="closePaymentForm()">
     <section class="worker-modal payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-form-title" (click)="$event.stopPropagation()">
       <div class="worker-modal-heading">

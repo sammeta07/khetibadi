@@ -305,10 +305,11 @@
       [farmId]="farmId()"
       [chunks]="chunks()"
       [plantations]="plantations()"
+      [readonly]="role() === 'OWNER'"
     />
   }
   @if (activeTab() === 'workers') {
-    <app-farm-workers [farmId]="farmId()" />
+    <app-farm-workers [farmId]="farmId()" [readonly]="role() === 'OWNER'" />
   }
   @if (activeTab() === 'analytics' && farmId()) {
     <section class="workspace-panel analytics-panel">
