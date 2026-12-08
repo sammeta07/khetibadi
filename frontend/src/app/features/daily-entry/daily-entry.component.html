@@ -11,10 +11,10 @@
     }
     @if (loading()) {
       <app-skeleton-loader variant="daily" />
-    } @else if (!plots().length) {
+    } @else if (!selectablePlots().length) {
       <app-empty-state
-        title="No chunks are configured"
-        subtitle="Add chunks in the Chunks &amp; Crops tab before recording daily fertilizer usage."
+        title="No active chunks available"
+        subtitle="Enable a chunk in the Chunks &amp; Crops tab before recording daily fertilizer usage."
       />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
@@ -30,7 +30,7 @@
         <div class="entry-selection-grid">
           <fieldset class="choice-group chunk-choice">
             <legend class="choice-heading">
-              <span>Chunks</span>
+              <span>Chunks ({{ selectablePlots().length }})</span>
               <span class="header-line" aria-hidden="true"></span>
               <div class="chunk-header-actions">
                 <div class="chunk-sort-controls" role="group" aria-label="Sort chunks">
@@ -61,8 +61,11 @@
                 </div>
                 <label class="select-all-toggle">
                   <input
+                    #chunkSelectAll
                     type="checkbox"
                     [checked]="allChunksSelected()"
+                    [indeterminate]="someChunksSelected()"
+                    [disabled]="!selectablePlots().length"
                     aria-label="Select all chunks"
                     (change)="toggleAllChunks()"
                   />
@@ -75,10 +78,8 @@
                 <label
                   class="plot-toggle"
                   [class.selected]="plotSelection()[plot.id].value"
-                  [class.disabled]="!isChunkSelectable(plot)"
-                  [attr.aria-disabled]="!isChunkSelectable(plot)"
                 >
-                  <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="refreshFormState()" />
+                  <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="onChunkChange()" />
                   <span>{{ plot.plot_code | smartTitleCase:'uppercase' }}</span>
                 </label>
               }
@@ -87,7 +88,7 @@
 
           <fieldset class="choice-group fertilizer-choice">
             <legend class="choice-heading">
-              <span>Fertilizers used</span>
+              <span>Fertilizers used ({{ selectableFertilizerControls().length }})</span>
               <span class="header-line" aria-hidden="true"></span>
               <div class="chunk-header-actions">
                 <div class="chunk-sort-controls" role="group" aria-label="Sort fertilizers">
@@ -136,22 +137,18 @@
                   <div
                     class="fertilizer-row"
                     [class.selected]="control.selected.value"
-                    [class.disabled]="!control.fertilizer.is_active"
                   >
                     <div class="fertilizer-select">
+                      <input
+                        type="checkbox"
+                        [id]="'fertilizer-' + control.fertilizer.id"
+                        [formControl]="control.selected"
+                        (change)="onFertilizerChange()"
+                      />
                       <label
-                        class="fertilizer-identity-choice"
-                        [class.disabled]="!control.fertilizer.is_active"
-                        [attr.aria-disabled]="!control.fertilizer.is_active"
-                      >
-                        <input
-                          type="checkbox"
-                          [formControl]="control.selected"
-                          (change)="onFertilizerChange()"
-                        />
-                        <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
-                        <span class="fertilizer-name">{{ control.fertilizer.name | smartTitleCase }}</span>
-                      </label>
+                        class="fertilizer-name"
+                        [for]="'fertilizer-' + control.fertilizer.id"
+                      >{{ control.fertilizer.name | smartTitleCase }}</label>
                       <div class="fertilizer-stock-details">
                         <span
                           class="fertilizer-stock-pill"
@@ -186,10 +183,9 @@
                         max="99999999.99"
                         step="0.01"
                         [formControl]="control.quantity"
-                        [attr.aria-label]="'Quantity per chunk for ' + control.fertilizer.name"
+                        [attr.aria-label]="'Quantity per chunk in ' + control.fertilizer.default_unit + ' for ' + control.fertilizer.name"
                         (input)="refreshFormState()"
                       />
-                      <span class="fertilizer-quantity-unit">{{ control.fertilizer.default_unit }} / chunk</span>
                     </label>
                   </div>
                 }

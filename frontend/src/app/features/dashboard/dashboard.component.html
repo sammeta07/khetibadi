@@ -24,3 +24,14 @@
     (invitationSent)="onSupervisorInvitationSent()"
   />
 }
+@if (farmToEdit) {
+  <app-add-farm-modal [farm]="farmToEdit" (closed)="closeEditFarm($event)" />
+}
+<app-confirm-dialog
+  [open]="farmToDelete !== null"
+  title="Delete farm?"
+  [message]="farmToDelete ? 'Permanently delete ' + farmToDelete.farm_name + ' and all of its farm data?' : ''"
+  confirmLabel="Delete farm"
+  (confirmed)="confirmFarmDelete()"
+  (cancelled)="cancelFarmDelete()"
+/>

@@ -112,6 +112,27 @@ export class DashboardService {
     return result.createFarm;
   }
 
+  async updateFarm(farmId: string, input: RegisterFarmInput): Promise<Farm> {
+    const result = await this.graphql.request<{ updateFarm: Farm }>(`
+      mutation($farmId: ID!, $farmName: String!, $location: String, $totalArea: Float) {
+        updateFarm(farmId: $farmId, farmName: $farmName, location: $location, totalArea: $totalArea) {
+          id owner_id farm_name location total_area
+        }
+      }
+    `, { farmId, ...input });
+    await this.refreshCurrentUser();
+    return result.updateFarm;
+  }
+
+  async deleteFarm(farmId: string): Promise<void> {
+    await this.graphql.request<{ deleteFarm: boolean }>(`
+      mutation($farmId: ID!) {
+        deleteFarm(farmId: $farmId)
+      }
+    `, { farmId });
+    await this.refreshCurrentUser();
+  }
+
   async inviteSupervisor(farmId: string, email: string): Promise<FarmInvitation> {
     const result = await this.graphql.request<{ inviteFarmMember: FarmInvitation }>(`
       mutation($farmId: ID!, $email: String!, $role: InvitationRole!) {

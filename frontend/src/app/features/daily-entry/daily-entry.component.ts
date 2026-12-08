@@ -33,6 +33,7 @@ type ChunkSortOrder = 'default' | 'asc' | 'desc';
   styleUrl: './daily-entry.component.scss',
 })
 export class DailyEntryComponent {
+  @ViewChild('chunkSelectAll') private chunkSelectAll?: ElementRef<HTMLInputElement>;
   @ViewChild('fertilizerSelectAll') private fertilizerSelectAll?: ElementRef<HTMLInputElement>;
   readonly stockConsumed = output<Array<{ fertilizerId: string; quantity: number }>>();
   private readonly entryService = inject(DailyEntryService);
@@ -61,7 +62,7 @@ export class DailyEntryComponent {
   );
   protected readonly chunkSortOrder = signal<ChunkSortOrder>('default');
   protected readonly sortedPlots = computed(() => {
-    const plots = this.plots();
+    const plots = this.selectablePlots();
     const order = this.chunkSortOrder();
     if (order === 'default') {
       return plots;
@@ -204,6 +205,11 @@ export class DailyEntryComponent {
     }
   }
 
+  protected onChunkChange(): void {
+    this.refreshFormState();
+    this.syncChunkSelectAllIndeterminate();
+  }
+
   protected onFertilizerChange(): void {
     this.syncFertilizerQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
@@ -216,13 +222,19 @@ export class DailyEntryComponent {
     return plots.length > 0 && plots.every((plot) => selections[plot.id]?.value);
   }
 
+  protected someChunksSelected(): boolean {
+    const selections = this.plotSelection();
+    return this.selectablePlots().some((plot) => selections[plot.id]?.value) &&
+      !this.allChunksSelected();
+  }
+
   protected toggleAllChunks(): void {
     const selected = !this.allChunksSelected();
     const selections = this.plotSelection();
     for (const plot of this.selectablePlots()) {
       selections[plot.id]?.setValue(selected);
     }
-    this.refreshFormState();
+    this.onChunkChange();
   }
 
   protected allFertilizersSelected(): boolean {
@@ -367,7 +379,7 @@ export class DailyEntryComponent {
     const previousControls = new Map(
       untracked(() => this.fertilizerControls()).map((control) => [control.fertilizer.id, control]),
     );
-    this.fertilizerControls.set(fertilizers.map((fertilizer) => {
+    this.fertilizerControls.set(fertilizers.filter((fertilizer) => fertilizer.is_active).map((fertilizer) => {
       const previous = previousControls.get(fertilizer.id);
       const selected = fertilizer.is_active ? previous?.selected.value ?? false : false;
       return {
@@ -409,6 +421,13 @@ export class DailyEntryComponent {
     const checkbox = this.fertilizerSelectAll?.nativeElement;
     if (checkbox) {
       checkbox.indeterminate = this.someFertilizersSelected();
+    }
+  }
+
+  private syncChunkSelectAllIndeterminate(): void {
+    const checkbox = this.chunkSelectAll?.nativeElement;
+    if (checkbox) {
+      checkbox.indeterminate = this.someChunksSelected();
     }
   }
 }

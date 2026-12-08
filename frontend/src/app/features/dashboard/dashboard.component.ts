@@ -6,6 +6,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
 import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
+import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
@@ -19,6 +20,7 @@ export interface FarmCardStats {
   standalone: true,
   imports: [
     AddFarmModalComponent,
+    ConfirmDialogComponent,
     InviteSupervisorModalComponent,
     SmartTitleCasePipe,
     RouterOutlet,
@@ -37,6 +39,9 @@ export class FarmsHubComponent implements OnInit {
   public sentInvitations: FarmInvitation[] = [];
   public farmStats: Record<string, FarmCardStats> = {};
   public addFarmOpen = false;
+  public farmToEdit: Farm | null = null;
+  public farmToDelete: Farm | null = null;
+  public deletingFarmId: string | null = null;
   public inviteFarm: Farm | null = null;
   public invitationSubTab: 'received' | 'sent' = 'received';
   public readonly loading = signal(true);
@@ -154,6 +159,53 @@ export class FarmsHubComponent implements OnInit {
     this.addFarmOpen = false;
     if (created) {
       await this.loadDashboard();
+    }
+  }
+
+  public openEditFarm(farm: Farm): void {
+    if (this.isFarmOwner(farm)) {
+      this.farmToEdit = farm;
+    }
+  }
+
+  public async closeEditFarm(saved: boolean): Promise<void> {
+    this.farmToEdit = null;
+    if (saved) {
+      await this.loadDashboard();
+    }
+  }
+
+  public requestFarmDelete(farm: Farm): void {
+    if (this.isFarmOwner(farm) && !this.deletingFarmId) {
+      this.farmToDelete = farm;
+    }
+  }
+
+  public cancelFarmDelete(): void {
+    if (!this.deletingFarmId) {
+      this.farmToDelete = null;
+    }
+  }
+
+  public async confirmFarmDelete(): Promise<void> {
+    const farm = this.farmToDelete;
+    if (!farm || !this.isFarmOwner(farm) || this.deletingFarmId) {
+      return;
+    }
+    this.deletingFarmId = farm.id;
+    try {
+      await this.dashboardService.deleteFarm(farm.id);
+      this.farmToDelete = null;
+      this.notifications.success('Farm and its data deleted.');
+      if (this.authState.activeFarmId() === farm.id) {
+        this.authState.setActiveFarmId('');
+        await this.router.navigate(['/farms', 'my-farms'], { replaceUrl: true });
+      }
+      await this.loadDashboard();
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Could not delete farm.');
+    } finally {
+      this.deletingFarmId = null;
     }
   }
 

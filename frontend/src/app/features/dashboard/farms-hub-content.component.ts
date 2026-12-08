@@ -13,7 +13,12 @@ type FarmsHubTab = 'owned' | 'invitations';
 @Component({
   selector: 'app-farms-hub-content',
   standalone: true,
-  imports: [CommonModule, EmptyStateComponent, SkeletonLoaderComponent, SmartTitleCasePipe],
+  imports: [
+    CommonModule,
+    EmptyStateComponent,
+    SkeletonLoaderComponent,
+    SmartTitleCasePipe,
+  ],
   templateUrl: './farms-hub-content.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -77,6 +82,14 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected openAddFarm(): void {
     this.hub.openAddFarm();
+  }
+
+  protected openEditFarm(farm: Farm): void {
+    this.hub.openEditFarm(farm);
+  }
+
+  protected requestFarmDelete(farm: Farm): void {
+    this.hub.requestFarmDelete(farm);
   }
 
   protected openInviteModal(farm: Farm): void {

@@ -214,7 +214,8 @@
             <h1>{{ reportTitle(report) }}</h1>
             <span class="report-viewer-count">{{ activeReportCount() }} entries</span>
           </div>
-          <p class="report-viewer-metadata" [title]="reportViewerMetadata()">{{ reportViewerMetadata() }}</p>
+          <p class="report-viewer-metadata">{{ reportViewerMetadata() }}</p>
+          <p class="report-viewer-date-range">{{ reportViewerDateRange() }}</p>
         </div>
         <button class="report-viewer-close" type="button" aria-label="Close" title="Close" (click)="closeReportViewer()">
           ×
@@ -295,17 +296,14 @@
               @for (company of exportCompanyGroups(); track company.key) {
                 <article class="report-record-card export-company-card">
                   <header class="export-company-header">
-                    <div class="export-company-identity">
-                      <div class="export-company-name-line">
-                        <h2>{{ company.companyName | smartTitleCase }}</h2>
-                        @if (company.location) {
-                          <span class="export-company-location">• {{ company.location | smartTitleCase }}</span>
-                        }
-                      </div>
-                      <span class="export-company-dispatch-count">
-                        {{ company.dispatches.length }} {{ company.dispatches.length === 1 ? 'dispatch' : 'dispatches' }}
-                        • {{ company.totalBoxes }} boxes • {{ formatQuantity(company.totalWeightKg) }} kg
-                      </span>
+                    <h2 class="export-company-name">{{ company.companyName | smartTitleCase }}</h2>
+                    <div class="export-company-summary">
+                      @if (company.location) {
+                        <span>• {{ company.location | smartTitleCase }}</span>
+                      }
+                      <span>• {{ company.dispatches.length }} {{ company.dispatches.length === 1 ? 'dispatch' : 'dispatches' }}</span>
+                      <span>• {{ company.totalBoxes }} boxes</span>
+                      <span>• {{ formatQuantity(company.totalWeightKg) }} kg</span>
                     </div>
                     <div class="export-company-financials">
                       <strong>{{ formatMoney(company.totalAmount) }}</strong>

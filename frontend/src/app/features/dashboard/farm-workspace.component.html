@@ -5,40 +5,6 @@
         <h1>{{ activeFarm.farm_name | smartTitleCase }}</h1>
         <p>{{ activeFarm.location ? (activeFarm.location | smartTitleCase) : 'Location not set' }}</p>
       </div>
-      <div class="farm-switcher">
-        <button
-          class="farm-switcher-trigger"
-          type="button"
-          [attr.aria-expanded]="farmSwitcherOpen()"
-          aria-haspopup="menu"
-          (click)="toggleFarmSwitcher()"
-        >Switch Farm <span aria-hidden="true">▾</span></button>
-        @if (farmSwitcherOpen()) {
-          <div class="farm-switcher-menu" role="menu">
-            @for (switchableFarm of switchableFarms(); track switchableFarm.id) {
-              <button
-                class="farm-switcher-item"
-                [class.active-farm]="switchableFarm.id === activeFarm.id"
-                type="button"
-                role="menuitem"
-                [disabled]="switchableFarm.id === activeFarm.id"
-                [attr.aria-disabled]="switchableFarm.id === activeFarm.id ? 'true' : null"
-                [attr.aria-current]="switchableFarm.id === activeFarm.id ? 'true' : null"
-                [routerLink]="switchableFarm.id === activeFarm.id ? null : switchFarmRoute(switchableFarm.id)"
-                (click)="closeFarmSwitcher()"
-              >
-                <strong>
-                  {{ switchableFarm.farm_name | smartTitleCase }}
-                  @if (switchableFarm.id === activeFarm.id) {
-                    <span aria-hidden="true">✓</span>
-                  }
-                </strong>
-                <small>{{ switchableFarm.location ? (switchableFarm.location | smartTitleCase) : 'Location not set' }}</small>
-              </button>
-            }
-          </div>
-        }
-      </div>
     </header>
 
     @if (errorMessage()) {

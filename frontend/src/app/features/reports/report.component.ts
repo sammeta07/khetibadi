@@ -289,6 +289,10 @@ export class ReportComponent {
   }
 
   protected reportViewerMetadata(): string {
+    return `${this.smartTitleCasePipe.transform(this.farmName)} • ${this.chunkFilterLabel()}`;
+  }
+
+  protected reportViewerDateRange(): string {
     const { fromDate, toDate } = this.filters.getRawValue();
     const formattedFrom = this.formatDisplayDate(fromDate);
     const formattedTo = this.formatDisplayDate(toDate);
@@ -296,7 +300,7 @@ export class ReportComponent {
     const compactFrom = fromYear && fromYear === / (\d{4})$/.exec(formattedTo)?.[1]
       ? formattedFrom.slice(0, -5)
       : formattedFrom;
-    return `${this.smartTitleCasePipe.transform(this.farmName)} • ${compactFrom} – ${formattedTo} • ${this.chunkFilterLabel()}`;
+    return `${compactFrom} – ${formattedTo}`;
   }
 
   protected chunkFilterLabel(): string {

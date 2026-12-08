@@ -230,7 +230,7 @@ export class ExportDispatchComponent implements OnInit {
   });
 
   protected readonly paymentForm = new FormGroup({
-    amountReceived: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    amountReceived: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(0)] }),
     paymentStatus: new FormControl<DispatchPaymentStatus>('PENDING', { nonNullable: true }),
   });
 
@@ -691,7 +691,7 @@ export class ExportDispatchComponent implements OnInit {
     this.errorMessage.set('');
     this.paymentEditId.set(dispatch.id);
     this.paymentForm.reset({
-      amountReceived: 0,
+      amountReceived: null,
       paymentStatus: dispatch.payment_status,
     });
   }
@@ -701,12 +701,37 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected onPaymentAmountChange(dispatch: ExportDispatch): void {
-    const additionalPayment = this.clampAdditionalPayment(
-      this.paymentForm.controls.amountReceived.value,
-      this.dueAmount(dispatch),
-    );
-    this.paymentForm.controls.amountReceived.setValue(additionalPayment, { emitEvent: false });
+    const additionalPayment = this.paymentForm.controls.amountReceived.value;
+    if (
+      additionalPayment === null ||
+      !Number.isFinite(additionalPayment) ||
+      additionalPayment < 0 ||
+      additionalPayment > this.dueAmount(dispatch)
+    ) {
+      return;
+    }
     this.syncPaymentEditStatus(dispatch, additionalPayment);
+  }
+
+  protected canSavePayment(dispatch: ExportDispatch): boolean {
+    const additionalPayment = this.paymentForm.controls.amountReceived.value;
+    if (
+      this.busy() ||
+      this.readOnly() ||
+      this.paymentForm.invalid ||
+      additionalPayment === null ||
+      !Number.isFinite(additionalPayment) ||
+      additionalPayment < 0 ||
+      additionalPayment > this.dueAmount(dispatch)
+    ) {
+      return false;
+    }
+    const totalReceived = this.roundMoney(Math.min(
+      dispatch.total_amount,
+      dispatch.amount_received + additionalPayment,
+    ));
+    return this.expectedPaymentStatus(totalReceived, dispatch.total_amount) ===
+      this.paymentForm.controls.paymentStatus.value;
   }
 
   protected cancelPaymentEdit(): void {
@@ -717,17 +742,16 @@ export class ExportDispatchComponent implements OnInit {
     const status = this.paymentForm.controls.paymentStatus.value;
     const due = this.dueAmount(dispatch);
     if (status === 'PENDING') {
-      this.paymentForm.controls.amountReceived.setValue(0);
+      this.paymentForm.controls.amountReceived.setValue(null);
     } else if (status === 'PAID') {
       this.paymentForm.controls.amountReceived.setValue(due);
     } else if (status === 'PARTIAL') {
-      const current = this.clampAdditionalPayment(
-        this.paymentForm.controls.amountReceived.value,
-        due,
-      );
-      const newTotal = Math.min(dispatch.total_amount, dispatch.amount_received + current);
+      const current = this.paymentForm.controls.amountReceived.value;
+      const newTotal = current === null
+        ? dispatch.amount_received
+        : this.roundMoney(dispatch.amount_received + current);
       if (!(newTotal > 0 && newTotal < dispatch.total_amount)) {
-        this.paymentForm.controls.amountReceived.setValue(0);
+        this.paymentForm.controls.amountReceived.setValue(null);
       }
       amountInput?.focus();
       return;
@@ -742,7 +766,16 @@ export class ExportDispatchComponent implements OnInit {
     this.errorMessage.set('');
     this.onPaymentAmountChange(dispatch);
     const value = this.paymentForm.getRawValue();
-    const additionalPayment = this.clampAdditionalPayment(value.amountReceived, this.dueAmount(dispatch));
+    const additionalPayment = value.amountReceived;
+    if (
+      additionalPayment === null ||
+      !Number.isFinite(additionalPayment) ||
+      additionalPayment < 0 ||
+      additionalPayment > this.dueAmount(dispatch)
+    ) {
+      this.errorMessage.set('Amount received must be greater than or equal to zero and cannot exceed the remaining due.');
+      return;
+    }
     const amountReceived = this.roundMoney(Math.min(
       dispatch.total_amount,
       dispatch.amount_received + additionalPayment,
@@ -781,13 +814,6 @@ export class ExportDispatchComponent implements OnInit {
     this.paymentForm.controls.paymentStatus.setValue(
       this.expectedPaymentStatus(newTotalReceived, dispatch.total_amount),
       { emitEvent: false },
-    );
-  }
-
-  private clampAdditionalPayment(value: number, due: number): number {
-    const amount = Number(value);
-    return this.roundMoney(
-      Number.isFinite(amount) ? Math.min(Math.max(amount, 0), due) : 0,
     );
   }
 

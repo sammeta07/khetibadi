@@ -200,6 +200,44 @@
   cursor: pointer;
 }
 
+.farm-card-icon-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.farm-icon-button {
+  width: 25px;
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e2d8;
+  border-radius: 5px;
+  padding: 0;
+  background: #fff;
+  color: #2f5439;
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:hover {
+    background: #f1f6f1;
+  }
+
+  &.delete {
+    color: #b91c1c;
+  }
+}
+
 .farm-invite-button {
   width: max-content;
   min-height: 32px;

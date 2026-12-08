@@ -113,13 +113,11 @@
         @for (company of companyDispatchGroups(); track company.key) {
           <article class="company-dispatch-card">
             <header class="company-dispatch-header">
-              <div class="company-dispatch-identity">
-                <div class="company-dispatch-name-row">
-                  <h3>{{ company.companyName | smartTitleCase }}</h3>
-                  <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
-                </div>
+              <h3 class="company-dispatch-name">{{ company.companyName | smartTitleCase }}</h3>
+              <div class="company-dispatch-meta">
+                <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
                 @if (company.contactSummary) {
-                  <p class="company-contact-summary">{{ company.contactSummary }}</p>
+                  <span class="company-contact-summary">{{ company.contactSummary }}</span>
                 }
               </div>
               <div class="company-financial-summary">
@@ -197,7 +195,7 @@
                       </div>
                       <div class="payment-edit-actions">
                         <button type="button" class="secondary-action" [disabled]="busy()" (click)="cancelPaymentEdit()">Cancel</button>
-                        <button type="submit" class="primary-action" [disabled]="busy() || paymentForm.invalid">Save Payment</button>
+                        <button type="submit" class="primary-action" [disabled]="!canSavePayment(dispatch.record)">Save Payment</button>
                       </div>
                     </form>
                   }

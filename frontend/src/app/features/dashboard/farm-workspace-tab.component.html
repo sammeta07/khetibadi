@@ -238,7 +238,7 @@
         @if (role() === 'SUPERVISOR') {
           <form class="quick-add-form fertilizer-form" (submit)="addFertilizer($event)">
             <label>
-              Fertilizer name
+              Name
               <input
                 appNormalizeText
                 type="text"
@@ -249,7 +249,7 @@
               />
             </label>
             <label>
-              Default unit
+              Unit
               <select [value]="fertilizerUnit()" (change)="fertilizerUnit.set(inputValue($event))">
                 <option value="kg">kg</option>
                 <option value="liter">liter</option>
@@ -257,7 +257,7 @@
               </select>
             </label>
             <label>
-              Initial Qty
+              Quantity
               <input
                 type="number"
                 min="0"
@@ -285,7 +285,6 @@
                 <span class="fertilizer-identity">
                   <span class="fertilizer-serial" aria-hidden="true">{{ $index + 1 }}.</span>
                   <span class="fertilizer-name">{{ fertilizer.name | smartTitleCase }}</span>
-                  <span class="fertilizer-unit">{{ fertilizer.default_unit }}</span>
                   <span
                     class="fertilizer-stock-badge"
                     [attr.title]="'Remaining / total fertilizer stock'"
@@ -298,11 +297,13 @@
                   <span class="fertilizer-actions">
                     @if (fertilizerRestockEditorId() !== fertilizer.id) {
                       <button
-                        class="fertilizer-stock-button"
+                        class="fertilizer-stock-button fertilizer-restock-trigger"
                         type="button"
-                        [disabled]="fertilizerStockChangingIds().has(fertilizer.id)"
+                        [attr.aria-label]="'Add stock to ' + fertilizer.name"
+                        title="Add stock"
+                        [disabled]="!fertilizer.is_active || fertilizerStockChangingIds().has(fertilizer.id)"
                         (click)="openFertilizerRestock(fertilizer)"
-                      >+ Stock</button>
+                      >+</button>
                     }
                     <label class="chunk-enable-toggle fertilizer-toggle" [attr.title]="fertilizer.is_active ? 'Disable fertilizer' : 'Enable fertilizer'">
                       <input
@@ -316,7 +317,7 @@
                   </span>
                 }
               </div>
-              @if (fertilizerRestockEditorId() === fertilizer.id) {
+              @if (fertilizer.is_active && fertilizerRestockEditorId() === fertilizer.id) {
                 <form class="fertilizer-restock-form" (submit)="addFertilizerStock(fertilizer, $event)">
                   <label>
                     Add stock ({{ fertilizer.default_unit }})

@@ -209,7 +209,11 @@ describe('ReportComponent', () => {
 
     component['openReportViewer']('fertilizer');
     fixture.detectChanges();
-    expect(component['reportViewerMetadata']()).toContain(formatDateForDisplay(toDate));
+    expect(component['reportViewerDateRange']()).toContain(formatDateForDisplay(toDate));
+    expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer-metadata')?.textContent)
+      .toContain('North Farm • All chunks');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer-date-range')?.textContent)
+      .toContain(formatDateForDisplay(toDate));
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.fertilizer-log-pill')?.textContent?.trim(),
     ).toBe('Magnesium');

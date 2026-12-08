@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
@@ -15,16 +15,6 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-const SUPERVISOR_WORKSPACE_SECTIONS = new Set([
-  'entry',
-  'chunks',
-  'fertilizers',
-  'reports',
-  'exports',
-  'workers',
-  'analytics',
-]);
-const OWNER_WORKSPACE_SECTIONS = new Set(['reports', 'exports', 'workers', 'analytics']);
 const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'reports', 'exports']);
 
 @Component({
@@ -67,44 +57,6 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly fertilizerStockChangingIds = signal<ReadonlySet<string>>(new Set());
   public readonly plantationChunkId = signal('');
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
-  public readonly farmSwitcherOpen = signal(false);
-  public readonly switchableFarms = computed<Farm[]>(() => {
-    const user = this.authState.user();
-    return [...new Map(
-      [...(user?.ownedFarms ?? []), ...(user?.managedFarms ?? [])].map((farm) => [farm.id, farm]),
-    ).values()];
-  });
-  public readonly defaultWorkspaceTabForFarm = (farmId: string): 'entry' | 'reports' =>
-    this.workspaceRoleForFarm(farmId) === 'OWNER' ? 'reports' : 'entry';
-  public switchFarmRoute(farmId: string): UrlTree {
-    const parsedUrl = this.router.parseUrl(this.router.url);
-    const pathSegments = parsedUrl.root.children['primary']?.segments.map((segment) => segment.path) ?? [];
-    const currentFarmId =
-      pathSegments[0] === 'farms' ? normalizeFarmId(pathSegments[1]) : null;
-    const currentFarmSections =
-      currentFarmId
-        ? pathSegments.slice(2)
-        : [];
-    const currentRole = this.role() ?? (
-      currentFarmId ? this.workspaceRoleForFarm(currentFarmId) : null
-    );
-    const targetRole = this.workspaceRoleForFarm(farmId);
-    const sameRole = currentRole !== null && currentRole === targetRole;
-    const allowedSections = targetRole === 'OWNER'
-      ? OWNER_WORKSPACE_SECTIONS
-      : SUPERVISOR_WORKSPACE_SECTIONS;
-    const currentSection = currentFarmSections[0];
-    const targetSections = sameRole && currentSection && allowedSections.has(currentSection)
-      ? currentFarmSections
-      : [this.defaultWorkspaceTabForFarm(farmId)];
-
-    return this.router.createUrlTree(
-      ['/farms', farmId, ...targetSections],
-      sameRole
-        ? { queryParams: parsedUrl.queryParams, fragment: parsedUrl.fragment ?? undefined }
-        : undefined,
-    );
-  }
   public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
@@ -157,14 +109,6 @@ export class FarmWorkspaceComponent implements OnInit {
         this.role.set(null);
         void this.loadWorkspace();
       });
-  }
-
-  public toggleFarmSwitcher(): void {
-    this.farmSwitcherOpen.update((open) => !open);
-  }
-
-  public closeFarmSwitcher(): void {
-    this.farmSwitcherOpen.set(false);
   }
 
   public get showWorkspaceTabs(): boolean {
@@ -375,6 +319,9 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   public openFertilizerRestock(fertilizer: Fertilizer): void {
+    if (!fertilizer.is_active || this.fertilizerStockChangingIds().has(fertilizer.id)) {
+      return;
+    }
     this.fertilizerRestockEditorId.set(fertilizer.id);
     this.fertilizerRestockQuantity.set('');
     this.errorMessage.set('');
@@ -442,6 +389,9 @@ export class FarmWorkspaceComponent implements OnInit {
   ): Promise<void> {
     if (this.fertilizerStatusChangingIds().has(fertilizer.id)) {
       return;
+    }
+    if (!isActive && this.fertilizerRestockEditorId() === fertilizer.id) {
+      this.cancelFertilizerRestock();
     }
     const previousIsActive = this.fertilizers().find((current) => current.id === fertilizer.id)?.is_active
       ?? fertilizer.is_active;
@@ -618,17 +568,4 @@ export class FarmWorkspaceComponent implements OnInit {
       Math.abs(value * 100 - Math.round(value * 100)) <= 1e-8;
   }
 
-  private workspaceRoleForFarm(farmId: string): WorkspaceRole | null {
-    const user = this.authState.user();
-    if (user?.managedFarms.some((farm) => farm.id === farmId)) {
-      return 'SUPERVISOR';
-    }
-    if (user?.ownedFarms.some((farm) => farm.id === farmId)) {
-      return 'OWNER';
-    }
-    if (user?.workerFarms.some((farm) => farm.id === farmId)) {
-      return 'WORKER';
-    }
-    return null;
-  }
 }
