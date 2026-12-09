@@ -23,6 +23,8 @@ import { exportsTypeDefs } from './exports/exports.schema.js';
 import { exportsResolvers } from './exports/exports.resolvers.js';
 import { workersTypeDefs } from './workers/workers.schema.js';
 import { workersResolvers } from './workers/workers.resolvers.js';
+import { godownTypeDefs } from './godown/godown.schema.js';
+import { godownResolvers } from './godown/godown.resolvers.js';
 
 const modules = [
   roleResolvers,
@@ -37,6 +39,7 @@ const modules = [
   reportResolvers,
   exportsResolvers,
   workersResolvers,
+  godownResolvers,
 ];
 
 export const typeDefs = [
@@ -53,6 +56,7 @@ export const typeDefs = [
   reportTypeDefs,
   exportsTypeDefs,
   workersTypeDefs,
+  godownTypeDefs,
 ].join('\n');
 
 export const resolvers = modules.reduce((merged, module) => {

@@ -1,8 +1,8 @@
 <section class="panel daily-entry-panel">
   @if (!canEdit()) {
     <app-empty-state
-      title="Supervisor access required"
-      subtitle="Only a Supervisor assigned to this farm can record daily entries."
+      title="Farm access required"
+      subtitle="Only the farm owner or an assigned Supervisor can record daily entries."
       badge="Access"
     />
   } @else {
@@ -198,6 +198,59 @@
             }
           </fieldset>
         </div>
+
+        <fieldset class="choice-group godown-choice">
+          <legend class="choice-heading">
+            <span>Godown consumables ({{ selectedGodownControls().length }} selected)</span>
+          </legend>
+          @if (selectedGodownControls().length) {
+            <section class="godown-entry-section" aria-label="Selected Godown items">
+              <h3>Selected ({{ selectedGodownControls().length }})</h3>
+              @for (control of selectedGodownControls(); track control.stock.itemId) {
+                <article class="godown-entry-card selected">
+                  <div class="godown-entry-item">
+                    <input type="checkbox" [id]="'godown-selected-' + control.stock.itemId" [formControl]="control.selected" (change)="onGodownItemChange(control)" />
+                    <div class="godown-entry-info">
+                      <label [for]="'godown-selected-' + control.stock.itemId">{{ control.stock.name }}</label>
+                      <span>{{ godownCategoryLabel(control.stock.category) }}</span>
+                      <strong>Available in Godown: {{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
+                      @if (godownStockPreview(control); as preview) {
+                        @if (preview.exceeds) { <span class="godown-entry-warning" role="alert">Insufficient stock. Reduce quantity or buy more before saving.</span> }
+                      }
+                    </div>
+                  </div>
+                  <label class="fertilizer-quantity">Quantity per chunk
+                    <input type="number" min="0.01" step="0.01" [formControl]="control.quantity" [attr.aria-label]="'Quantity per chunk in ' + control.stock.unit + ' for ' + control.stock.name" (input)="refreshFormState()" (focus)="scrollFocusedInputIntoView($event)" />
+                  </label>
+                </article>
+              }
+            </section>
+          }
+          <section class="godown-entry-section" aria-label="Available Godown items">
+            <h3>Available in Godown</h3>
+            @if (godownControls().length > 4) {
+              <label class="fertilizer-search"><span class="visually-hidden">Search Godown items</span><input type="search" placeholder="Search Godown items…" aria-label="Search Godown items" [value]="godownSearch()" (input)="setGodownSearch($event)" (focus)="scrollFocusedInputIntoView($event)" /></label>
+            }
+            @for (control of availableGodownControls(); track control.stock.itemId) {
+              <article class="godown-entry-card">
+                <div class="godown-entry-item">
+                  <input type="checkbox" [id]="'godown-available-' + control.stock.itemId" [formControl]="control.selected" (change)="onGodownItemChange(control)" />
+                  <div class="godown-entry-info">
+                    <label [for]="'godown-available-' + control.stock.itemId">{{ control.stock.name }}</label>
+                    <span>{{ godownCategoryLabel(control.stock.category) }}</span>
+                    <strong>Available in Godown: {{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
+                  </div>
+                </div>
+              </article>
+            } @empty {
+              @if (!selectedGodownControls().length) {
+                <p class="godown-empty-note">No purchased fertilizers, pesticides, or field supplies are available in this farm’s Godown.</p>
+              } @else {
+                <p class="godown-empty-note">All available Godown items are selected above.</p>
+              }
+            }
+          </section>
+        </fieldset>
 
         <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
           {{ busy() ? 'Saving…' : saveButtonLabel() }}

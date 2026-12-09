@@ -1,0 +1,217 @@
+import { Injectable, inject } from '@angular/core';
+import { GraphqlService } from '../../../core/graphql/graphql.service';
+
+export type GodownCategory =
+  | 'FERTILIZER_PESTICIDE'
+  | 'PLANTATION'
+  | 'FIELD_SUPPLY'
+  | 'PACKAGING';
+
+export interface GodownItem {
+  id: string;
+  farmId: string;
+  name: string;
+  category: GodownCategory;
+  unit: string;
+  lowStockThreshold: number;
+  isActive: boolean;
+}
+
+export interface GodownStock {
+  itemId: string;
+  name: string;
+  category: GodownCategory;
+  unit: string;
+  lowStockThreshold: number;
+  purchasedQty: number;
+  usedQty: number;
+  availableQty: number;
+  avgUnitCost: number;
+  stockValue: number;
+  isLowStock: boolean;
+}
+
+export interface GodownChunkInputCost {
+  chunkId: string;
+  totalCost: number;
+}
+
+export interface GodownMovement {
+  id: string;
+  farmId: string;
+  itemId: string;
+  itemName: string;
+  unit: string;
+  movementType: 'IN' | 'OUT' | 'ADJUSTMENT';
+  quantity: number;
+  unitCost: number;
+  referenceType: string;
+  referenceId: string | null;
+  chunkId: string | null;
+  movementDate: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface GodownPurchase {
+  id: string;
+  purchaseDate: string;
+  supplierName: string;
+  invoiceNo: string | null;
+  paymentStatus: 'PAID' | 'PENDING';
+  totalAmount: number;
+  notes: string | null;
+  items: Array<{
+    id: string;
+    itemId: string;
+    itemName: string;
+    unit: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+  }>;
+}
+
+interface GodownDataResponse {
+  godownItems: GodownItem[];
+  godownStockSummary: GodownStock[];
+  godownPurchases: GodownPurchase[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class GodownService {
+  private readonly graphql = inject(GraphqlService);
+
+  async getItems(farmId: string): Promise<GodownItem[]> {
+    const result = await this.graphql.request<{ godownItems: GodownItem[] }>(`
+      query($farmId: ID!) {
+        godownItems(farmId: $farmId) {
+          id farmId name category unit lowStockThreshold isActive
+        }
+      }
+    `, { farmId });
+    return result.godownItems ?? [];
+  }
+
+  async getStockSummary(farmId: string): Promise<GodownStock[]> {
+    const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
+      query($farmId: ID!) {
+        godownStockSummary(farmId: $farmId) {
+          itemId name category unit lowStockThreshold purchasedQty usedQty
+          availableQty avgUnitCost stockValue isLowStock
+        }
+      }
+    `, { farmId });
+    return result.godownStockSummary ?? [];
+  }
+
+  async getChunkInputCosts(farmId: string): Promise<GodownChunkInputCost[]> {
+    const result = await this.graphql.request<{
+      godownChunkInputCosts: GodownChunkInputCost[];
+    }>(`
+      query($farmId: ID!) {
+        godownChunkInputCosts(farmId: $farmId) { chunkId totalCost }
+      }
+    `, { farmId });
+    return result.godownChunkInputCosts ?? [];
+  }
+
+  async getInventoryReport(farmId: string): Promise<{
+    stocks: GodownStock[];
+    movements: GodownMovement[];
+  }> {
+    const result = await this.graphql.request<{
+      godownStockSummary: GodownStock[];
+      godownMovements: GodownMovement[];
+    }>(`
+      query($farmId: ID!) {
+        godownStockSummary(farmId: $farmId) {
+          itemId name category unit lowStockThreshold purchasedQty usedQty
+          availableQty avgUnitCost stockValue isLowStock
+        }
+        godownMovements(farmId: $farmId) {
+          id farmId itemId itemName unit movementType quantity unitCost
+          referenceType referenceId chunkId movementDate notes createdAt
+        }
+      }
+    `, { farmId });
+    return {
+      stocks: result.godownStockSummary ?? [],
+      movements: result.godownMovements ?? [],
+    };
+  }
+
+  async load(farmId: string): Promise<GodownDataResponse> {
+    return this.graphql.request<GodownDataResponse>(`
+      query($farmId: ID!) {
+        godownItems(farmId: $farmId) {
+          id farmId name category unit lowStockThreshold isActive
+        }
+        godownStockSummary(farmId: $farmId) {
+          itemId name category unit lowStockThreshold purchasedQty usedQty
+          availableQty avgUnitCost stockValue isLowStock
+        }
+        godownPurchases(farmId: $farmId) {
+          id purchaseDate supplierName invoiceNo paymentStatus totalAmount notes
+          items { id itemId itemName unit quantity unitPrice totalPrice }
+        }
+      }
+    `, { farmId });
+  }
+
+  async createItem(farmId: string, input: {
+    name: string;
+    category: GodownCategory;
+    unit: string;
+    lowStockThreshold: number;
+  }): Promise<GodownItem> {
+    const result = await this.graphql.request<{ createGodownItem: GodownItem }>(`
+      mutation($farmId: ID!, $input: CreateGodownItemInput!) {
+        createGodownItem(farmId: $farmId, input: $input) {
+          id farmId name category unit lowStockThreshold isActive
+        }
+      }
+    `, { farmId, input });
+    return result.createGodownItem;
+  }
+
+  async updateItem(farmId: string, itemId: string, input: {
+    name: string;
+    category: GodownCategory;
+    unit: string;
+    lowStockThreshold: number;
+    isActive: boolean;
+  }): Promise<void> {
+    await this.graphql.request(`
+      mutation($farmId: ID!, $itemId: ID!, $input: UpdateGodownItemInput!) {
+        updateGodownItem(farmId: $farmId, itemId: $itemId, input: $input) {
+          id
+        }
+      }
+    `, { farmId, itemId, input });
+  }
+
+  async createPurchase(input: {
+    farmId: string;
+    purchaseDate: string;
+    supplierName: string;
+    invoiceNo: string | null;
+    paymentStatus: 'PAID' | 'PENDING';
+    notes: string | null;
+    items: Array<{ itemId: string; quantity: number; unitPrice: number }>;
+  }): Promise<void> {
+    await this.graphql.request(`
+      mutation($input: CreateGodownPurchaseInput!) {
+        createGodownPurchase(input: $input) { id }
+      }
+    `, { input });
+  }
+
+  async markPaid(farmId: string, purchaseId: string): Promise<void> {
+    await this.graphql.request(`
+      mutation($farmId: ID!, $purchaseId: ID!) {
+        markPurchasePaid(farmId: $farmId, purchaseId: $purchaseId) { id }
+      }
+    `, { farmId, purchaseId });
+  }
+}

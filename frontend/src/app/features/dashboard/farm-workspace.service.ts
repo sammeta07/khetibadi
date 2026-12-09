@@ -14,6 +14,9 @@ export interface ChunkPlantation {
   expected_yield_unit: string;
   planted_date: string | null;
   created_by: string;
+  material_item_id?: string | null;
+  material_quantity?: number | null;
+  material_cost?: number;
 }
 
 export interface WorkspaceMasterData {
@@ -46,6 +49,8 @@ export interface PlantationInput {
   expectedYieldQty: number;
   expectedYieldUnit: string;
   plantedDate: string | null;
+  materialItemId?: string | null;
+  materialQuantity?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -60,7 +65,7 @@ export class FarmWorkspaceService {
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
-          chunks { id farm_id chunk_code is_active isDisabled }
+          chunks { id farm_id chunk_code area_size is_active isDisabled }
           fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
           members { user_id name role is_active }
         }
@@ -82,6 +87,7 @@ export class FarmWorkspaceService {
         getChunkPlantations(farmId: $farmId) {
           id chunk_id farm_id plant_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
+          material_item_id material_quantity material_cost
         }
       }
     `, { farmId }, (fresh) => onRefresh?.(fresh.getChunkPlantations));
@@ -101,6 +107,7 @@ export class FarmWorkspaceService {
         id: chunk.id,
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
+        area_size: chunk.area_size,
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
       })),
@@ -134,6 +141,7 @@ export class FarmWorkspaceService {
         addChunkPlantation(farmId: $farmId, input: $input) {
           id chunk_id farm_id plant_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
+          material_item_id material_quantity material_cost
         }
       }
     `, { farmId, input });
@@ -150,6 +158,7 @@ export class FarmWorkspaceService {
         updateChunkPlantation(farmId: $farmId, plantationId: $plantationId, input: $input) {
           id chunk_id farm_id plant_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
+          material_item_id material_quantity material_cost
         }
       }
     `, { farmId, plantationId, input });

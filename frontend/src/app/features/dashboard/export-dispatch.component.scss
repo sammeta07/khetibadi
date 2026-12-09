@@ -1002,9 +1002,8 @@ textarea {
 
 .company-manager-row strong,
 .company-manager-row small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .company-manager-row strong {
@@ -1060,6 +1059,34 @@ textarea {
 .dispatch-items-editor {
   display: grid;
   gap: 6px;
+}
+
+.packaging-editor {
+  display: grid;
+  gap: 7px;
+  border: 1px solid #e1e9e2;
+  border-radius: 8px;
+  padding: 9px;
+  background: #fbfdfb;
+}
+
+.packaging-editor h3 {
+  margin: 0;
+  color: #1b3b2b;
+  font-size: 0.78rem;
+}
+
+.packaging-editor p {
+  margin: 0;
+  color: #64756a;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.packaging-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .items-heading {

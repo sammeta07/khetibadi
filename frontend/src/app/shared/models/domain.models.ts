@@ -30,6 +30,7 @@ export interface Plot {
   id: string;
   farm_id: string;
   plot_code: string;
+  area_size?: number | null;
   is_active: boolean;
   isDisabled: boolean;
 }

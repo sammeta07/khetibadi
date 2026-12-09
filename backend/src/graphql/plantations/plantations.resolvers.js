@@ -1,8 +1,9 @@
 import { pool } from '../../config/db.js';
 import {
-  requireFarmSupervisor,
+  requireFarmSupervisorOrOwner,
   requireFarmMember,
 } from '../../authorization/guards.js';
+import { withTransaction } from '../shared/transaction.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
 import { normalizeLower } from '../../utils/sanitize.js';
@@ -35,6 +36,21 @@ function validatePlantationInput(input) {
   if (plantedDate !== null && !isValidDate(plantedDate)) {
     throw fail('Enter a valid planted date.');
   }
+  const materialItemId = input.materialItemId == null
+    ? null
+    : positiveId(input.materialItemId, 'Planting material');
+  const materialQuantity = input.materialQuantity == null ? null : Number(input.materialQuantity);
+  if ((materialItemId === null) !== (materialQuantity === null)) {
+    throw fail('Select a planting material and enter its quantity together.');
+  }
+  if (
+    materialQuantity !== null &&
+    (!Number.isFinite(materialQuantity) || materialQuantity <= 0 ||
+      materialQuantity > 9999999999.99 ||
+      Math.abs(materialQuantity * 100 - Math.round(materialQuantity * 100)) > 1e-8)
+  ) {
+    throw fail('Planting material quantity must be greater than zero with at most two decimal places.');
+  }
   return {
     chunkId: positiveId(input.chunkId, 'Chunk ID'),
     plantName,
@@ -44,6 +60,8 @@ function validatePlantationInput(input) {
     expectedYieldQty,
     expectedYieldUnit,
     plantedDate,
+    materialItemId,
+    materialQuantity,
   };
 }
 
@@ -52,6 +70,8 @@ async function loadPlantation(client, farmId, plantationId) {
     `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
             expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
             expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
+            cp.material_item_id, cp.material_quantity::float8 AS material_quantity,
+            cp.material_cost::float8 AS material_cost,
             cp.created_by, p.chunk_code
      FROM chunk_plantations cp
      JOIN plots p ON p.id = cp.chunk_id
@@ -80,6 +100,8 @@ export const plantationResolvers = {
         `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
                 expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
                 expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
+                cp.material_item_id, cp.material_quantity::float8 AS material_quantity,
+                cp.material_cost::float8 AS material_cost,
                 cp.created_by, p.chunk_code
          FROM chunk_plantations cp
          JOIN plots p ON p.id = cp.chunk_id
@@ -94,44 +116,85 @@ export const plantationResolvers = {
   Mutation: {
     addChunkPlantation: async (_, { farmId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmSupervisor(context, id);
+      const user = requireFarmSupervisorOrOwner(context, id);
       const values = validatePlantationInput(input);
-      const chunk = await pool.query(
-        `SELECT id FROM plots
-         WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
-        [values.chunkId, id],
-      );
-      if (!chunk.rows[0]) {
-        throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
-      }
-      const inserted = await pool.query(
-        `INSERT INTO chunk_plantations
-           (chunk_id, farm_id, plant_name, plant_category, plant_count,
-            expected_yield_type, expected_yield_qty, expected_yield_unit,
-            planted_date, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING id`,
-        [
-          values.chunkId,
-          id,
-          values.plantName,
-          values.plantCategory,
-          values.plantCount,
-          values.expectedYieldType,
-          values.expectedYieldQty,
-          values.expectedYieldUnit,
-          values.plantedDate,
-          user.id,
-        ],
-      );
-      return loadPlantation(pool, id, inserted.rows[0].id);
+      const plantationId = await withTransaction(async (client) => {
+        const chunk = await client.query(
+          `SELECT id FROM plots
+           WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
+          [values.chunkId, id],
+        );
+        if (!chunk.rows[0]) throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
+
+        let unitCost = 0;
+        if (values.materialItemId !== null) {
+          const itemResult = await client.query(
+            `SELECT id, name, unit FROM godown_items
+             WHERE id = $1 AND farm_id = $2 AND category = 'PLANTATION' AND is_active = TRUE
+             FOR UPDATE`,
+            [values.materialItemId, id],
+          );
+          const item = itemResult.rows[0];
+          if (!item) throw fail('Selected planting material is unavailable for this farm.', 'NOT_FOUND');
+          const stockResult = await client.query(
+            `SELECT COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0)
+                    - COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'OUT'), 0)
+                    + COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'ADJUSTMENT'), 0)
+                    AS available,
+                    COALESCE(
+                      SUM(quantity * unit_cost) FILTER (WHERE movement_type = 'IN')
+                      / NULLIF(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0), 0
+                    ) AS average_cost
+             FROM godown_stock_movements WHERE farm_id = $1 AND item_id = $2`,
+            [id, values.materialItemId],
+          );
+          const stock = stockResult.rows[0];
+          if (values.materialQuantity > Number(stock.available) + 1e-8) {
+            throw fail(`${item.name} has ${stock.available} ${item.unit} available.`, 'INSUFFICIENT_GODOWN_STOCK');
+          }
+          unitCost = Number(stock.average_cost);
+        }
+
+        const materialCost = Math.round(values.materialQuantity * unitCost * 100) / 100;
+        const inserted = await client.query(
+          `INSERT INTO chunk_plantations
+             (chunk_id, farm_id, plant_name, plant_category, plant_count,
+              expected_yield_type, expected_yield_qty, expected_yield_unit,
+              planted_date, created_by, material_item_id, material_quantity, material_cost)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           RETURNING id`,
+          [
+            values.chunkId, id, values.plantName, values.plantCategory, values.plantCount,
+            values.expectedYieldType, values.expectedYieldQty, values.expectedYieldUnit,
+            values.plantedDate, user.id, values.materialItemId, values.materialQuantity, materialCost,
+          ],
+        );
+        const createdId = inserted.rows[0].id;
+        if (values.materialItemId !== null) {
+          await client.query(
+            `INSERT INTO godown_stock_movements
+               (farm_id, item_id, movement_type, quantity, unit_cost, reference_type,
+                reference_id, chunk_id, movement_date, notes)
+             VALUES ($1, $2, 'OUT', $3, $4, 'PLANTATION', $5, $6, COALESCE($7::date, CURRENT_DATE), $8)`,
+            [
+              id, values.materialItemId, values.materialQuantity, unitCost, createdId,
+              values.chunkId, values.plantedDate, `Plantation: ${values.plantName}`,
+            ],
+          );
+        }
+        return createdId;
+      });
+      return loadPlantation(pool, id, plantationId);
     },
 
     updateChunkPlantation: async (_, { farmId, plantationId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmSupervisor(context, id);
+      requireFarmSupervisorOrOwner(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const values = validatePlantationInput(input);
+      if (values.materialItemId !== null || values.materialQuantity !== null) {
+        throw fail('Planting material can only be recorded when creating a plantation.');
+      }
       const chunk = await pool.query(
         `SELECT id FROM plots
          WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
@@ -168,7 +231,7 @@ export const plantationResolvers = {
 
     deleteChunkPlantation: async (_, { farmId, plantationId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmSupervisor(context, id);
+      requireFarmSupervisorOrOwner(context, id);
       const plantation = positiveId(plantationId, 'Plantation ID');
       const deleted = await pool.query(
         'DELETE FROM chunk_plantations WHERE farm_id = $1 AND id = $2',

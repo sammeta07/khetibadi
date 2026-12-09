@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, signal, untracked, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -11,7 +12,9 @@ import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader
 import { Plot, ReportRow } from '../../shared/models/domain.models';
 import { formatDateForDisplay, formatLocalDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
+import { RouterLink } from '@angular/router';
 import { ExportDispatch, ExportDispatchService } from '../dashboard/export-dispatch.service';
+import { GodownMovement, GodownService, GodownStock } from '../farm-workspace/godown/godown.service';
 import {
   fertilizerNamesForPdf,
   groupDailyReportRows,
@@ -34,6 +37,15 @@ interface ExportCompanyGroup {
   dispatches: ExportDispatch[];
 }
 
+interface ChunkInputCostRow {
+  key: string;
+  chunkName: string;
+  itemName: string;
+  quantity: number;
+  unit: string;
+  totalCost: number;
+}
+
 @Component({
   selector: 'app-report',
   standalone: true,
@@ -43,6 +55,7 @@ interface ExportCompanyGroup {
     ReactiveFormsModule,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
+    RouterLink,
   ],
   templateUrl: './report.component.html',
   styleUrl: './report.component.scss',
@@ -50,6 +63,8 @@ interface ExportCompanyGroup {
 export class ReportComponent {
   private readonly reportService = inject(ReportService);
   private readonly exportDispatchService = inject(ExportDispatchService);
+  private readonly godownService = inject(GodownService);
+  private readonly route = inject(ActivatedRoute);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private readonly smartTitleCasePipe = new SmartTitleCasePipe();
@@ -73,6 +88,70 @@ export class ReportComponent {
   protected readonly plantationLogs = computed(() => this.plantations());
   protected readonly fertilizerLogs = computed(() => this.rows());
   protected readonly dispatches = signal<ExportDispatch[]>([]);
+  protected readonly godownStocks = signal<GodownStock[]>([]);
+  protected readonly godownMovements = signal<GodownMovement[]>([]);
+  private readonly reversedInputMovementKeys = computed(() => new Set(
+    this.godownMovements()
+      .filter((movement) =>
+        movement.movementType === 'ADJUSTMENT' &&
+        movement.notes === 'Reversal: daily entry deleted',
+      )
+      .map((movement) => this.inputMovementKey(movement)),
+  ));
+  private readonly reportFilterRevision = signal(0);
+  protected readonly filteredGodownMovements = computed(() => {
+    this.reportFilterRevision();
+    const { fromDate, toDate, chunkId } = this.filters.getRawValue();
+    return this.godownMovements().filter((movement) =>
+      movement.movementDate >= fromDate &&
+      movement.movementDate <= toDate &&
+      (!chunkId || movement.chunkId === chunkId),
+    );
+  });
+  protected readonly godownStockValue = computed(() =>
+    this.godownStocks().reduce((total, item) => total + item.stockValue, 0),
+  );
+  protected readonly totalInputCost = computed(() =>
+    this.filteredGodownMovements()
+      .filter((movement) =>
+        movement.movementType === 'OUT' &&
+        ['DAILY_ENTRY', 'PLANTATION'].includes(movement.referenceType) &&
+        !this.reversedInputMovementKeys().has(this.inputMovementKey(movement)),
+      )
+      .reduce((total, movement) => total + movement.quantity * movement.unitCost, 0),
+  );
+  protected readonly harvestDispatchOutput = computed(() => {
+    const dispatches = this.exportLogs();
+    return {
+      boxes: dispatches.reduce((total, dispatch) => total + dispatch.total_boxes, 0),
+      amount: dispatches.reduce((total, dispatch) => total + dispatch.total_amount, 0),
+    };
+  });
+  protected readonly chunkInputCostBreakdown = computed<ChunkInputCostRow[]>(() => {
+    const grouped = new Map<string, ChunkInputCostRow>();
+    for (const movement of this.filteredGodownMovements()) {
+      if (movement.movementType !== 'OUT' ||
+          !['DAILY_ENTRY', 'PLANTATION'].includes(movement.referenceType) ||
+          this.reversedInputMovementKeys().has(this.inputMovementKey(movement))) continue;
+      const chunk = this.plots().find((plot) => plot.id === movement.chunkId);
+      const chunkName = chunk?.plot_code ?? 'Farm-wide';
+      const key = `${movement.chunkId ?? 'farm'}:${movement.itemId}`;
+      const row = grouped.get(key) ?? {
+        key,
+        chunkName,
+        itemName: movement.itemName,
+        quantity: 0,
+        unit: movement.unit,
+        totalCost: 0,
+      };
+      row.quantity += movement.quantity;
+      row.totalCost += movement.quantity * movement.unitCost;
+      grouped.set(key, row);
+    }
+    return [...grouped.values()].sort((left, right) =>
+      left.chunkName.localeCompare(right.chunkName) || left.itemName.localeCompare(right.itemName),
+    );
+  });
   protected readonly exportLogs = computed(() => {
     const { fromDate, toDate } = this.filters.getRawValue();
     return this.dispatches()
@@ -122,10 +201,20 @@ export class ReportComponent {
   private plotsFarmId = '';
   private reportRequestId = 0;
   private observedFarmId: string | null = null;
+  private routeChunkId = '';
 
   constructor() {
     this.setPresetDateRange('month');
-    this.filters.valueChanges.subscribe(() => void this.loadReport());
+    this.route.queryParamMap.subscribe((params) => {
+      this.routeChunkId = params.get('chunkId') ?? '';
+      if (this.filters.controls.chunkId.value !== this.routeChunkId) {
+        this.filters.controls.chunkId.setValue(this.routeChunkId);
+      }
+    });
+    this.filters.valueChanges.subscribe(() => {
+      this.reportFilterRevision.update((revision) => revision + 1);
+      void this.loadReport();
+    });
     effect(() => {
       const farmId = this.authState.activeFarm()?.id ?? null;
       if (farmId === this.observedFarmId) {
@@ -139,7 +228,9 @@ export class ReportComponent {
           this.rows.set([]);
           this.plantations.set([]);
           this.dispatches.set([]);
-          this.filters.controls.chunkId.reset('', { emitEvent: false });
+          this.godownStocks.set([]);
+          this.godownMovements.set([]);
+          this.filters.controls.chunkId.reset(this.routeChunkId, { emitEvent: false });
           void this.loadReport();
         });
       }
@@ -148,6 +239,10 @@ export class ReportComponent {
 
   protected get farmName(): string {
     return this.authState.activeFarm()?.farm_name ?? '';
+  }
+
+  private inputMovementKey(movement: GodownMovement): string {
+    return `${movement.referenceId ?? ''}:${movement.itemId}:${movement.chunkId ?? ''}:${movement.quantity}`;
   }
 
   protected async loadReport(): Promise<void> {
@@ -182,7 +277,7 @@ export class ReportComponent {
         this.plots.set(plots);
         this.plotsFarmId = requestedFarmId;
       }
-      const [rows, dispatches] = await Promise.all([
+      const [rows, dispatches, inventory] = await Promise.all([
         this.reportService.getFarmReport(
           requestedFarmId,
           fromDate,
@@ -196,6 +291,7 @@ export class ReportComponent {
           },
         ),
         this.exportDispatchService.getExportDispatches(requestedFarmId),
+        this.godownService.getInventoryReport(requestedFarmId),
       ]);
       if (requestId !== this.reportRequestId) {
         return;
@@ -203,6 +299,8 @@ export class ReportComponent {
       this.rows.set(rows.dailyEntries);
       this.plantations.set(rows.plantations);
       this.dispatches.set(dispatches);
+      this.godownStocks.set(inventory.stocks);
+      this.godownMovements.set(inventory.movements);
     } catch (error) {
       if (requestId === this.reportRequestId) {
         this.errorMessage.set(error instanceof Error ? error.message : 'Could not load the report.');
@@ -251,6 +349,10 @@ export class ReportComponent {
       currency: 'INR',
       maximumFractionDigits: 2,
     }).format(value);
+  }
+
+  protected chunkNameFor(chunkId: string): string {
+    return this.plots().find((plot) => plot.id === chunkId)?.plot_code ?? 'Chunk';
   }
 
   protected openReportViewer(report: ReportType): void {

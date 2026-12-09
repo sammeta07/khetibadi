@@ -6,6 +6,7 @@ import {
   SaveDailyEntriesInput,
   SaveDailyEntriesResponse,
 } from './daily-entry.models';
+import { GodownStock } from '../farm-workspace/godown/godown.service';
 
 @Injectable({ providedIn: 'root' })
 export class DailyEntryService {
@@ -70,5 +71,17 @@ export class DailyEntryService {
       input,
     );
     return result.saveDailyFertilizerEntries;
+  }
+
+  async getGodownStockSummary(farmId: string): Promise<GodownStock[]> {
+    const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
+      query($farmId: ID!) {
+        godownStockSummary(farmId: $farmId) {
+          itemId name category unit lowStockThreshold purchasedQty usedQty
+          availableQty avgUnitCost stockValue isLowStock
+        }
+      }
+    `, { farmId });
+    return result.godownStockSummary ?? [];
   }
 }

@@ -128,3 +128,136 @@ test('saveDailyFertilizerEntries rejects invalid quantities before opening a tra
     pool.connect = originalConnect;
   }
 });
+
+test('saveDailyFertilizerEntries atomically records Godown consumption at the average unit cost', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.includes('FROM plots')) {
+        return { rows: [{ id: 12 }], rowCount: 1 };
+      }
+      if (sql.includes('FROM godown_items')) {
+        return {
+          rows: [{ id: 31, name: 'Fruit Covers', unit: 'pcs', category: 'FIELD_SUPPLY' }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('FROM godown_stock_movements')) {
+        return { rows: [{ item_id: 31, available_quantity: 20, average_unit_cost: 1.5 }] };
+      }
+      if (sql.includes('INSERT INTO daily_fertilizer_entries')) {
+        return { rows: [{ id: 901 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  });
+
+  try {
+    const saved = await dailyEntryResolvers.Mutation.saveDailyFertilizerEntries(
+      null,
+      {
+        farmId: String(farmId),
+        entryDate: '2026-12-07',
+        chunkIds: ['12'],
+        items: [{ godownItemId: '31', unit: 'pcs', quantity: 5 }],
+      },
+      context,
+    );
+
+    assert.equal(saved, true);
+    const movement = calls.find(({ sql }) => sql.includes('INSERT INTO godown_stock_movements'));
+    assert.deepEqual(movement.values, [
+      farmId, 31, 5, 1.5, 901, 12, '2026-12-07', 'Daily field entry',
+    ]);
+    assert.ok(calls.some(({ sql }) => sql === 'COMMIT'));
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('updateDailyFertilizerEntry keeps Godown movement chunk and date in sync', async () => {
+  const originalConnect = pool.connect;
+  const movementUpdates = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      if (sql.includes('FROM daily_fertilizer_entries')) {
+        return { rows: [{ fertilizer_id: null, quantity: 3 }], rowCount: 1 };
+      }
+      if (sql.includes('FROM plots')) return { rows: [{ id: 13 }], rowCount: 1 };
+      if (sql.includes('FROM godown_stock_movements')) {
+        return { rows: [{ id: 91, unit: 'pcs' }], rowCount: 1 };
+      }
+      if (sql.includes('UPDATE godown_stock_movements')) {
+        movementUpdates.push({ sql, values });
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  });
+
+  try {
+    const updated = await dailyEntryResolvers.Mutation.updateDailyFertilizerEntry(
+      null,
+      {
+        farmId: String(farmId),
+        entryId: '44',
+        chunkId: '13',
+        fertilizerId: null,
+        entryDate: '2026-12-08',
+        unit: null,
+      },
+      context,
+    );
+
+    assert.equal(updated, true);
+    assert.equal(movementUpdates.length, 1);
+    assert.deepEqual(movementUpdates[0].values, [farmId, 13, '2026-12-08', 91]);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('deleteDailyFertilizerEntry reverses Godown consumption within the transaction', async () => {
+  const originalConnect = pool.connect;
+  const statements = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      statements.push({ sql, values });
+      if (sql.includes('FROM godown_stock_movements')) {
+        return {
+          rows: [{
+            id: 91,
+            item_id: 31,
+            quantity: 3,
+            unit_cost: 2.5,
+            chunk_id: 12,
+          }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  });
+
+  try {
+    const deleted = await dailyEntryResolvers.Mutation.deleteDailyFertilizerEntry(
+      null,
+      { farmId: String(farmId), entryId: '44' },
+      context,
+    );
+
+    assert.equal(deleted, true);
+    const reversal = statements.find(({ sql }) => sql.includes("VALUES ($1, $2, 'ADJUSTMENT'"));
+    assert.deepEqual(reversal.values, [
+      farmId, 31, 3, 2.5, 44, 12, 'Reversal: daily entry deleted',
+    ]);
+    assert.ok(statements.some(({ sql }) => sql === 'COMMIT'));
+  } finally {
+    pool.connect = originalConnect;
+  }
+});

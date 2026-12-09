@@ -373,6 +373,30 @@
 
         </section>
 
+        <section class="packaging-editor">
+          <h3>Packaging from Godown (optional)</h3>
+          <div class="packaging-fields">
+            <label>
+              Packaging box
+              <select formControlName="packagingItemId">
+                <option value="">Do not deduct packaging stock</option>
+                @for (item of packagingStock(); track item.itemId) {
+                  <option [value]="item.itemId" [disabled]="item.availableQty <= 0">{{ packagingLabel(item) }}</option>
+                }
+              </select>
+            </label>
+            @if (dispatchForm.controls.packagingItemId.value) {
+              <label>
+                Boxes used
+                <input formControlName="packagingQuantity" type="number" min="1" step="1" [max]="packagingAvailable(dispatchForm.controls.packagingItemId.value)" />
+              </label>
+            }
+          </div>
+          @if (!packagingStock().length) {
+            <p>Add packaging items with unit “box” in Godown to track box deductions.</p>
+          }
+        </section>
+
         <div class="dispatch-grand-total">
           <span>{{ totalBoxesForForm() }} boxes · {{ formatWeight(totalWeightForForm()) }} kg</span>
           <strong>{{ formatMoney(grandTotal()) }}</strong>

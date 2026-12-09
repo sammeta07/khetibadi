@@ -497,6 +497,21 @@ export const exportsResolvers = {
       const buyerId = requiredUuid(input.buyerId, 'Buyer ID');
       const dispatchDate = validatePastOrTodayDispatchDate(input.dispatchDate);
       const notes = optionalText(input.notes, 'Notes', 2000);
+      const packagingItemId = input.packagingItemId == null
+        ? null
+        : positiveId(input.packagingItemId, 'Packaging item');
+      const packagingQuantity = input.packagingQuantity == null
+        ? null
+        : Number(input.packagingQuantity);
+      if ((packagingItemId === null) !== (packagingQuantity === null)) {
+        throw fail('Select packaging and enter its quantity together.');
+      }
+      if (
+        packagingQuantity !== null &&
+        (!Number.isSafeInteger(packagingQuantity) || packagingQuantity < 1)
+      ) {
+        throw fail('Packaging quantity must be a positive whole number of boxes.');
+      }
       if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 100) {
         throw fail('Add between 1 and 100 dispatch items.');
       }
@@ -646,6 +661,46 @@ export const exportsResolvers = {
           ],
         );
         const dispatchId = dispatchResult.rows[0].id;
+
+        if (packagingItemId !== null) {
+          const itemResult = await client.query(
+            `SELECT id, name, unit FROM godown_items
+             WHERE id = $1 AND farm_id = $2 AND category = 'PACKAGING'
+               AND is_active = TRUE
+             FOR UPDATE`,
+            [packagingItemId, farmId],
+          );
+          const packaging = itemResult.rows[0];
+          if (!packaging || packaging.unit !== 'box') {
+            throw fail('Select an active packaging item measured in boxes for this farm.', 'NOT_FOUND');
+          }
+          const stockResult = await client.query(
+            `SELECT COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0)
+                    - COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'OUT'), 0)
+                    + COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'ADJUSTMENT'), 0)
+                    AS available,
+                    COALESCE(
+                      SUM(quantity * unit_cost) FILTER (WHERE movement_type = 'IN')
+                      / NULLIF(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0), 0
+                    ) AS average_cost
+             FROM godown_stock_movements WHERE farm_id = $1 AND item_id = $2`,
+            [farmId, packagingItemId],
+          );
+          const stock = stockResult.rows[0];
+          if (packagingQuantity > Number(stock.available) + 1e-8) {
+            throw fail(`${packaging.name} has ${stock.available} boxes available.`, 'INSUFFICIENT_GODOWN_STOCK');
+          }
+          await client.query(
+            `INSERT INTO godown_stock_movements
+               (farm_id, item_id, movement_type, quantity, unit_cost, reference_type,
+                reference_id, movement_date, notes)
+             VALUES ($1, $2, 'OUT', $3, $4, 'EXPORT_DISPATCH', $5, $6, $7)`,
+            [
+              farmId, packagingItemId, packagingQuantity, Number(stock.average_cost),
+              dispatchId, dispatchDate, `Packaging for dispatch #${dispatchId}`,
+            ],
+          );
+        }
 
         for (const item of preparedItems) {
           await client.query(

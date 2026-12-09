@@ -105,6 +105,8 @@ export const exportsTypeDefs = `
     dispatchDate: String!
     amountReceived: Float = 0
     paymentStatus: String = "PENDING"
+    packagingItemId: ID
+    packagingQuantity: Float
     notes: String
     items: [CreateExportDispatchItemInput!]!
   }

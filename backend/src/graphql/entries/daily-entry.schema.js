@@ -1,6 +1,7 @@
 export const dailyEntryTypeDefs = `
   input EntryItemInput {
-    fertilizerId: ID!
+    fertilizerId: ID
+    godownItemId: ID
     unit: String
     quantity: Float
   }

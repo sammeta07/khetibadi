@@ -53,13 +53,21 @@
               </span>
             </div>
             <div class="farm-card-meta">
-              <span class="farm-meta-pill">{{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
-              <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
-              <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+              <span class="farm-meta-pill">Location: {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}</span>
+              <span class="farm-meta-pill">Area (acres): {{ formatArea(farm.total_area) }}</span>
+              <span class="farm-meta-pill">Active chunks: {{ statsFor(farm.id)?.chunksCount ?? 0 }}</span>
               <span class="farm-meta-pill">{{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }} {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}</span>
+              <span class="farm-meta-pill">Godown stock value: ₹{{ (statsFor(farm.id)?.godownStockValue ?? 0) | number:'1.0-2' }}</span>
             </div>
-            @if (isFarmOwner(farm)) {
-              <div class="farm-card-actions">
+            <div class="farm-card-actions">
+              <button
+                class="button button-primary farm-invite-button"
+                type="button"
+                (click)="$event.stopPropagation(); openFarm(farm)"
+              >
+                Open Workspace
+              </button>
+              @if (isFarmOwner(farm)) {
                 <button
                   class="button button-secondary farm-invite-button"
                   type="button"
@@ -69,8 +77,8 @@
                 >
                   Invite Supervisor
                 </button>
-              </div>
-            }
+              }
+            </div>
           </article>
         }
       </div>

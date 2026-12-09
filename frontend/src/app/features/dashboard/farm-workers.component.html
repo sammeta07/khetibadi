@@ -143,6 +143,9 @@
           <div class="worker-empty">
             <strong>No active workers yet</strong>
             <span>Add workers from the Workers section to start attendance.</span>
+            @if (!readOnly) {
+              <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+            }
           </div>
         }
       </section>
@@ -218,6 +221,9 @@
           <div class="worker-empty">
             <strong>No workers added</strong>
             <span>Add workers to view the monthly attendance register.</span>
+            @if (!readOnly) {
+              <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+            }
           </div>
         }
       </section>
@@ -268,6 +274,9 @@
           <div class="worker-empty">
             <strong>No workers in this payment cycle</strong>
             <span>Add a worker or choose another cycle.</span>
+            @if (!readOnly) {
+              <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+            }
           </div>
         }
       </section>

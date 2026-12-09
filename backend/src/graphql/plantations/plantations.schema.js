@@ -26,6 +26,9 @@ export const plantationTypeDefs = `
     expected_yield_qty: Float!
     expected_yield_unit: String!
     planted_date: String
+    material_item_id: ID
+    material_quantity: Float
+    material_cost: Float!
     created_by: ID!
     chunk_code: String!
   }
@@ -39,6 +42,8 @@ export const plantationTypeDefs = `
     expectedYieldQty: Float!
     expectedYieldUnit: String!
     plantedDate: String
+    materialItemId: ID
+    materialQuantity: Float
   }
 
   extend type Query {

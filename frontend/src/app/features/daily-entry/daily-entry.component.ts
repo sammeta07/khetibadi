@@ -10,9 +10,16 @@ import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';
 import { DailyEntryService } from './daily-entry.service';
 import { DailyEntryItem } from './daily-entry.models';
+import { GodownStock } from '../farm-workspace/godown/godown.service';
 
 interface FertilizerControl {
   fertilizer: Fertilizer;
+  selected: FormControl<boolean>;
+  quantity: FormControl<number | null>;
+}
+
+interface GodownEntryControl {
+  stock: GodownStock;
   selected: FormControl<boolean>;
   quantity: FormControl<number | null>;
 }
@@ -36,6 +43,7 @@ export class DailyEntryComponent {
   @ViewChild('chunkSelectAll') private chunkSelectAll?: ElementRef<HTMLInputElement>;
   @ViewChild('fertilizerSelectAll') private fertilizerSelectAll?: ElementRef<HTMLInputElement>;
   readonly stockConsumed = output<Array<{ fertilizerId: string; quantity: number }>>();
+  readonly godownInputCostConsumed = output<Array<{ chunkId: string; totalCost: number }>>();
   private readonly entryService = inject(DailyEntryService);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
@@ -45,9 +53,10 @@ export class DailyEntryComponent {
   protected readonly farm = this.authState.activeFarm;
   protected readonly canEdit = computed(() => {
     const farmId = this.authState.activeFarm()?.id;
-    return this.authState.user()?.farmMemberships?.some(
+    const user = this.authState.user();
+    return Boolean(user?.ownedFarms.some((farm) => farm.id === farmId)) || (user?.farmMemberships?.some(
       (membership) => membership.farm.id === farmId && membership.role === 'SUPERVISOR',
-    ) ?? false;
+    ) ?? false);
   });
 
   protected readonly entryForm = new FormGroup({
@@ -76,6 +85,19 @@ export class DailyEntryComponent {
   });
   protected readonly plotSelection = signal<Record<string, FormControl<boolean>>>({});
   protected readonly fertilizerControls = signal<FertilizerControl[]>([]);
+  protected readonly godownControls = signal<GodownEntryControl[]>([]);
+  protected readonly godownSearch = signal('');
+  protected readonly selectedGodownControls = computed(() => {
+    this.formRevision();
+    return this.godownControls().filter((control) => control.selected.value);
+  });
+  protected readonly availableGodownControls = computed(() => {
+    this.formRevision();
+    const search = this.godownSearch().trim().toLocaleLowerCase();
+    return this.godownControls().filter((control) =>
+      !control.selected.value && (!search || control.stock.name.toLocaleLowerCase().includes(search)),
+    );
+  });
   protected readonly fertilizerSortOrder = signal<ChunkSortOrder>('default');
   protected readonly fertilizerSearch = signal('');
   protected readonly sortedFertilizerControls = computed(() => {
@@ -113,10 +135,14 @@ export class DailyEntryComponent {
     const selections = this.plotSelection();
     const hasSelectedChunk = this.selectablePlots().some((plot) => selections[plot.id]?.value);
     const selectedFertilizers = this.selectableFertilizerControls().filter((control) => control.selected.value);
+    const selectedGodown = this.selectedGodownControls();
     return hasSelectedChunk &&
-      selectedFertilizers.length > 0 &&
+      selectedFertilizers.length + selectedGodown.length > 0 &&
       selectedFertilizers.every((control) =>
         control.quantity.valid && !this.stockPreview(control)?.exceeds,
+      ) &&
+      selectedGodown.every((control) =>
+        control.quantity.valid && !this.godownStockPreview(control)?.exceeds,
       );
   });
 
@@ -144,7 +170,7 @@ export class DailyEntryComponent {
     const farm = this.authState.activeFarm();
     const user = this.authState.user();
     if (!this.canEdit()) {
-      this.errorMessage.set('Only a farm Supervisor can record daily entries.');
+      this.errorMessage.set('Only the farm owner or an assigned Supervisor can record daily entries.');
       return;
     }
     if (this.entryForm.invalid || !farm || !user) {
@@ -162,15 +188,22 @@ export class DailyEntryComponent {
       return;
     }
 
-    const items: DailyEntryItem[] = fertilizerControls
-      .filter((control) => control.selected.value)
-      .map((control) => ({
-        fertilizerId: control.fertilizer.id,
-        unit: control.fertilizer.default_unit,
+    const items: DailyEntryItem[] = [
+      ...fertilizerControls
+        .filter((control) => control.selected.value)
+        .map((control) => ({
+          fertilizerId: control.fertilizer.id,
+          unit: control.fertilizer.default_unit,
+          quantity: Number(control.quantity.value),
+        })),
+      ...this.selectedGodownControls().map((control) => ({
+        godownItemId: control.stock.itemId,
+        unit: control.stock.unit,
         quantity: Number(control.quantity.value),
-      }));
+      })),
+    ];
     if (items.length === 0) {
-      this.errorMessage.set('Select at least one fertilizer.');
+      this.errorMessage.set('Select at least one fertilizer or Godown item.');
       return;
     }
     const overdrawn = fertilizerControls.find((control) =>
@@ -183,9 +216,20 @@ export class DailyEntryComponent {
       );
       return;
     }
+    const overdrawnGodownItem = this.selectedGodownControls().find((control) =>
+      this.godownStockPreview(control)?.exceeds,
+    );
+    if (overdrawnGodownItem) {
+      const preview = this.godownStockPreview(overdrawnGodownItem);
+      this.errorMessage.set(
+        `${overdrawnGodownItem.stock.name} needs ${this.formatStockQuantity(preview?.totalQuantity ?? 0)} ${overdrawnGodownItem.stock.unit}, but only ${this.formatStockQuantity(overdrawnGodownItem.stock.availableQty)} ${overdrawnGodownItem.stock.unit} is available.`,
+      );
+      return;
+    }
 
     this.busy.set(true);
     this.syncFertilizerQuantityDisabledState();
+    this.syncGodownQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
     try {
       await this.entryService.saveDailyEntries({
@@ -194,6 +238,14 @@ export class DailyEntryComponent {
         chunkIds,
         items,
       });
+      const selectedGodown = this.selectedGodownControls();
+      this.godownInputCostConsumed.emit(chunkIds.map((chunkId) => ({
+        chunkId,
+        totalCost: selectedGodown.reduce(
+          (total, control) => total + Number(control.quantity.value) * control.stock.avgUnitCost,
+          0,
+        ),
+      })));
       for (const selection of Object.values(plotSelection)) {
         selection.reset(false);
       }
@@ -201,9 +253,13 @@ export class DailyEntryComponent {
         control.selected.reset(false);
         control.quantity.reset(0);
       }
+      for (const control of this.godownControls()) {
+        control.selected.reset(false);
+        control.quantity.reset(0);
+      }
       this.formRevision.update((revision) => revision + 1);
-      this.stockConsumed.emit(items.map((item) => ({
-        fertilizerId: item.fertilizerId,
+      this.stockConsumed.emit(items.filter((item) => item.fertilizerId !== undefined).map((item) => ({
+        fertilizerId: item.fertilizerId!,
         quantity: item.quantity * chunkIds.length,
       })));
       this.notifications.success('Entry saved. Select another chunk or fertilizer combination for this date.');
@@ -212,6 +268,7 @@ export class DailyEntryComponent {
     } finally {
       this.busy.set(false);
       this.syncFertilizerQuantityDisabledState();
+      this.syncGodownQuantityDisabledState();
       this.formRevision.update((revision) => revision + 1);
     }
   }
@@ -225,6 +282,14 @@ export class DailyEntryComponent {
     this.syncFertilizerQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
     this.syncFertilizerSelectAllIndeterminate();
+  }
+
+  protected godownCategoryLabel(category: string): string {
+    switch (category) {
+      case 'FERTILIZER_PESTICIDE': return 'Fertilizers & Pesticides';
+      case 'FIELD_SUPPLY': return 'Field Supplies';
+      default: return category;
+    }
   }
 
   protected allChunksSelected(): boolean {
@@ -291,21 +356,21 @@ export class DailyEntryComponent {
 
   protected saveButtonLabel(): string {
     const chunkCount = this.selectedChunkCount();
-    const fertilizerCount = this.selectedFertilizerCount();
-    return `Save Entry (${chunkCount} ${chunkCount === 1 ? 'Chunk' : 'Chunks'} • ${fertilizerCount} ${fertilizerCount === 1 ? 'Fertilizer' : 'Fertilizers'})`;
+    const itemCount = this.selectedFertilizerCount() + this.selectedGodownControls().length;
+    return `Save Entry (${chunkCount} ${chunkCount === 1 ? 'Chunk' : 'Chunks'} • ${itemCount} ${itemCount === 1 ? 'Item' : 'Items'})`;
   }
 
   protected saveHint(): string {
     const missingChunks = this.selectedChunkCount() === 0;
-    const missingFertilizers = this.selectedFertilizerCount() === 0;
-    if (missingChunks && missingFertilizers) {
-      return 'Select at least one chunk and one fertilizer to save.';
+    const missingItems = this.selectedFertilizerCount() + this.selectedGodownControls().length === 0;
+    if (missingChunks && missingItems) {
+      return 'Select at least one chunk and one inventory item to save.';
     }
     if (missingChunks) {
       return 'Select at least one chunk to save this entry.';
     }
-    if (missingFertilizers) {
-      return 'Select at least one fertilizer to save this entry.';
+    if (missingItems) {
+      return 'Select at least one fertilizer or Godown item to save this entry.';
     }
     return '';
   }
@@ -315,6 +380,34 @@ export class DailyEntryComponent {
     if (input instanceof HTMLInputElement) {
       this.fertilizerSearch.set(input.value);
     }
+  }
+
+  protected setGodownSearch(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) this.godownSearch.set(target.value);
+  }
+
+  protected onGodownItemChange(control: GodownEntryControl): void {
+    if (!control.selected.value) control.quantity.reset(0);
+    this.syncGodownQuantityDisabledState();
+    this.formRevision.update((revision) => revision + 1);
+  }
+
+  protected godownStockPreview(control: GodownEntryControl): {
+    totalQuantity: number;
+    remainingAfter: number;
+    exceeds: boolean;
+  } | null {
+    this.formRevision();
+    if (!control.selected.value || this.selectedChunkCount() === 0) return null;
+    const quantity = Number(control.quantity.value);
+    if (!Number.isFinite(quantity) || quantity <= 0) return null;
+    const totalQuantity = quantity * this.selectedChunkCount();
+    return {
+      totalQuantity,
+      remainingAfter: Math.max(0, control.stock.availableQty - totalQuantity),
+      exceeds: totalQuantity > control.stock.availableQty + 1e-8,
+    };
   }
 
   protected cycleFertilizerSortOrder(): void {
@@ -391,18 +484,22 @@ export class DailyEntryComponent {
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const masterData = await this.entryService.getFarmMasterData(
+      const [masterData, godownStock] = await Promise.all([
+        this.entryService.getFarmMasterData(
         farmId,
         (fresh) => {
           if (requestId === this.masterRequestId) {
             this.applyMasterData(fresh);
           }
         },
-      );
+        ),
+        this.entryService.getGodownStockSummary(farmId),
+      ]);
       if (requestId !== this.masterRequestId) {
         return;
       }
       this.applyMasterData(masterData);
+      this.setGodownControls(godownStock);
     } catch (error) {
       if (requestId === this.masterRequestId) {
         this.errorMessage.set(error instanceof Error ? error.message : 'Could not load farm data.');
@@ -464,6 +561,42 @@ export class DailyEntryComponent {
     this.syncFertilizerQuantityDisabledState();
     this.formRevision.update((revision) => revision + 1);
     this.syncFertilizerSelectAllIndeterminate();
+  }
+
+  private setGodownControls(stocks: GodownStock[]): void {
+    const eligible = stocks.filter((stock) =>
+      stock.category === 'FERTILIZER_PESTICIDE' || stock.category === 'FIELD_SUPPLY',
+    );
+    const previous = new Map(this.godownControls().map((control) => [control.stock.itemId, control]));
+    this.godownControls.set(eligible.map((stock) => {
+      const previousControl = previous.get(stock.itemId);
+      const selected = previousControl?.selected.value ?? false;
+      return {
+        stock,
+        selected: new FormControl(selected, { nonNullable: true }),
+        quantity: new FormControl<number | null>(
+          { value: previousControl?.quantity.value ?? 0, disabled: !selected || this.busy() },
+          {
+            validators: [
+              Validators.required,
+              Validators.min(0.01),
+              Validators.max(99999999.99),
+              Validators.pattern(/^\d+(?:\.\d{1,2})?$/),
+            ],
+          },
+        ),
+      };
+    }));
+    this.syncGodownQuantityDisabledState();
+    this.formRevision.update((revision) => revision + 1);
+  }
+
+  private syncGodownQuantityDisabledState(): void {
+    for (const control of this.godownControls()) {
+      const shouldBeDisabled = !control.selected.value || this.busy();
+      if (shouldBeDisabled && control.quantity.enabled) control.quantity.disable({ emitEvent: false });
+      if (!shouldBeDisabled && control.quantity.disabled) control.quantity.enable({ emitEvent: false });
+    }
   }
 
   private syncFertilizerQuantityDisabledState(): void {

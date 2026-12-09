@@ -53,6 +53,131 @@
   color: #a52d2d;
 }
 
+.report-inventory {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.report-inventory-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-inventory-heading h2,
+.report-breakdown h3 {
+  margin: 0;
+  color: #1b5e20;
+  font-size: 0.95rem;
+}
+
+.report-inventory-heading a,
+.report-inventory-empty a {
+  color: #1b5e20;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.report-inventory-kpis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.report-inventory-kpis article,
+.report-inventory-row {
+  min-width: 0;
+  border: 1px solid #dfe7df;
+  border-radius: 10px;
+  background: #f9fcf9;
+  padding: 11px 12px;
+}
+
+.report-inventory-kpis article {
+  display: grid;
+  gap: 4px;
+}
+
+.report-inventory-kpis span,
+.report-inventory-kpis small,
+.report-inventory-row span {
+  color: #657369;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.report-inventory-kpis strong {
+  color: #1b5e20;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.report-breakdown {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.report-breakdown h3 {
+  color: #304c36;
+  font-size: 0.86rem;
+}
+
+.report-inventory-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff;
+}
+
+.report-inventory-row > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.report-inventory-row > strong,
+.movement-amount {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.report-inventory-row > div > strong {
+  color: #263d2b;
+  overflow-wrap: anywhere;
+}
+
+.movement-amount {
+  display: grid;
+  gap: 3px;
+  color: #1b5e20;
+}
+
+.movement-amount.movement-out {
+  color: #586b5c;
+}
+
+.movement-amount span {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.report-inventory-empty {
+  margin: 0;
+  border: 1px dashed #d5e0d5;
+  border-radius: 10px;
+  background: #fbfdfb;
+  padding: 14px;
+  color: #657369;
+  line-height: 1.45;
+}
+
 .report-filters {
   display: flex;
   flex: 0 0 auto;

@@ -54,9 +54,8 @@ button:disabled {
 }
 
 select {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 100%;
+  text-overflow: clip;
 }
 
 /* Fixed Full-Viewport App Shell */

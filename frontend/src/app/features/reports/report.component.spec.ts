@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { AppUser, Farm } from '../../shared/models/domain.models';
@@ -6,6 +7,7 @@ import { formatDateForDisplay, getMonthStartDate, getTodayDate } from '../../sha
 import { ReportService } from './report.service';
 import { ReportComponent } from './report.component';
 import { ExportDispatchService } from '../dashboard/export-dispatch.service';
+import { GodownService } from '../farm-workspace/godown/godown.service';
 
 describe('ReportComponent', () => {
   it('disables report actions and ignores action handlers when reports are empty', async () => {
@@ -31,9 +33,11 @@ describe('ReportComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
         { provide: ExportDispatchService, useValue: { getExportDispatches: vi.fn().mockResolvedValue([]) } },
+        { provide: GodownService, useValue: { getInventoryReport: vi.fn().mockResolvedValue({ stocks: [], movements: [] }) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -174,9 +178,11 @@ describe('ReportComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
         { provide: ExportDispatchService, useValue: exportDispatchService },
+        { provide: GodownService, useValue: { getInventoryReport: vi.fn().mockResolvedValue({ stocks: [], movements: [] }) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();

@@ -72,7 +72,6 @@ export const appRoutes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: defaultFarmWorkspaceRedirect },
       {
         path: 'entry',
-        canActivate: [ownerWorkspaceSectionGuard],
         data: { workspaceTab: 'entry' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
@@ -81,7 +80,6 @@ export const appRoutes: Routes = [
       },
       {
         path: 'chunks',
-        canActivate: [ownerWorkspaceSectionGuard],
         data: { workspaceTab: 'chunks' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
@@ -95,6 +93,14 @@ export const appRoutes: Routes = [
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
+          ),
+      },
+      {
+        path: 'godown',
+        data: { workspaceTab: 'godown' },
+        loadComponent: () =>
+          import('./features/farm-workspace/godown/godown.component').then(
+            (module) => module.GodownComponent,
           ),
       },
       {

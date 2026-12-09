@@ -73,31 +73,41 @@ export class DashboardService {
 
   async getFarmCardStats(
     farmId: string,
-    onRefresh?: (stats: { chunksCount: number; activeSupervisorCount: number }) => void,
-  ): Promise<{ chunksCount: number; activeSupervisorCount: number }> {
+    onRefresh?: (stats: { chunksCount: number; activeSupervisorCount: number; godownStockValue: number }) => void,
+  ): Promise<{ chunksCount: number; activeSupervisorCount: number; godownStockValue: number }> {
     const toStats = (masterData: {
-      chunks: Array<{ id: string }>;
+      chunks: Array<{ id: string; is_active: boolean; isDisabled: boolean }>;
       members: Array<{ role: string; is_active: boolean }>;
-    }): { chunksCount: number; activeSupervisorCount: number } => ({
-      chunksCount: masterData.chunks.length,
+      stock: Array<{ stockValue: number }>;
+    }): { chunksCount: number; activeSupervisorCount: number; godownStockValue: number } => ({
+      chunksCount: masterData.chunks.filter((chunk) => chunk.is_active && !chunk.isDisabled).length,
       activeSupervisorCount: masterData.members.filter(
         (member) => member.role === 'SUPERVISOR' && member.is_active,
       ).length,
+      godownStockValue: masterData.stock.reduce((total, item) => total + item.stockValue, 0),
     });
     const result = await this.graphql.request<{
       getFarmMasterData: {
-        chunks: Array<{ id: string }>;
+        chunks: Array<{ id: string; is_active: boolean; isDisabled: boolean }>;
         members: Array<{ role: string; is_active: boolean }>;
       };
+      godownStockSummary: Array<{ stockValue: number }>;
     }>(`
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
-          chunks { id }
+          chunks { id is_active isDisabled }
           members { role is_active }
         }
+        godownStockSummary(farmId: $farmId) { stockValue }
       }
-    `, { farmId }, (fresh) => onRefresh?.(toStats(fresh.getFarmMasterData)));
-    return toStats(result.getFarmMasterData);
+    `, { farmId }, (fresh) => onRefresh?.(toStats({
+      ...fresh.getFarmMasterData,
+      stock: fresh.godownStockSummary ?? [],
+    })));
+    return toStats({
+      ...result.getFarmMasterData,
+      stock: result.godownStockSummary ?? [],
+    });
   }
 
   async createFarm(input: RegisterFarmInput): Promise<Farm> {

@@ -21,7 +21,8 @@ export interface FarmMasterResponse {
 }
 
 export interface DailyEntryItem {
-  fertilizerId: string;
+  fertilizerId?: string;
+  godownItemId?: string;
   unit: string;
   quantity: number;
 }

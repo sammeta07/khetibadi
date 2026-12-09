@@ -1,5 +1,4 @@
-import { requireFarmSupervisor } from '../../authorization/guards.js';
-import { pool } from '../../config/db.js';
+import { requireFarmSupervisorOrOwner } from '../../authorization/guards.js';
 import { withTransaction } from '../shared/transaction.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
@@ -13,7 +12,7 @@ export const dailyEntryResolvers = {
       context,
     ) => {
       const id = positiveId(farmId, 'Farm ID');
-      const user = requireFarmSupervisor(context, id);
+      const user = requireFarmSupervisorOrOwner(context, id);
       if (!isValidDate(entryDate)) {
         throw fail('Enter a valid entry date.');
       }
@@ -22,9 +21,14 @@ export const dailyEntryResolvers = {
       }
       const selectedChunkIds = [...new Set(chunkIds.map((chunkId) => positiveId(chunkId, 'Chunk ID')))];
       const selectedItems = items.map((item) => {
-        const fertilizerId = positiveId(item.fertilizerId, 'Fertilizer ID');
+        const fertilizerId = item.fertilizerId == null ? null : positiveId(item.fertilizerId, 'Fertilizer ID');
+        const godownItemId = item.godownItemId == null ? null : positiveId(item.godownItemId, 'Godown item ID');
+        if ((fertilizerId === null) === (godownItemId === null)) {
+          throw fail('Each entry item must identify either a fertilizer or a Godown item.');
+        }
         return {
           fertilizerId,
+          godownItemId,
           unit: item.unit == null || item.unit.trim() === ''
             ? null
             : requiredText(normalizeLower(item.unit), 'Unit', 20),
@@ -42,8 +46,8 @@ export const dailyEntryResolvers = {
       )) {
         throw fail('Fertilizer quantity must be greater than zero with at most two decimal places.');
       }
-      if (new Set(selectedItems.map((item) => item.fertilizerId)).size !== selectedItems.length) {
-        throw fail('Each fertilizer can only be entered once per submission.');
+      if (new Set(selectedItems.map((item) => `${item.fertilizerId ?? 'godown'}:${item.godownItemId ?? ''}`)).size !== selectedItems.length) {
+        throw fail('Each inventory item can only be entered once per submission.');
       }
       await withTransaction(async (client) => {
         const chunks = await client.query(
@@ -67,32 +71,37 @@ export const dailyEntryResolvers = {
           return;
         }
 
-        const fertilizerIds = selectedItems.map((item) => item.fertilizerId);
-        const fertilizers = await client.query(
-          `SELECT id, name, default_unit, total_quantity::float8 AS total_quantity
-           FROM fertilizers
-           WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])
-           ORDER BY id
-           FOR UPDATE`,
-          [id, fertilizerIds],
-        );
+        const fertilizerItems = selectedItems.filter((item) => item.fertilizerId !== null);
+        const fertilizerIds = fertilizerItems.map((item) => item.fertilizerId);
+        const fertilizers = fertilizerIds.length
+          ? await client.query(
+            `SELECT id, name, default_unit, total_quantity::float8 AS total_quantity
+             FROM fertilizers
+             WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])
+             ORDER BY id
+             FOR UPDATE`,
+            [id, fertilizerIds],
+          )
+          : { rows: [], rowCount: 0 };
         if (fertilizers.rowCount !== fertilizerIds.length) {
           throw fail('One or more selected fertilizers do not belong to this farm.');
         }
-        const usedStock = await client.query(
-          `SELECT fertilizer_id, COALESCE(SUM(quantity), 0)::float8 AS used_quantity
-           FROM daily_fertilizer_entries
-           WHERE farm_id = $1 AND fertilizer_id = ANY($2::int[])
-           GROUP BY fertilizer_id`,
-          [id, fertilizerIds],
-        );
+        const usedStock = fertilizerIds.length
+          ? await client.query(
+            `SELECT fertilizer_id, COALESCE(SUM(quantity), 0)::float8 AS used_quantity
+             FROM daily_fertilizer_entries
+             WHERE farm_id = $1 AND fertilizer_id = ANY($2::int[])
+             GROUP BY fertilizer_id`,
+            [id, fertilizerIds],
+          )
+          : { rows: [] };
         const usedByFertilizer = new Map(
           usedStock.rows.map((row) => [Number(row.fertilizer_id), Number(row.used_quantity)]),
         );
         const fertilizerById = new Map(
           fertilizers.rows.map((row) => [Number(row.id), row]),
         );
-        for (const item of selectedItems) {
+        for (const item of fertilizerItems) {
           const fertilizer = fertilizerById.get(item.fertilizerId);
           if (item.unit !== null && item.unit !== fertilizer.default_unit) {
             throw fail(`Use ${fertilizer.default_unit} for ${fertilizer.name} so stock is tracked consistently.`);
@@ -115,24 +124,105 @@ export const dailyEntryResolvers = {
             );
           }
         }
-        await client.query(
-          `INSERT INTO daily_fertilizer_entries
-             (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
-           SELECT $1, chunk.chunk_id, fertilizer.fertilizer_id, $2, $3,
-                  fertilizer.quantity, fertilizer.unit
-           FROM unnest($4::int[]) AS chunk(chunk_id)
-           CROSS JOIN unnest($5::int[], $6::text[], $7::numeric[])
-             AS fertilizer(fertilizer_id, unit, quantity)`,
-          [
-            id,
-            user.id,
-            entryDate,
-            selectedChunkIds,
-            fertilizerIds,
-            selectedItems.map((item) => item.unit),
-            selectedItems.map((item) => item.quantity),
-          ],
-        );
+        if (fertilizerItems.length) {
+          await client.query(
+            `INSERT INTO daily_fertilizer_entries
+               (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
+             SELECT $1, chunk.chunk_id, fertilizer.fertilizer_id, $2, $3,
+                    fertilizer.quantity, fertilizer.unit
+             FROM unnest($4::int[]) AS chunk(chunk_id)
+             CROSS JOIN unnest($5::int[], $6::text[], $7::numeric[])
+               AS fertilizer(fertilizer_id, unit, quantity)`,
+            [
+              id,
+              user.id,
+              entryDate,
+              selectedChunkIds,
+              fertilizerIds,
+              fertilizerItems.map((item) => item.unit),
+              fertilizerItems.map((item) => item.quantity),
+            ],
+          );
+        }
+
+        const godownItems = selectedItems.filter((item) => item.godownItemId !== null);
+        if (godownItems.length) {
+          if (godownItems.some((item) => item.quantity === null)) {
+            throw fail('Enter a quantity for every Godown item used.');
+          }
+          const godownItemIds = godownItems.map((item) => item.godownItemId);
+          const inventoryResult = await client.query(
+            `SELECT id, name, unit, category FROM godown_items
+             WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])
+             ORDER BY id FOR UPDATE`,
+            [id, godownItemIds],
+          );
+          if (inventoryResult.rowCount !== godownItemIds.length) {
+            throw fail('One or more selected Godown items do not belong to this farm.');
+          }
+          const inventoryById = new Map(inventoryResult.rows.map((item) => [Number(item.id), item]));
+          const balancesResult = await client.query(
+            `SELECT item_id,
+                    COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0)
+                    - COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'OUT'), 0)
+                    + COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'ADJUSTMENT'), 0)
+                           AS available_quantity,
+                           COALESCE(
+                             SUM(quantity * unit_cost) FILTER (WHERE movement_type = 'IN')
+                             / NULLIF(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0), 0
+                           ) AS average_unit_cost
+             FROM godown_stock_movements
+             WHERE farm_id = $1 AND item_id = ANY($2::int[])
+             GROUP BY item_id`,
+            [id, godownItemIds],
+          );
+          const balanceById = new Map(
+            balancesResult.rows.map((row) => [Number(row.item_id), {
+              available: Number(row.available_quantity),
+              unitCost: Number(row.average_unit_cost),
+            }]),
+          );
+          for (const item of godownItems) {
+            const inventoryItem = inventoryById.get(item.godownItemId);
+            if (!['FERTILIZER_PESTICIDE', 'FIELD_SUPPLY'].includes(inventoryItem.category)) {
+              throw fail(`${inventoryItem.name} is not available for daily field entry.`);
+            }
+            if (item.unit !== null && item.unit !== inventoryItem.unit) {
+              throw fail(`Use ${inventoryItem.unit} for ${inventoryItem.name} so stock is tracked consistently.`);
+            }
+            item.unit = inventoryItem.unit;
+            const balance = balanceById.get(item.godownItemId) ?? { available: 0, unitCost: 0 };
+            const remaining = balance.available;
+            item.unitCost = balance.unitCost;
+            const requested = item.quantity * selectedChunkIds.length;
+            if (requested > remaining + 1e-8) {
+              throw fail(
+                `${inventoryItem.name} has ${remaining} ${inventoryItem.unit} available, but this entry needs ${requested} ${inventoryItem.unit}.`,
+                'INSUFFICIENT_GODOWN_STOCK',
+              );
+            }
+          }
+          for (const chunkId of selectedChunkIds) {
+            for (const item of godownItems) {
+              const inserted = await client.query(
+                `INSERT INTO daily_fertilizer_entries
+                   (farm_id, chunk_id, fertilizer_id, entered_by, entry_date, quantity, unit)
+                 VALUES ($1, $2, NULL, $3, $4, $5, $6) RETURNING id`,
+                [id, chunkId, user.id, entryDate, item.quantity, item.unit],
+              );
+              await client.query(
+                `INSERT INTO godown_stock_movements
+                   (farm_id, item_id, movement_type, quantity, unit_cost, reference_type, reference_id,
+                    chunk_id, movement_date, notes)
+                 VALUES ($1, $2, 'OUT', $3, $4, 'DAILY_ENTRY', $5, $6, $7, $8)`,
+                [
+                  id, item.godownItemId, item.quantity, item.unitCost, inserted.rows[0].id,
+                  chunkId, entryDate, 'Daily field entry',
+                ],
+              );
+            }
+          }
+        }
       });
       return true;
     },
@@ -143,18 +233,16 @@ export const dailyEntryResolvers = {
       context,
     ) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmSupervisor(context, id);
+      requireFarmSupervisorOrOwner(context, id);
       const entry = positiveId(entryId, 'Entry ID');
       const chunk = positiveId(chunkId, 'Chunk ID');
       const fertilizer = fertilizerId == null ? null : positiveId(fertilizerId, 'Fertilizer ID');
       if (!isValidDate(entryDate)) {
         throw fail('Enter a valid entry date.');
       }
-      let normalizedUnit = fertilizer === null
-        ? 'kg'
-        : unit == null || unit.trim() === ''
-          ? null
-          : requiredText(normalizeLower(unit), 'Unit', 20);
+      let normalizedUnit = fertilizer === null || unit == null || unit.trim() === ''
+        ? null
+        : requiredText(normalizeLower(unit), 'Unit', 20);
       await withTransaction(async (client) => {
         const currentEntry = await client.query(
           `SELECT fertilizer_id, quantity
@@ -172,6 +260,27 @@ export const dailyEntryResolvers = {
         );
         if (!selectedChunk.rows[0]) {
           throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
+        }
+        const godownMovement = await client.query(
+          `SELECT m.id, gi.unit
+           FROM godown_stock_movements m
+           JOIN godown_items gi ON gi.id = m.item_id AND gi.farm_id = m.farm_id
+           WHERE m.farm_id = $1 AND m.reference_type = 'DAILY_ENTRY'
+             AND m.reference_id = $2 AND m.movement_type = 'OUT'
+           FOR UPDATE OF m`,
+          [id, entry],
+        );
+        if (godownMovement.rows[0]) {
+          if (fertilizer !== null) {
+            throw fail('A Godown-backed entry cannot be changed to a legacy fertilizer entry.');
+          }
+          const godownUnit = godownMovement.rows[0].unit;
+          if (normalizedUnit !== null && normalizedUnit !== godownUnit) {
+            throw fail(`Use ${godownUnit} for this Godown-backed entry so stock is tracked consistently.`);
+          }
+          normalizedUnit = godownUnit;
+        } else if (fertilizer === null) {
+          normalizedUnit = 'kg';
         }
         if (fertilizer !== null) {
           const selectedFertilizer = await client.query(
@@ -226,21 +335,56 @@ export const dailyEntryResolvers = {
         if (updated.rowCount === 0) {
           throw fail('Entry was not found for this farm.', 'NOT_FOUND');
         }
+        if (godownMovement.rows[0]) {
+          await client.query(
+            `UPDATE godown_stock_movements
+             SET chunk_id = $2, movement_date = $3
+             WHERE id = $4 AND farm_id = $1`,
+            [id, chunk, entryDate, godownMovement.rows[0].id],
+          );
+        }
       });
       return true;
     },
 
     deleteDailyFertilizerEntry: async (_, { farmId, entryId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
-      requireFarmSupervisor(context, id);
+      requireFarmSupervisorOrOwner(context, id);
       const entry = positiveId(entryId, 'Entry ID');
-      const result = await pool.query(
-        'DELETE FROM daily_fertilizer_entries WHERE id = $1 AND farm_id = $2',
-        [entry, id],
-      );
-      if (result.rowCount === 0) {
-        throw fail('Entry was not found for this farm.', 'NOT_FOUND');
-      }
+      await withTransaction(async (client) => {
+        const godownMovement = await client.query(
+          `SELECT id, item_id, quantity, unit_cost, chunk_id, movement_date
+           FROM godown_stock_movements
+           WHERE farm_id = $1 AND reference_type = 'DAILY_ENTRY'
+             AND reference_id = $2 AND movement_type = 'OUT'
+           FOR UPDATE`,
+          [id, entry],
+        );
+        for (const movement of godownMovement.rows) {
+          await client.query(
+            `INSERT INTO godown_stock_movements
+               (farm_id, item_id, movement_type, quantity, unit_cost, reference_type,
+                reference_id, chunk_id, movement_date, notes)
+             VALUES ($1, $2, 'ADJUSTMENT', $3, $4, 'DAILY_ENTRY', $5, $6, CURRENT_DATE, $7)`,
+            [
+              id,
+              movement.item_id,
+              movement.quantity,
+              movement.unit_cost,
+              entry,
+              movement.chunk_id,
+              'Reversal: daily entry deleted',
+            ],
+          );
+        }
+        const result = await client.query(
+          'DELETE FROM daily_fertilizer_entries WHERE id = $1 AND farm_id = $2',
+          [entry, id],
+        );
+        if (result.rowCount === 0) {
+          throw fail('Entry was not found for this farm.', 'NOT_FOUND');
+        }
+      });
       return true;
     },
   },

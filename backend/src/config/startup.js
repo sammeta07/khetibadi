@@ -129,6 +129,75 @@ const startupSql = `
     ON export_dispatch_items (harvest_batch_id)
     WHERE harvest_batch_id IS NOT NULL;
 
+  CREATE TABLE IF NOT EXISTS godown_items (
+    id SERIAL PRIMARY KEY,
+    farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (
+      category IN ('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING')
+    ),
+    unit TEXT NOT NULL CHECK (unit IN ('kg', 'litre', 'bag', 'pcs', 'roll', 'box')),
+    low_stock_threshold NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (farm_id, name)
+  );
+  CREATE INDEX IF NOT EXISTS godown_items_farm_category_idx
+    ON godown_items (farm_id, category, is_active, name);
+
+  CREATE TABLE IF NOT EXISTS godown_purchases (
+    id SERIAL PRIMARY KEY,
+    farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+    purchase_date DATE NOT NULL,
+    supplier_name TEXT NOT NULL,
+    invoice_no TEXT,
+    payment_status TEXT NOT NULL DEFAULT 'PENDING'
+      CHECK (payment_status IN ('PAID', 'PENDING')),
+    total_amount NUMERIC(12, 2) NOT NULL CHECK (total_amount >= 0),
+    notes TEXT,
+    created_by INT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS godown_purchases_farm_date_idx
+    ON godown_purchases (farm_id, purchase_date DESC, id DESC);
+
+  CREATE TABLE IF NOT EXISTS godown_purchase_items (
+    id SERIAL PRIMARY KEY,
+    purchase_id INT NOT NULL REFERENCES godown_purchases(id) ON DELETE CASCADE,
+    item_id INT NOT NULL REFERENCES godown_items(id),
+    quantity NUMERIC(12, 2) NOT NULL CHECK (quantity > 0),
+    unit_price NUMERIC(12, 2) NOT NULL CHECK (unit_price >= 0),
+    total_price NUMERIC(12, 2) NOT NULL CHECK (total_price >= 0)
+  );
+  CREATE INDEX IF NOT EXISTS godown_purchase_items_purchase_idx
+    ON godown_purchase_items (purchase_id, id);
+
+  CREATE TABLE IF NOT EXISTS godown_stock_movements (
+    id SERIAL PRIMARY KEY,
+    farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+    item_id INT NOT NULL REFERENCES godown_items(id),
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('IN', 'OUT', 'ADJUSTMENT')),
+    quantity NUMERIC(12, 2) NOT NULL CHECK (quantity > 0),
+    unit_cost NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
+    reference_type TEXT NOT NULL CHECK (
+      reference_type IN ('PURCHASE', 'DAILY_ENTRY', 'PLANTATION', 'EXPORT_DISPATCH')
+    ),
+    reference_id INT,
+    chunk_id INT REFERENCES plots(id) ON DELETE SET NULL,
+    movement_date DATE NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS godown_stock_movements_farm_item_date_idx
+    ON godown_stock_movements (farm_id, item_id, movement_date DESC, id DESC);
+
+  ALTER TABLE chunk_plantations
+    ADD COLUMN IF NOT EXISTS material_item_id INT REFERENCES godown_items(id) ON DELETE SET NULL;
+  ALTER TABLE chunk_plantations
+    ADD COLUMN IF NOT EXISTS material_quantity NUMERIC(12, 2);
+  ALTER TABLE chunk_plantations
+    ADD COLUMN IF NOT EXISTS material_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
+
   CREATE INDEX IF NOT EXISTS farm_members_user_active_idx
     ON farm_members (user_id, is_active, role);
   CREATE INDEX IF NOT EXISTS farms_owner_id_id_idx

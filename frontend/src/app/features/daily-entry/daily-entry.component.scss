@@ -38,7 +38,9 @@
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   gap: 6px;
 }
 
@@ -114,6 +116,86 @@
   border: 1px solid #e6ede6;
   border-radius: 0.7rem;
   background: #fbfdfb;
+}
+
+.godown-choice {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.godown-entry-section {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.godown-entry-section h3 {
+  margin: 3px 0 0;
+  color: #35523b;
+  font-size: 0.78rem;
+}
+
+.godown-entry-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid #e1e9e1;
+  border-radius: 9px;
+  background: #fff;
+  padding: 9px;
+}
+
+.godown-entry-card.selected {
+  border-color: #9dc5a0;
+  background: #f5faf5;
+}
+
+.godown-entry-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.godown-entry-item > input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.godown-entry-info {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.godown-entry-info label {
+  color: #243d2a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.godown-entry-info span,
+.godown-entry-info strong,
+.godown-empty-note {
+  color: #66746a;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.godown-entry-info strong {
+  color: #38543d;
+}
+
+.godown-entry-warning {
+  color: #855b12 !important;
+}
+
+.godown-empty-note {
+  margin: 0;
 }
 
 .fertilizer-choice {
@@ -559,6 +641,10 @@
 
   .chunk-choice,
   .fertilizer-choice {
+    flex: 0 0 auto;
+  }
+
+  .godown-choice {
     flex: 0 0 auto;
   }
 

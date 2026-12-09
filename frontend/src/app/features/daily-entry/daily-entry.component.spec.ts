@@ -5,7 +5,7 @@ import { DailyEntryService } from './daily-entry.service';
 import { DailyEntryComponent } from './daily-entry.component';
 
 describe('DailyEntryComponent', () => {
-  it('requires a chunk and fertilizer selection, then resets after saving', async () => {
+  it('requires a chunk and inventory selection, then resets after saving', async () => {
     const masterData: FarmMasterData = {
       farm: { id: '1', owner_id: '2', farm_name: 'North Farm', location: null },
       plots: [
@@ -25,8 +25,9 @@ describe('DailyEntryComponent', () => {
       workers: [],
     };
     const getFarmMasterData = vi.fn().mockResolvedValue(masterData);
+    const getGodownStockSummary = vi.fn().mockResolvedValue([]);
     const saveDailyEntries = vi.fn().mockResolvedValue(true);
-    const entryService = { getFarmMasterData, saveDailyEntries };
+    const entryService = { getFarmMasterData, getGodownStockSummary, saveDailyEntries };
     const user: AppUser = {
       id: '2',
       name: 'Supervisor',
@@ -59,7 +60,12 @@ describe('DailyEntryComponent', () => {
     authState.setUser({ ...user });
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
 
+    expect(fixture.componentInstance['loading']()).toBe(false);
+    expect(fixture.componentInstance['errorMessage']()).toBe('');
+    expect(fixture.componentInstance['canEdit']()).toBe(true);
+    expect(fixture.componentInstance['selectablePlots']()).toHaveLength(1);
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.entry-selection-grid fieldset')).toHaveLength(2);
@@ -67,7 +73,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.querySelector('.fertilizer-quantity input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.entry-save-hint').textContent).toContain(
-      'Select at least one chunk and one fertilizer',
+      'Select at least one chunk and one inventory item',
     );
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
     expect(fixture.nativeElement.querySelectorAll('.plot-toggle')).toHaveLength(1);
@@ -217,7 +223,7 @@ describe('DailyEntryComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
     expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain(
-      'Save Entry (1 Chunk • 1 Fertilizer)',
+      'Save Entry (1 Chunk • 1 Item)',
     );
     await fixture.componentInstance['save']();
 

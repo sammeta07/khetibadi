@@ -13,6 +13,7 @@ import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 export interface FarmCardStats {
   chunksCount: number;
   activeSupervisorCount: number;
+  godownStockValue: number;
 }
 
 @Component({

@@ -9,14 +9,9 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
   const plantationId = 48;
   const calls = [];
   const originalQuery = pool.query;
+  const originalConnect = pool.connect;
   pool.query = async (sql, values) => {
     calls.push({ sql, values });
-    if (sql.startsWith('SELECT id FROM plots')) {
-      return { rows: [{ id: chunkId }] };
-    }
-    if (sql.startsWith('INSERT INTO chunk_plantations')) {
-      return { rows: [{ id: plantationId }] };
-    }
     return {
       rows: [{
         id: plantationId,
@@ -34,6 +29,15 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
       }],
     };
   };
+  pool.connect = async () => ({
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT id FROM plots')) return { rows: [{ id: chunkId }] };
+      if (sql.startsWith('INSERT INTO chunk_plantations')) return { rows: [{ id: plantationId }] };
+      return { rows: [] };
+    },
+    release() {},
+  });
 
   try {
     const plantation = await plantationResolvers.Mutation.addChunkPlantation(
@@ -53,6 +57,7 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
       },
       {
         user: { id: 9 },
+        ownedFarmIds: new Set(),
         supervisorFarmIds: new Set([farmId]),
       },
     );
@@ -62,5 +67,6 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
     assert.equal(insert.values[7], 'box');
   } finally {
     pool.query = originalQuery;
+    pool.connect = originalConnect;
   }
 });

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, map, Observable, of } from 'rxjs';
 import { FarmWorkspaceComponent } from './farm-workspace.component';
@@ -20,7 +20,7 @@ import { ChunkPlantation } from './farm-workspace.service';
 import { Fertilizer } from '../../shared/models/domain.models';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
-type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' | 'workers' | 'analytics';
+type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'godown' | 'reports' | 'exports' | 'workers' | 'analytics';
 
 @Component({
   selector: 'app-farm-workspace-tab',
@@ -28,6 +28,7 @@ type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' |
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     DailyEntryComponent,
     ReportComponent,
     ExportDispatchComponent,
@@ -76,6 +77,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly fertilizerStockChangingIds = this.workspace.fertilizerStockChangingIds;
   readonly plantationChunkId = this.workspace.plantationChunkId;
   readonly editingPlantation = this.workspace.editingPlantation;
+  readonly plantationMaterials = this.workspace.plantationMaterials;
   readonly plantationForm = this.workspace.plantationForm;
   readonly activeChunks = this.workspace.activeChunks;
   readonly activeSupervisorCount = this.workspace.activeSupervisorCount;
@@ -106,6 +108,9 @@ export class FarmWorkspaceTabComponent implements OnInit {
   plantationsFor = (chunkId: string): ChunkPlantation[] => this.workspace.plantationsFor(chunkId);
   inputValue = (event: Event): string => this.workspace.inputValue(event);
   formatPlantedDate = (value: string): string => this.workspace.formatPlantedDate(value);
+  formatArea = (value: number | null | undefined): string => this.workspace.formatArea(value);
+  formatMoney = (value: number): string => this.workspace.formatMoney(value);
+  inputCostForChunk = (chunkId: string): number => this.workspace.inputCostForChunk(chunkId);
   addChunks = (event: SubmitEvent): Promise<void> => this.workspace.addChunks(event);
   toggleChunkStatus = (chunk: Parameters<FarmWorkspaceComponent['toggleChunkStatus']>[0], isDisabled: boolean): Promise<void> =>
     this.workspace.toggleChunkStatus(chunk, isDisabled);
@@ -132,6 +137,8 @@ export class FarmWorkspaceTabComponent implements OnInit {
   formatStockQuantity = (value: number): string => this.workspace.formatStockQuantity(value);
   applyStockConsumption = (items: Array<{ fertilizerId: string; quantity: number }>): void =>
     this.workspace.applyFertilizerConsumption(items);
+  applyGodownInputCost = (items: Array<{ chunkId: string; totalCost: number }>): void =>
+    this.workspace.applyGodownInputCost(items);
   setFertilizerActive = (fertilizer: Fertilizer, isActive: boolean): Promise<void> =>
     this.workspace.setFertilizerActive(fertilizer, isActive);
   setFertilizerActiveFromCheckbox = (fertilizer: Fertilizer, event: Event): Promise<void> =>

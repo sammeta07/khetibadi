@@ -5,6 +5,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
 import { Plot } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../shared/utils/local-date.util';
+import { GodownService, GodownStock } from '../farm-workspace/godown/godown.service';
 import { ChunkPlantation } from './farm-workspace.service';
 import {
   CreateExportDispatchInput,
@@ -78,6 +79,7 @@ export class ExportDispatchComponent implements OnInit {
 
   private readonly exportService = inject(ExportDispatchService);
   private readonly notifications = inject(NotificationService);
+  private readonly godownService = inject(GodownService);
   private loadRequestId = 0;
 
   protected readonly activeTab = signal<ExportTab>('stock');
@@ -93,6 +95,7 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly errorMessage = signal('');
   protected readonly buyerFormError = signal('');
   protected readonly buyers = signal<DispatchBuyer[]>([]);
+  protected readonly packagingStock = signal<GodownStock[]>([]);
   protected readonly batches = signal<HarvestBatch[]>([]);
   protected readonly availableStockGroups = signal<GroupedStockItem[]>([]);
   protected readonly dispatches = signal<ExportDispatch[]>([]);
@@ -218,6 +221,8 @@ export class ExportDispatchComponent implements OnInit {
     buyerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     paymentStatus: new FormControl<DispatchPaymentStatus>('PENDING', { nonNullable: true }),
     amountReceived: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    packagingItemId: new FormControl('', { nonNullable: true }),
+    packagingQuantity: new FormControl<number | null>(null),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     items: new FormArray<DispatchItemForm>([]),
   });
@@ -236,6 +241,7 @@ export class ExportDispatchComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadData();
+    void this.loadPackagingStock();
   }
 
   protected get dispatchItems(): FormArray<DispatchItemForm> {
@@ -415,6 +421,7 @@ export class ExportDispatchComponent implements OnInit {
       });
       this.stockModalOpen.set(false);
       const loaded = await this.loadData();
+      await this.loadPackagingStock();
       if (loaded) {
         this.notifications.success('Packed stock saved.');
       }
@@ -435,6 +442,8 @@ export class ExportDispatchComponent implements OnInit {
       buyerId: '',
       paymentStatus: 'PENDING',
       amountReceived: 0,
+      packagingItemId: '',
+      packagingQuantity: null,
       notes: '',
     });
     this.dispatchItems.clear();
@@ -593,6 +602,18 @@ export class ExportDispatchComponent implements OnInit {
       this.showDispatchError('Dispatch date cannot be in the future.');
       return;
     }
+    if (value.packagingItemId || value.packagingQuantity != null) {
+      const packaging = this.packagingStock().find((item) => item.itemId === value.packagingItemId);
+      const quantity = Number(value.packagingQuantity);
+      if (!packaging || !Number.isSafeInteger(quantity) || quantity < 1) {
+        this.showDispatchError('Choose a packaging item and enter a positive whole number of boxes.');
+        return;
+      }
+      if (quantity > packaging.availableQty) {
+        this.showDispatchError(`${packaging.name} has ${packaging.availableQty} boxes available.`);
+        return;
+      }
+    }
     if (!this.dispatchItems.length) {
       this.showDispatchError('Add at least one dispatch item.');
       return;
@@ -662,6 +683,12 @@ export class ExportDispatchComponent implements OnInit {
         dispatchDate: value.dispatchDate,
         amountReceived,
         paymentStatus: value.paymentStatus,
+        ...(value.packagingItemId
+          ? {
+            packagingItemId: value.packagingItemId,
+            packagingQuantity: Number(value.packagingQuantity),
+          }
+          : {}),
         notes: value.notes.trim() || null,
         items: selectedItems.map(({ stockGroup, ...item }) => ({
           cropName: stockGroup.cropName,
@@ -682,6 +709,25 @@ export class ExportDispatchComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected async loadPackagingStock(): Promise<void> {
+    try {
+      const stock = await this.godownService.getStockSummary(this.farmId());
+      this.packagingStock.set(stock.filter((item) =>
+        item.category === 'PACKAGING' && item.unit === 'box',
+      ));
+    } catch (error) {
+      this.showDispatchError(error instanceof Error ? error.message : 'Packaging stock could not be loaded.');
+    }
+  }
+
+  protected packagingAvailable(itemId: string): number {
+    return this.packagingStock().find((item) => item.itemId === itemId)?.availableQty ?? 0;
+  }
+
+  protected packagingLabel(item: GodownStock): string {
+    return `${item.name} — Available: ${item.availableQty} boxes`;
   }
 
   protected startPaymentEdit(dispatch: ExportDispatch): void {

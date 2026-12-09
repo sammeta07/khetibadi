@@ -115,6 +115,8 @@ export interface CreateExportDispatchInput {
   dispatchDate: string;
   amountReceived: number;
   paymentStatus: DispatchPaymentStatus;
+  packagingItemId?: string;
+  packagingQuantity?: number;
   notes: string | null;
   items: Array<{
     cropName: string;

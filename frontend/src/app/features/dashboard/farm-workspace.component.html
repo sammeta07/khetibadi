@@ -5,6 +5,7 @@
         <h1>{{ activeFarm.farm_name | smartTitleCase }}</h1>
         <p>{{ activeFarm.location ? (activeFarm.location | smartTitleCase) : 'Location not set' }}</p>
       </div>
+      <span class="workspace-role">{{ role() }}</span>
     </header>
 
     @if (errorMessage()) {
@@ -13,17 +14,11 @@
 
     @if (showWorkspaceTabs) {
       <nav class="workspace-tabs context-chips" aria-label="Farm workspace sections">
-        @if (role() === 'SUPERVISOR') {
-          <a class="context-chip" routerLink="entry" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Entry</a>
-          <a class="context-chip" routerLink="chunks" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chunks</a>
-          <a class="context-chip" routerLink="fertilizers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Fertilizers</a>
-          <a class="context-chip" routerLink="reports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Reports</a>
-          <a class="context-chip" routerLink="exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Exports</a>
-        }
-        @if (role() === 'OWNER') {
-          <a class="context-chip" routerLink="reports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Reports</a>
-          <a class="context-chip" routerLink="exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Exports</a>
-        }
+        <a class="context-chip" routerLink="entry" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Entry</a>
+        <a class="context-chip" routerLink="chunks" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chunks</a>
+        <a class="context-chip" routerLink="godown" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Godown</a>
+        <a class="context-chip" routerLink="exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Exports</a>
+        <a class="context-chip" routerLink="reports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Reports</a>
       </nav>
     }
   }

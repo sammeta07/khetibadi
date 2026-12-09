@@ -41,20 +41,18 @@
   background: #f8fafc;
 
   span {
-    overflow: hidden;
     color: #64748b;
     font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   strong {
-    overflow: hidden;
     color: #1b5e20;
     font-size: 13px;
     font-weight: 800;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -470,11 +468,10 @@
   gap: 3px;
 
   small {
-    overflow: hidden;
     color: #64748b;
     font-size: 10.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -664,12 +661,11 @@
 
   strong {
     min-width: 0;
-    overflow: hidden;
     color: #243d2c;
     font-size: 12.5px;
     font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -785,6 +781,8 @@
     color: #173a2a;
     font-size: 13.5px;
     font-weight: 800;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .cycle-badge {

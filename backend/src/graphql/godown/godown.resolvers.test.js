@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildSchema } from 'graphql';
+import { pool } from '../../config/db.js';
+import { godownResolvers } from './godown.resolvers.js';
+import { typeDefs } from '../index.js';
+
+test('Godown schema compiles into the executable GraphQL schema', () => {
+  const schema = buildSchema(typeDefs);
+  assert.ok(schema.getQueryType().getFields().godownStockSummary);
+  assert.ok(schema.getQueryType().getFields().godownChunkInputCosts);
+  assert.ok(schema.getMutationType().getFields().createGodownPurchase);
+});
+
+test('godownStockSummary returns a farm-scoped non-null array', async () => {
+  const farmId = 24;
+  const originalQuery = pool.query;
+  let queryValues;
+  pool.query = async (_sql, values) => {
+    queryValues = values;
+    return { rows: [] };
+  };
+  try {
+    const result = await godownResolvers.Query.godownStockSummary(
+      null,
+      { farmId: String(farmId) },
+      {
+        user: { id: 9 },
+        farmRoles: new Map([[farmId, new Set(['OWNER'])]]),
+      },
+    );
+    assert.deepEqual(result, []);
+    assert.deepEqual(queryValues, [farmId]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('godownChunkInputCosts returns a farm-scoped non-null array and omits deleted-entry costs', async () => {
+  const farmId = 24;
+  const originalQuery = pool.query;
+  let queryText = '';
+  let queryValues;
+  pool.query = async (sql, values) => {
+    queryText = sql;
+    queryValues = values;
+    return { rows: [] };
+  };
+  try {
+    const result = await godownResolvers.Query.godownChunkInputCosts(
+      null,
+      { farmId: String(farmId) },
+      {
+        user: { id: 9 },
+        farmRoles: new Map([[farmId, new Set(['OWNER'])]]),
+      },
+    );
+    assert.deepEqual(result, []);
+    assert.deepEqual(queryValues, [farmId]);
+    assert.match(queryText, /NOT EXISTS/);
+    assert.match(queryText, /Reversal: daily entry deleted/);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('createGodownPurchase writes bill items and stock movements in one transaction', async () => {
+  const farmId = 24;
+  const purchaseId = 48;
+  const calls = [];
+  const originalQuery = pool.query;
+  const originalConnect = pool.connect;
+  pool.query = async (sql, values) => {
+    calls.push({ sql, values });
+    if (sql.includes('FROM godown_purchases WHERE')) {
+      return {
+        rows: [{
+          id: purchaseId,
+          farmId,
+          purchaseDate: '2026-12-01',
+          supplierName: 'Seed Supplier Ltd.',
+          invoiceNo: 'INV-8',
+          paymentStatus: 'PENDING',
+          totalAmount: 50,
+          createdBy: 9,
+          createdAt: new Date().toISOString(),
+        }],
+      };
+    }
+    if (sql.includes('FROM godown_purchase_items')) {
+      return {
+        rows: [{
+          id: 1,
+          itemId: 7,
+          itemName: 'Tomato seed',
+          unit: 'kg',
+          quantity: 2,
+          unitPrice: 25,
+          totalPrice: 50,
+        }],
+      };
+    }
+    return { rows: [] };
+  };
+  pool.connect = async () => ({
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.includes('FROM godown_items')) return { rows: [{ id: 7 }], rowCount: 1 };
+      if (sql.includes('INSERT INTO godown_purchases')) return { rows: [{ id: purchaseId }] };
+      return { rows: [] };
+    },
+    release() {},
+  });
+  try {
+    const purchase = await godownResolvers.Mutation.createGodownPurchase(
+      null,
+      {
+        input: {
+          farmId: String(farmId),
+          purchaseDate: '2026-12-01',
+          supplierName: 'Seed Supplier Ltd.',
+          invoiceNo: 'INV-8',
+          paymentStatus: 'PENDING',
+          items: [{ itemId: '7', quantity: 2, unitPrice: 25 }],
+        },
+      },
+      { user: { id: 9 }, ownedFarmIds: new Set([farmId]) },
+    );
+    assert.equal(purchase.totalAmount, 50);
+    assert.ok(calls.some(({ sql }) => sql === 'BEGIN'));
+    assert.ok(calls.some(({ sql }) => sql.includes('INSERT INTO godown_purchase_items')));
+    assert.ok(calls.some(({ sql }) => sql.includes("'IN', $3, $4, 'PURCHASE'")));
+    assert.ok(calls.some(({ sql }) => sql === 'COMMIT'));
+  } finally {
+    pool.query = originalQuery;
+    pool.connect = originalConnect;
+  }
+});

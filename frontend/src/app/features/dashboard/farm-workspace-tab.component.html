@@ -62,6 +62,13 @@
                   </label>
                 </div>
               </div>
+              <div class="chunk-summary-row">
+                @if (chunk.area_size != null) {
+                  <span>Area: {{ formatArea(chunk.area_size) }} acres</span>
+                }
+                <span>Input cost: {{ formatMoney(inputCostForChunk(chunk.id)) }}</span>
+                <a [routerLink]="['../reports']" [queryParams]="{ chunkId: chunk.id }">View History</a>
+              </div>
               <div class="chunk-card-content">
                 @if (chunkPlantations.length) {
                   @for (plantation of chunkPlantations; track plantation.id) {
@@ -123,6 +130,7 @@
       <app-daily-entry
         [farmFertilizers]="fertilizers()"
         (stockConsumed)="applyStockConsumption($event)"
+        (godownInputCostConsumed)="applyGodownInputCost($event)"
       />
     }
   }
@@ -176,6 +184,13 @@
                       />
                     </label>
                   </div>
+                </div>
+                <div class="chunk-summary-row">
+                  @if (chunk.area_size != null) {
+                    <span>Area: {{ formatArea(chunk.area_size) }} acres</span>
+                  }
+                  <span>Input cost: {{ formatMoney(inputCostForChunk(chunk.id)) }}</span>
+                  <a [routerLink]="['../reports']" [queryParams]="{ chunkId: chunk.id }">View History</a>
                 </div>
                 <div class="chunk-card-content">
                   @if (chunkPlantations.length) {
@@ -426,6 +441,30 @@
               <input formControlName="plantCount" appDigitsOnly type="number" min="0" step="1" required />
             </label>
           </section>
+
+          @if (!editingPlantation()) {
+            <section class="plantation-group-card">
+              <h3 class="plantation-group-title">PLANTING MATERIAL FROM GODOWN</h3>
+              <label>
+                Planting material (optional)
+                <select formControlName="materialItemId">
+                  <option value="">Do not deduct Godown stock</option>
+                  @for (material of plantationMaterials(); track material.id) {
+                    <option [value]="material.id">{{ material.name }} · {{ material.unit }}</option>
+                  }
+                </select>
+              </label>
+              @if (plantationForm.controls.materialItemId.value) {
+                <label>
+                  Quantity used
+                  <input formControlName="materialQuantity" type="number" min="0.01" step="0.01" required />
+                </label>
+              }
+              @if (!plantationMaterials().length) {
+                <p class="plantation-material-note">Add a Plantation category item and purchase its stock in Godown first.</p>
+              }
+            </section>
+          }
 
           <section class="plantation-group-card">
             <h3 class="plantation-group-title">EXPECTED YIELD</h3>

@@ -43,14 +43,12 @@
 }
 
 .dashboard-header h1 {
-  overflow: hidden;
   margin: 0;
   color: #173a2a;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-page .button {
@@ -179,21 +177,22 @@
 .invitation-title {
   min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .farm-card-heading h3,
 .invitation-title h3 {
+  flex: 1 1 100%;
   min-width: 0;
-  overflow: hidden;
   margin: 0;
   color: #173a2a;
   font-size: 0.88rem;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .farm-card-heading h3 {
@@ -279,8 +278,7 @@
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   min-height: 22px;
   border-radius: 999px;
   padding: 0.15rem 0.5rem;
@@ -288,12 +286,13 @@
   color: #53665a;
   font-size: 0.69rem;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .farm-card-actions,
 .invitation-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.45rem;
   margin-top: 0.15rem;
