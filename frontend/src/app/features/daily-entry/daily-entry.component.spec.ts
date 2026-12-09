@@ -1,10 +1,52 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthStateService } from '../../core/auth/auth-state.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 import { AppUser, FarmMasterData } from '../../shared/models/domain.models';
 import { DailyEntryService } from './daily-entry.service';
 import { DailyEntryComponent } from './daily-entry.component';
 
 describe('DailyEntryComponent', () => {
+  it('clears a zero fertilizer quantity on focus and restores it only when left empty', async () => {
+    const authState = new AuthStateService();
+    const entryService = {
+      getFarmMasterData: vi.fn(),
+      getGodownStockSummary: vi.fn(),
+      saveDailyEntries: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [DailyEntryComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        { provide: DailyEntryService, useValue: entryService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(DailyEntryComponent);
+    fixture.componentRef.setInput('farmFertilizers', [{
+      id: '21',
+      farm_id: '1',
+      name: 'Urea',
+      default_unit: 'kg',
+      totalQuantity: 100,
+      usedQuantity: 0,
+      remainingQuantity: 100,
+      is_active: true,
+    }]);
+    fixture.detectChanges();
+
+    const control = fixture.componentInstance['fertilizerControls']()[0];
+    fixture.componentInstance['onFertilizerQuantityFocus'](control, new FocusEvent('focus'));
+    expect(control.quantity.value).toBeNull();
+    fixture.componentInstance['onFertilizerQuantityBlur'](control);
+    expect(control.quantity.value).toBe(0);
+
+    fixture.componentInstance['onFertilizerQuantityFocus'](control, new FocusEvent('focus'));
+    control.quantity.setValue(12.5);
+    fixture.componentInstance['onFertilizerQuantityBlur'](control);
+    expect(control.quantity.value).toBe(12.5);
+  });
+
   it('requires a chunk and inventory selection, then resets after saving', async () => {
     const masterData: FarmMasterData = {
       farm: { id: '1', owner_id: '2', farm_name: 'North Farm', location: null },

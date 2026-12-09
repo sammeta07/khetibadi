@@ -159,7 +159,12 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.componentInstance.openFarm(managedFarm);
-    expect(router.navigate).toHaveBeenLastCalledWith(['/farms', managedFarm.id, 'entry']);
+    expect(router.navigate).toHaveBeenLastCalledWith([
+      '/farms',
+      managedFarm.id,
+      'workspace',
+      'entry',
+    ]);
 
     const refreshCount = dashboardService.getDashboardData.mock.calls.length;
     fixture.componentInstance['openInviteModal'](ownedFarm);

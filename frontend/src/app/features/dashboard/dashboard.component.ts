@@ -231,7 +231,7 @@ export class FarmsHubComponent implements OnInit {
       return;
     }
     this.dashboardService.selectFarm(normalizedFarmId);
-    void this.router.navigate(['/farms', farmId, 'entry']);
+    void this.router.navigate(['/farms', farmId, 'workspace', 'entry']);
   }
 
   public async respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {

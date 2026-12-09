@@ -267,7 +267,8 @@
                       [formControl]="control.quantity"
                       [attr.aria-label]="'Quantity per chunk in ' + control.fertilizer.default_unit + ' for ' + control.fertilizer.name"
                       (input)="refreshFormState()"
-                      (focus)="scrollFocusedInputIntoView($event)"
+                      (focus)="onFertilizerQuantityFocus(control, $event)"
+                      (blur)="onFertilizerQuantityBlur(control)"
                     />
                   </label>
                 </div>

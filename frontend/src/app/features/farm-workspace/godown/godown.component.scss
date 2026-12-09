@@ -9,7 +9,7 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: 8px 2px 28px;
+  padding: 8px 2px calc(84px + env(safe-area-inset-bottom, 0px));
   color: #173a2a;
 }
 
@@ -82,36 +82,6 @@
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.godown-tabs,
-.category-pills {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 1px 4px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.godown-tabs button,
-.category-pills button {
-  flex: 0 0 auto;
-  border: 1px solid #dce5dc;
-  border-radius: 999px;
-  background: #f7faf7;
-  color: #31523a;
-  padding: 8px 14px;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.godown-tabs button.active,
-.category-pills button.active {
-  border-color: #1b5e20;
-  background: #1b5e20;
-  color: #ffffff;
 }
 
 .godown-content {
@@ -668,7 +638,7 @@ textarea {
 
 @media (min-width: 640px) {
   .godown-page {
-    padding: 12px 8px 28px;
+    padding: 12px 8px calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
   .form-grid {

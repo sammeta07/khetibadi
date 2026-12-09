@@ -93,7 +93,7 @@
 
                 <div class="chunk-summary-row">
                   <span>Total Input Cost: <strong>{{ formatMoney(inputCostForChunk(chunk.id)) }}</strong></span>
-                  <a class="history-link" [routerLink]="['../reports']" [queryParams]="{ chunkId: chunk.id }">View History →</a>
+                  <a class="history-link" [routerLink]="['/farms', farmId(), 'reports']" [queryParams]="{ chunkId: chunk.id }">View History →</a>
                 </div>
 
                 <div class="chunk-card-content">

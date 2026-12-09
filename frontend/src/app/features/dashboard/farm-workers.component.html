@@ -17,11 +17,11 @@
       </article>
     </div>
 
-    <nav class="worker-section-tabs" aria-label="Workers sections">
-      <button type="button" [class.active]="section() === 'attendance'" (click)="section.set('attendance')">Attendance</button>
-      <button type="button" [class.active]="section() === 'register'" (click)="openRegister()">Register</button>
-      <button type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Payments</button>
-      <button type="button" [class.active]="section() === 'workers'" (click)="section.set('workers')">Workers</button>
+    <nav class="worker-section-tabs segmented-tabs" aria-label="Workers sections">
+      <button class="segmented-tab" type="button" [class.active]="section() === 'attendance'" (click)="section.set('attendance')">Attendance</button>
+      <button class="segmented-tab" type="button" [class.active]="section() === 'register'" (click)="openRegister()">Register</button>
+      <button class="segmented-tab" type="button" [class.active]="section() === 'ledger'" (click)="section.set('ledger')">Payments</button>
+      <button class="segmented-tab" type="button" [class.active]="section() === 'workers'" (click)="section.set('workers')">Workers</button>
     </nav>
 
     @if (errorMessage()) {

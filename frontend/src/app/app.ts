@@ -109,7 +109,11 @@ export class App implements OnInit, OnDestroy {
       void this.router.navigate(['/farms', 'my-farms']);
       return;
     }
-    void this.router.navigate(['/farms', farm.id, farm.role === 'Owner' ? 'reports' : 'entry']);
+    void this.router.navigate([
+      '/farms',
+      farm.id,
+      ...(farm.role === 'Owner' ? ['reports'] : ['workspace', 'entry']),
+    ]);
   }
 
   protected get isFarmRoute(): boolean {
@@ -118,12 +122,10 @@ export class App implements OnInit, OnDestroy {
 
   protected get isWorkspaceRoute(): boolean {
     const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
-    return normalizeFarmId(path.split('/')[2]) !== null;
-  }
-
-  protected get isCoreWorkspaceRoute(): boolean {
-    return this.isWorkspaceRoute && !this.isFarmSectionRoute('workers') &&
-      !this.isFarmSectionRoute('analytics');
+    const segments = path.split('/');
+    return segments[1] === 'farms' &&
+      normalizeFarmId(segments[2]) !== null &&
+      segments[3] === 'workspace';
   }
 
   protected activeFarmLink(section: string): string[] {
@@ -131,8 +133,7 @@ export class App implements OnInit, OnDestroy {
     if (!farm) {
       return ['/farms', 'my-farms'];
     }
-    const targetSection = section === 'entry' && farm.role === 'Owner' ? 'reports' : section;
-    return ['/farms', farm.id, targetSection];
+    return ['/farms', farm.id, ...section.split('/')];
   }
 
   protected hasAnalyticsData(): boolean {

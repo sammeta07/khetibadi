@@ -3,14 +3,14 @@
     <div class="error-banner" role="alert">{{ error() }}</div>
   }
 
-  <nav class="godown-tabs" aria-label="Godown sections">
-    <button type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">
+  <nav class="godown-tabs segmented-tabs" aria-label="Godown sections">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">
       Stock
     </button>
-    <button type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
       Purchases
     </button>
-    <button type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">
       Items Master
     </button>
   </nav>
@@ -50,9 +50,10 @@
           </article>
         </div>
 
-        <div class="category-pills" aria-label="Filter by item category">
+        <div class="category-pills segmented-tabs" aria-label="Filter by item category">
           <button
             type="button"
+            class="segmented-tab"
             [class.active]="categoryFilter() === 'ALL'"
             (click)="categoryFilter.set('ALL')"
           >
@@ -61,6 +62,7 @@
           @for (category of categories; track category.value) {
             <button
               type="button"
+              class="segmented-tab"
               [class.active]="categoryFilter() === category.value"
               (click)="categoryFilter.set(category.value)"
             >

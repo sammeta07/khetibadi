@@ -110,46 +110,40 @@
 
 .invitation-section {
   border-color: #d7e5d7;
-  background: #fbfdfb;
+  background: #ffffff;
 }
 
-.context-chips {
-  display: flex;
-  gap: 8px;
+.invitation-tabs {
   margin-bottom: 10px;
 }
 
-.context-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid #dce5dc;
-  border-radius: 999px;
-  background: #f7faf7;
-  color: #31523a;
-  padding: 7px 13px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-
-  &.active {
-    border-color: #1b5e20;
-    background: #1b5e20;
-    color: #ffffff;
-
-    .context-chip-count {
-      background: rgba(255, 255, 255, 0.22);
-      color: #ffffff;
-    }
-  }
+.invitation-tabs .segmented-tab {
+  flex: 1 0 auto;
 }
 
-.context-chip-count {
-  border-radius: 999px;
-  padding: 1px 7px;
+.invitation-count {
+  min-width: 18px;
+  min-height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9999px;
+  padding: 0 5px;
   background: #e4ede5;
   color: #173a2a;
   font-size: 0.72rem;
+  line-height: 1;
+}
+
+.invitation-tabs .segmented-tab.active .invitation-count {
+  background: rgba(27, 94, 32, 0.12);
+  color: #1b5e20;
+}
+
+.invitation-empty-state {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .farm-grid,
@@ -162,6 +156,7 @@
   overscroll-behavior: contain;
   gap: 10px;
   padding-right: 2px;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 .farm-card,

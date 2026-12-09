@@ -59,29 +59,6 @@
 
 .worker-section-tabs {
   flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-
-  button {
-    min-width: 0;
-    min-height: 36px;
-    border: 1px solid #dce5dc;
-    border-radius: 999px;
-    padding: 4px 6px;
-    background: #f7faf7;
-    color: #31523a;
-    font: inherit;
-    font-size: 0.76rem;
-    font-weight: 700;
-    cursor: pointer;
-
-    &.active {
-      border-color: #1b5e20;
-      background: #1b5e20;
-      color: #ffffff;
-    }
-  }
 }
 
 .workers-error {
@@ -179,7 +156,7 @@
   gap: 9px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1px 2px 12px;
+  padding: 1px 2px calc(84px + env(safe-area-inset-bottom, 0px));
   -webkit-overflow-scrolling: touch;
 }
 

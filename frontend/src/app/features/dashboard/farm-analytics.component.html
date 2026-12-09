@@ -4,9 +4,10 @@
       <p class="eyebrow">Financial &amp; Farm Insights</p>
       <h2>Analytics - Financial Overview</h2>
     </div>
-    <div class="range-filter" role="group" aria-label="Analytics date range">
+    <div class="range-filter segmented-tabs" role="group" aria-label="Analytics date range">
       @for (option of rangeOptions; track option.value) {
         <button
+          class="segmented-tab"
           type="button"
           [class.active]="selectedRange() === option.value"
           [attr.aria-pressed]="selectedRange() === option.value"
@@ -312,7 +313,7 @@
 
   @if (role() === 'OWNER') {
     <section class="analytics-card team-invitations-card" aria-label="Team and invitations">
-      <header class="chart-heading team-heading">
+      <header class="chart-heading">
         <div>
           <h3>Team &amp; Invitations</h3>
           <p>Pending invitations ({{ pendingInvitations().length }})</p>

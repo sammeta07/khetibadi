@@ -13,16 +13,12 @@ const farm: Farm = {
 describe('InviteSupervisorModalComponent', () => {
   let dashboard: {
     inviteSupervisor: ReturnType<typeof vi.fn>;
-    getFarmChunks: ReturnType<typeof vi.fn>;
   };
   let notifications: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     dashboard = {
       inviteSupervisor: vi.fn(),
-      getFarmChunks: vi.fn().mockResolvedValue([
-        { id: 'chunk-1', chunkCode: 'C1', areaSize: 1.5 },
-      ]),
     };
     notifications = { success: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
@@ -42,14 +38,13 @@ describe('InviteSupervisorModalComponent', () => {
     return fixture;
   }
 
-  it('emits success immediately and always clears the sending state', async () => {
+  it('invites a supervisor with farm-wide access and clears the sending state', async () => {
     dashboard.inviteSupervisor.mockResolvedValue({});
     const fixture = await createComponent();
     const component = fixture.componentInstance;
     const invitationSent = vi.fn();
     component.invitationSent.subscribe(invitationSent);
     component['form'].controls.contact.setValue('supervisor@example.test');
-    component['selectedChunkIds'].set(new Set(['chunk-1']));
 
     await component['submit']();
 
@@ -57,7 +52,6 @@ describe('InviteSupervisorModalComponent', () => {
       email: 'supervisor@example.test',
       mobile: null,
       name: null,
-      chunkIds: ['chunk-1'],
     });
     expect(invitationSent).toHaveBeenCalledWith('supervisor@example.test');
     expect(notifications.success).toHaveBeenCalledWith(
@@ -66,6 +60,8 @@ describe('InviteSupervisorModalComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Existing invitations');
     expect(component['busy']()).toBe(false);
     expect(component['form'].controls.contact.value).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('full farm-level operational access');
+    expect(fixture.nativeElement.textContent).not.toContain('Assign active chunks');
   });
 
   it('shows an inline error and clears the sending state after failure', async () => {
@@ -73,7 +69,6 @@ describe('InviteSupervisorModalComponent', () => {
     const fixture = await createComponent();
     const component = fixture.componentInstance;
     component['form'].controls.contact.setValue('supervisor@example.test');
-    component['selectedChunkIds'].set(new Set(['chunk-1']));
 
     await component['submit']();
     fixture.detectChanges();

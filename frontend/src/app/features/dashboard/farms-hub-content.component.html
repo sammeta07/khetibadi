@@ -105,26 +105,26 @@
   </section>
 } @else {
   <section class="dashboard-section invitation-section">
-    <nav class="context-chips" aria-label="Invitation filters">
+    <nav class="invitation-tabs segmented-tabs" aria-label="Invitation filters">
       <button
-        class="context-chip"
+        class="segmented-tab"
         type="button"
         [class.active]="invitationSubTab === 'received'"
         [attr.aria-pressed]="invitationSubTab === 'received'"
         (click)="selectInvitationSubTab('received')"
       >
         Received
-        <span class="context-chip-count">{{ receivedInvitations.length }}</span>
+        <span class="invitation-count">{{ receivedInvitations.length }}</span>
       </button>
       <button
-        class="context-chip"
+        class="segmented-tab"
         type="button"
         [class.active]="invitationSubTab === 'sent'"
         [attr.aria-pressed]="invitationSubTab === 'sent'"
         (click)="selectInvitationSubTab('sent')"
       >
         Sent
-        <span class="context-chip-count">{{ sentInvitations.length }}</span>
+        <span class="invitation-count">{{ sentInvitations.length }}</span>
       </button>
     </nav>
 
@@ -179,10 +179,12 @@
           }
         </div>
       } @else {
-        <app-empty-state
-          title="No received invitations"
-          subtitle="New invitations and your invitation history will appear here."
-        />
+        <div class="invitation-empty-state">
+          <app-empty-state
+            title="No invitations received yet"
+            subtitle="New invitations and your invitation history will appear here."
+          />
+        </div>
       }
     }
 
@@ -235,10 +237,12 @@
           }
         </div>
       } @else {
-        <app-empty-state
-          title="No sent invitations"
-          subtitle="Invitations sent to supervisors across your farms will appear here."
-        />
+        <div class="invitation-empty-state">
+          <app-empty-state
+            title="No sent invitations"
+            subtitle="Invitations sent to supervisors across your farms will appear here."
+          />
+        </div>
       }
     }
   </section>

@@ -16,7 +16,7 @@ import {
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'godown', 'reports', 'exports']);
+const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'exports']);
 
 @Component({
   selector: 'app-farm-workspace',
@@ -119,10 +119,11 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public get showWorkspaceTabs(): boolean {
     const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    return segments.length === 3 &&
+    return segments.length === 4 &&
       segments[0] === 'farms' &&
       normalizeFarmId(segments[1]) !== null &&
-      WORKSPACE_SECTIONS.has(segments[2]);
+      segments[2] === 'workspace' &&
+      WORKSPACE_SECTIONS.has(segments[3]);
   }
 
   public navigateToDashboard(): void {

@@ -140,9 +140,6 @@ export const invitationResolvers = {
       const assignedChunkIds = [...new Set(
         (Array.isArray(chunkIds) ? chunkIds : []).map((chunkId) => positiveId(chunkId, 'Chunk ID')),
       )];
-      if (role === 'SUPERVISOR' && assignedChunkIds.length === 0) {
-        throw fail('Select at least one active chunk for the supervisor.');
-      }
       if (
         (inviteeEmail && inviter.email?.trim().toLowerCase() === inviteeEmail) ||
         (inviteeMobile && inviter.mobile && normalizeMobile(inviter.mobile) === inviteeMobile)

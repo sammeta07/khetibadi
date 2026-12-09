@@ -14,7 +14,7 @@ const defaultFarmWorkspaceRedirect: RedirectFunction = (route) => {
     farmId &&
     inject(AuthStateService).user()?.ownedFarms.some((farm) => farm.id === farmId),
   );
-  return `/farms/${farmId}/${isOwner ? 'reports' : 'entry'}`;
+  return `/farms/${farmId}/${isOwner ? 'reports' : 'workspace/entry'}`;
 };
 
 export const appRoutes: Routes = [
@@ -71,33 +71,46 @@ export const appRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: defaultFarmWorkspaceRedirect },
       {
-        path: 'entry',
-        data: { workspaceTab: 'entry' },
-        loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
-            (module) => module.FarmWorkspaceTabComponent,
-          ),
-      },
-      {
-        path: 'chunks',
-        data: { workspaceTab: 'chunks' },
-        loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
-            (module) => module.FarmWorkspaceTabComponent,
-          ),
-      },
-      {
-        path: 'fertilizers',
-        canActivate: [ownerWorkspaceSectionGuard],
-        data: { workspaceTab: 'fertilizers' },
-        loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
-            (module) => module.FarmWorkspaceTabComponent,
-          ),
+        path: 'workspace',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'entry' },
+          {
+            path: 'entry',
+            data: { workspaceTab: 'entry' },
+            loadComponent: () =>
+              import('./features/dashboard/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
+            path: 'chunks',
+            data: { workspaceTab: 'chunks' },
+            loadComponent: () =>
+              import('./features/dashboard/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
+            path: 'fertilizers',
+            canActivate: [ownerWorkspaceSectionGuard],
+            data: { workspaceTab: 'fertilizers' },
+            loadComponent: () =>
+              import('./features/dashboard/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
+            path: 'exports',
+            data: { workspaceTab: 'exports' },
+            loadComponent: () =>
+              import('./features/dashboard/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'godown',
-        data: { workspaceTab: 'godown' },
         loadComponent: () =>
           import('./features/farm-workspace/godown/godown.component').then(
             (module) => module.GodownComponent,
@@ -105,15 +118,7 @@ export const appRoutes: Routes = [
       },
       {
         path: 'reports',
-        data: { workspaceTab: 'reports' },
-        loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
-            (module) => module.FarmWorkspaceTabComponent,
-          ),
-      },
-      {
-        path: 'exports',
-        data: { workspaceTab: 'exports' },
+        data: { farmSection: 'reports', workspaceTab: 'reports' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
@@ -121,7 +126,7 @@ export const appRoutes: Routes = [
       },
       {
         path: 'workers',
-        data: { workspaceTab: 'workers' },
+        data: { farmSection: 'workers', workspaceTab: 'workers' },
         loadComponent: () =>
           import('./features/dashboard/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
@@ -135,6 +140,10 @@ export const appRoutes: Routes = [
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
+      { path: 'entry', pathMatch: 'full', redirectTo: 'workspace/entry' },
+      { path: 'chunks', pathMatch: 'full', redirectTo: 'workspace/chunks' },
+      { path: 'fertilizers', pathMatch: 'full', redirectTo: 'workspace/fertilizers' },
+      { path: 'exports', pathMatch: 'full', redirectTo: 'workspace/exports' },
     ],
   },
   { path: 'dashboard', pathMatch: 'full', redirectTo: 'farms/my-farms' },

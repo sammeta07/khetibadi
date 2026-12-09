@@ -15,40 +15,6 @@ export class DashboardService {
   private readonly authState = inject(AuthStateService);
   private readonly graphql = inject(GraphqlService);
 
-  async getFarmChunks(farmId: string): Promise<Array<{
-    id: string;
-    chunkCode: string;
-    areaSize: number | null;
-  }>> {
-    const result = await this.graphql.request<{
-      getFarmMasterData: {
-        chunks: Array<{
-          id: string;
-          chunk_code: string;
-          area_size: number | null;
-          is_active: boolean;
-          isDisabled: boolean;
-        }> | null;
-      } | null;
-    }>(`
-      query($farmId: ID!) {
-        getFarmMasterData(farmId: $farmId) {
-          chunks { id chunk_code area_size is_active isDisabled }
-        }
-      }
-    `, { farmId });
-    if (!result.getFarmMasterData) {
-      throw new Error('Farm chunks were not returned.');
-    }
-    return (result.getFarmMasterData.chunks ?? [])
-      .filter((chunk) => chunk.is_active && !chunk.isDisabled)
-      .map((chunk) => ({
-        id: chunk.id,
-        chunkCode: chunk.chunk_code,
-        areaSize: chunk.area_size,
-      }));
-  }
-
   async refreshCurrentUser(): Promise<AppUser> {
     const userId = this.authState.user()?.id;
     const accessToken = this.authState.accessToken;
@@ -201,7 +167,6 @@ export class DashboardService {
       email: string | null;
       mobile: string | null;
       name: string | null;
-      chunkIds: string[];
     },
   ): Promise<FarmInvitation> {
     const result = await this.graphql.request<{ inviteFarmMember: FarmInvitation }>(`
@@ -210,7 +175,6 @@ export class DashboardService {
         $email: String
         $mobile: String
         $name: String
-        $chunkIds: [ID!]
         $role: InvitationRole!
       ) {
         inviteFarmMember(
@@ -218,7 +182,6 @@ export class DashboardService {
           email: $email
           mobile: $mobile
           name: $name
-          chunkIds: $chunkIds
           role: $role
         ) {
           id farm_id farm_name location owner_name owner_email owner_mobile

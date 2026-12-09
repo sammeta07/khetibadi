@@ -343,6 +343,21 @@ export class DailyEntryComponent {
     this.formRevision.update((revision) => revision + 1);
   }
 
+  protected onFertilizerQuantityFocus(control: FertilizerControl, event: FocusEvent): void {
+    if (control.quantity.value === 0) {
+      control.quantity.setValue(null);
+      this.refreshFormState();
+    }
+    this.scrollFocusedInputIntoView(event);
+  }
+
+  protected onFertilizerQuantityBlur(control: FertilizerControl): void {
+    if (control.quantity.value === null) {
+      control.quantity.setValue(0);
+      this.refreshFormState();
+    }
+  }
+
   protected selectedChunkCount(): number {
     this.formRevision();
     const selection = this.plotSelection();

@@ -102,6 +102,60 @@ test('invitation schema exposes contact and assigned chunk fields', () => {
   assert.ok(mutation?.args.some((argument) => argument.name === 'chunkIds'));
 });
 
+test('inviting a supervisor without chunk IDs grants farm-wide access', async () => {
+  const originalConnect = pool.connect;
+  const originalQuery = pool.query;
+  const invitationInsert = [];
+  const invitation = {
+    id: 31,
+    farm_id: 4,
+    role: 'SUPERVISOR',
+    status: 'PENDING',
+  };
+  pool.connect = async () => ({
+    async query(sql, values) {
+      if (sql.includes('INSERT INTO farm_invitations')) {
+        invitationInsert.push({ sql, values });
+        return { rows: [{ id: invitation.id }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+  pool.query = async (sql) => {
+    if (sql.includes('SELECT fm.id')) {
+      return { rows: [], rowCount: 0 };
+    }
+    if (sql.includes('WHERE i.id = $1')) {
+      return { rows: [invitation], rowCount: 1 };
+    }
+    throw new Error(`Unexpected invitation query: ${sql}`);
+  };
+
+  try {
+    await invitationResolvers.Mutation.inviteFarmMember(
+      null,
+      {
+        farmId: '4',
+        email: 'supervisor@example.test',
+        mobile: null,
+        name: null,
+        role: 'SUPERVISOR',
+      },
+      {
+        user: { id: 2, email: 'owner@example.test' },
+        ownedFarmIds: new Set([4]),
+      },
+    );
+
+    assert.equal(invitationInsert.length, 1);
+    assert.equal(invitationInsert[0].values[6], false);
+  } finally {
+    pool.connect = originalConnect;
+    pool.query = originalQuery;
+  }
+});
+
 test('accepting a scoped supervisor invitation transfers the chunk restrictions to membership', async () => {
   const originalConnect = pool.connect;
   const originalQuery = pool.query;

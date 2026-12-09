@@ -17,7 +17,7 @@
   min-width: 0;
   min-height: 0;
   width: 100%;
-  padding: 4px 2px 24px;
+  padding: 4px 2px calc(84px + env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -45,40 +45,6 @@
     color: #173a2a;
     font-size: 1.15rem;
     font-weight: 800;
-  }
-}
-
-.range-filter {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-  overflow-x: auto;
-  padding: 3px;
-  border: 1px solid #dce5dc;
-  border-radius: 999px;
-  background: #f7faf7;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  button {
-    min-height: 30px;
-    padding: 4px 11px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: #31523a;
-    font-size: 0.74rem;
-    font-weight: 700;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &.active {
-      background: #1b5e20;
-      color: #ffffff;
-    }
   }
 }
 
@@ -187,7 +153,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 16px;
   overflow-x: hidden;
   border: 1px solid #dce5dc;
   border-radius: 14px;
@@ -197,12 +163,8 @@
 
 .team-invitations-card {
   display: grid;
+  flex: 0 0 auto;
   gap: 12px;
-}
-
-.team-heading {
-  align-items: center;
-  margin-bottom: 0;
 }
 
 .invite-team-button {

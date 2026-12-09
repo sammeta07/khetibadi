@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, map, Observable, of } from 'rxjs';
+import { combineLatest, map } from 'rxjs';
 import { FarmWorkspaceComponent } from './farm-workspace.component';
 import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
 import { ReportComponent } from '../reports/report.component';
@@ -20,7 +20,7 @@ import { ChunkPlantation } from './farm-workspace.service';
 import { Fertilizer } from '../../shared/models/domain.models';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
-type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'godown' | 'reports' | 'exports' | 'workers' | 'analytics';
+type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' | 'workers' | 'analytics';
 
 @Component({
   selector: 'app-farm-workspace-tab',
@@ -53,8 +53,9 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly activeTab = signal(this.route.snapshot.data['workspaceTab'] as WorkspaceTab);
   readonly farmId = signal(
     normalizeFarmId(
-      this.route.snapshot.paramMap.get('farmId') ??
-      this.route.parent?.snapshot.paramMap.get('farmId'),
+      this.route.snapshot.pathFromRoot
+        .map((route) => route.paramMap.get('farmId'))
+        .find((farmId) => farmId !== null),
     ) ?? '',
   );
   readonly farm = this.workspace.farm;
@@ -87,14 +88,15 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly plantationToDelete = signal<ChunkPlantation | null>(null);
 
   ngOnInit(): void {
-    const parentParamMap: Observable<ParamMap | null> = this.route.parent?.paramMap ?? of(null);
-    combineLatest([
-      this.route.paramMap.pipe(map((params) => params.get('farmId'))),
-      parentParamMap.pipe(map((params) => params?.get('farmId') ?? null)),
-    ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([routeFarmId, parentFarmId]) => {
-        const farmId = normalizeFarmId(routeFarmId) ?? normalizeFarmId(parentFarmId);
+    combineLatest(this.route.pathFromRoot.map((route) => route.paramMap))
+      .pipe(
+        map((paramMaps) =>
+          paramMaps.map((params) => params.get('farmId')).find((farmId) => farmId !== null) ?? null,
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((routeFarmId) => {
+        const farmId = normalizeFarmId(routeFarmId);
         if (!farmId) {
           this.farmId.set('');
           void this.router.navigate(['/farms', 'managed'], { replaceUrl: true });

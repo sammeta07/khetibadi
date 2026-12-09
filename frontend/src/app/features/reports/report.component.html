@@ -51,9 +51,9 @@
     </div>
 
     <div class="report-toolbar">
-      <div class="quick-filters">
+      <div class="quick-filters segmented-tabs">
         <button
-          class="filter-pill"
+          class="filter-pill segmented-tab"
           type="button"
           [class.active]="datePreset() === 'week'"
           [attr.aria-pressed]="datePreset() === 'week'"
@@ -62,7 +62,7 @@
           Week
         </button>
         <button
-          class="filter-pill"
+          class="filter-pill segmented-tab"
           type="button"
           [class.active]="datePreset() === 'month'"
           [attr.aria-pressed]="datePreset() === 'month'"
@@ -71,7 +71,7 @@
           Month
         </button>
         <button
-          class="filter-pill"
+          class="filter-pill segmented-tab"
           type="button"
           [class.active]="datePreset() === 'year'"
           [attr.aria-pressed]="datePreset() === 'year'"
@@ -80,7 +80,7 @@
           Year
         </button>
         <button
-          class="filter-pill"
+          class="filter-pill segmented-tab"
           type="button"
           [class.active]="datePreset() === 'custom'"
           [attr.aria-pressed]="datePreset() === 'custom'"

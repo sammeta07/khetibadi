@@ -349,6 +349,59 @@ select option {
   color: #1b5e20;
 }
 
+.segmented-tabs {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+}
+
+.segmented-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented-tab {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e2d6;
+  border-radius: 9999px;
+  padding: 0 16px;
+  background: #fff;
+  color: #1b5e20;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented-tab.active {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #1b5e20;
+  font-weight: 600;
+}
+
+.segmented-tab:focus-visible {
+  outline: 2px solid #1b5e20;
+  outline-offset: 2px;
+}
+
 .bottom-nav {
   position: fixed;
   z-index: 40;
@@ -359,7 +412,7 @@ select option {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 4px max(0.75rem, calc((100% - 720px) / 2)) env(safe-area-inset-bottom, 0px);
+  padding: 4px max(2px, calc((100% - 720px) / 2)) env(safe-area-inset-bottom, 0px);
   border-top: 1px solid #e2e8f0;
   background: #fff;
 }
@@ -373,7 +426,7 @@ select option {
   justify-content: center;
   gap: 1px;
   color: #64748b;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 500;
   line-height: 1.15;
   text-decoration: none;
@@ -385,17 +438,17 @@ select option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 42px;
-  min-height: 28px;
+  min-width: 30px;
+  min-height: 26px;
   border-radius: 999px;
-  padding: 3px 10px;
+  padding: 3px 4px;
   background: transparent;
   color: #64748b;
 }
 
 .bottom-nav-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
