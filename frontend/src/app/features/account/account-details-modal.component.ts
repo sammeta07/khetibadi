@@ -21,13 +21,23 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
         (click)="$event.stopPropagation()"
       >
         <header class="account-dialog-header">
-          <h2 id="account-dialog-title">Account Details</h2>
+          <h2 id="account-dialog-title">Account Settings</h2>
           <button class="account-close" type="button" aria-label="Close" title="Close" (click)="close()">×</button>
         </header>
 
         <div class="account-dialog-body">
+          <!-- User Identity Summary Card -->
+          <div class="account-identity-card">
+            <div class="account-avatar" aria-hidden="true">{{ userInitials() }}</div>
+            <div class="account-identity-info">
+              <strong>{{ user.name }}</strong>
+              <span>{{ user.mobile ? user.mobile + ' · ' : '' }}{{ user.email }}</span>
+            </div>
+          </div>
+
+          <!-- Profile Section -->
           <section class="account-section">
-            <h3>Profile</h3>
+            <h3>Profile Details</h3>
             <label class="account-field">
               <span class="account-email-label">
                 <span>Email</span>
@@ -38,11 +48,11 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
             <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="account-form">
               <div class="account-fields-grid">
                 <label class="account-field">
-                  <span>Name</span>
+                  <span>Full Name *</span>
                   <input type="text" formControlName="name" appNormalizeText autocomplete="name" />
                 </label>
                 <label class="account-field">
-                  <span>Mobile Number</span>
+                  <span>Mobile Number *</span>
                   <input type="tel" formControlName="mobile" autocomplete="tel" />
                 </label>
               </div>
@@ -55,7 +65,43 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
             </form>
           </section>
 
-          <section class="account-section">
+          <!-- Security & Biometrics Section -->
+          @if (biometricAuth.available() || biometricAuth.enabled()) {
+            <section class="account-section">
+              <h3>Security &amp; Biometrics</h3>
+              <label class="account-biometric">
+                <div class="biometric-label-group">
+                  <span class="fingerprint-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+                      <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+                      <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+                      <path d="M2 12a10 10 0 0 1 18-6" />
+                      <path d="M2 16h.01" />
+                      <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+                      <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+                      <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+                      <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+                    </svg>
+                  </span>
+                  <span>
+                    <strong>Fingerprint Quick-Unlock</strong>
+                    <small>Unlock KhetiBadi quickly using device biometrics</small>
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [checked]="biometricAuth.enabled()"
+                  [disabled]="biometricBusy()"
+                  (change)="setBiometricLogin($event)"
+                />
+              </label>
+            </section>
+          }
+
+          <!-- Change Password Section -->
+          <section class="account-section account-section-last">
             <h3>Change Password</h3>
             <form [formGroup]="passwordForm" (ngSubmit)="updatePassword()" class="account-form">
               <label class="account-field">
@@ -108,7 +154,7 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
                   </span>
                 </label>
                 <label class="account-field">
-                  <span>Confirm New Password</span>
+                  <span>Confirm Password</span>
                   <span class="account-password">
                     <input
                       formControlName="confirmPassword"
@@ -135,27 +181,11 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
               @if (passwordError()) {
                 <p class="account-error" role="alert">{{ passwordError() }}</p>
               }
-              <button class="account-submit" type="submit" [disabled]="passwordBusy()">
+              <button class="account-submit secondary" type="submit" [disabled]="passwordBusy()">
                 {{ passwordBusy() ? 'Updating…' : 'Update Password' }}
               </button>
             </form>
           </section>
-
-          @if (biometricAuth.available() || biometricAuth.enabled()) {
-            <label class="account-biometric">
-              <span>
-                <strong>Enable Fingerprint Unlock</strong>
-                <small>Unlock this device with biometrics</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                [checked]="biometricAuth.enabled()"
-                [disabled]="biometricBusy()"
-                (change)="setBiometricLogin($event)"
-              />
-            </label>
-          }
         </div>
       </section>
     </div>
@@ -179,6 +209,7 @@ export class AccountDetailsModalComponent implements OnInit {
   protected readonly showCurrentPassword = signal(false);
   protected readonly showNewPassword = signal(false);
   protected readonly showConfirmPassword = signal(false);
+
   protected readonly profileForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     mobile: new FormControl('', {
@@ -186,6 +217,7 @@ export class AccountDetailsModalComponent implements OnInit {
       validators: [Validators.required, Validators.pattern(/^\+?[\d\s()-]{8,20}$/)],
     }),
   });
+
   protected readonly passwordForm = new FormGroup({
     currentPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     newPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -197,6 +229,14 @@ export class AccountDetailsModalComponent implements OnInit {
       name: this.user.name,
       mobile: this.user.mobile ?? '',
     });
+  }
+
+  protected userInitials(): string {
+    const parts = (this.user?.name || 'KB').trim().split(/\s+/);
+    return parts
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('');
   }
 
   @HostListener('document:keydown.escape')

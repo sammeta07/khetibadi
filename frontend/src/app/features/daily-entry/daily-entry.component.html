@@ -14,10 +14,11 @@
     } @else if (!selectablePlots().length) {
       <app-empty-state
         title="No active chunks available"
-        subtitle="Enable a chunk in the Chunks &amp; Crops tab before recording daily fertilizer usage."
+        subtitle="Enable a chunk in the Chunks tab before recording daily Godown usage."
       />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
+        <!-- Entry Date -->
         <label class="compact-label">
           <span>Entry date</span>
           <span class="entry-date-trigger">
@@ -32,74 +33,181 @@
           </span>
         </label>
 
-        <div class="entry-selection-grid">
-          <fieldset class="choice-group chunk-choice">
-            <legend class="choice-heading">
-              <span>Chunks ({{ selectedChunkCount() }} selected)</span>
-              <span class="header-line" aria-hidden="true"></span>
-              <div class="chunk-header-actions">
-                <div class="chunk-sort-controls" role="group" aria-label="Sort chunks">
-                  <button
-                    type="button"
-                    title="Default Order"
-                    aria-label="Default Order"
-                    [attr.aria-pressed]="chunkSortOrder() === 'default'"
-                    [class.active]="chunkSortOrder() === 'default'"
-                    (click)="setChunkSortOrder('default')"
-                  >Default</button>
-                  <button
-                    type="button"
-                    title="Sort A to Z"
-                    aria-label="Sort A to Z"
-                    [attr.aria-pressed]="chunkSortOrder() === 'asc'"
-                    [class.active]="chunkSortOrder() === 'asc'"
-                    (click)="setChunkSortOrder('asc')"
-                  >A-Z</button>
-                  <button
-                    type="button"
-                    title="Sort Z to A"
-                    aria-label="Sort Z to A"
-                    [attr.aria-pressed]="chunkSortOrder() === 'desc'"
-                    [class.active]="chunkSortOrder() === 'desc'"
-                    (click)="setChunkSortOrder('desc')"
-                  >Z-A</button>
-                </div>
-                <label class="select-all-toggle">
-                  <input
-                    #chunkSelectAll
-                    type="checkbox"
-                    [checked]="allChunksSelected()"
-                    [indeterminate]="someChunksSelected()"
-                    [disabled]="!selectablePlots().length"
-                    aria-label="Select all chunks"
-                    (change)="toggleAllChunks()"
-                  />
-                  <span>All</span>
-                </label>
+        <!-- Chunks Horizontal Chips -->
+        <fieldset class="choice-group chunk-choice">
+          <legend class="choice-heading">
+            <span>Chunks ({{ selectedChunkCount() }} selected)</span>
+            <span class="header-line" aria-hidden="true"></span>
+            <div class="chunk-header-actions">
+              <div class="chunk-sort-controls" role="group" aria-label="Sort chunks">
+                <button
+                  type="button"
+                  title="Default Order"
+                  aria-label="Default Order"
+                  [attr.aria-pressed]="chunkSortOrder() === 'default'"
+                  [class.active]="chunkSortOrder() === 'default'"
+                  (click)="setChunkSortOrder('default')"
+                >Default</button>
+                <button
+                  type="button"
+                  title="Sort A to Z"
+                  aria-label="Sort A to Z"
+                  [attr.aria-pressed]="chunkSortOrder() === 'asc'"
+                  [class.active]="chunkSortOrder() === 'asc'"
+                  (click)="setChunkSortOrder('asc')"
+                >A-Z</button>
+                <button
+                  type="button"
+                  title="Sort Z to A"
+                  aria-label="Sort Z to A"
+                  [attr.aria-pressed]="chunkSortOrder() === 'desc'"
+                  [class.active]="chunkSortOrder() === 'desc'"
+                  (click)="setChunkSortOrder('desc')"
+                >Z-A</button>
               </div>
-            </legend>
-            <div class="plot-grid">
-              @for (plot of sortedPlots(); track plot.id) {
-                <label
-                  class="plot-toggle"
-                  [class.selected]="plotSelection()[plot.id].value"
-                >
-                  <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="onChunkChange()" />
-                  <span>{{ plot.plot_code | smartTitleCase:'uppercase' }}</span>
-                </label>
-              }
+              <label class="select-all-toggle">
+                <input
+                  #chunkSelectAll
+                  type="checkbox"
+                  [checked]="allChunksSelected()"
+                  [indeterminate]="someChunksSelected()"
+                  [disabled]="!selectablePlots().length"
+                  aria-label="Select all chunks"
+                  (change)="toggleAllChunks()"
+                />
+                <span>All</span>
+              </label>
             </div>
-          </fieldset>
+          </legend>
+          <div class="plot-grid">
+            @for (plot of sortedPlots(); track plot.id) {
+              <label
+                class="plot-toggle"
+                [class.selected]="plotSelection()[plot.id].value"
+              >
+                <input type="checkbox" [formControl]="plotSelection()[plot.id]" (change)="onChunkChange()" />
+                <span>{{ plot.plot_code | smartTitleCase:'uppercase' }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
 
+        <!-- Godown Consumables (Pinned Selected Items + Available in Godown) -->
+        <fieldset class="choice-group godown-choice">
+          <legend class="choice-heading">
+            <span>Godown Items ({{ selectedGodownControls().length }} selected)</span>
+            <span class="header-line" aria-hidden="true"></span>
+          </legend>
+
+          @if (selectedGodownControls().length) {
+            <section class="godown-entry-section" aria-label="Selected Godown items">
+              <h3 class="section-subhead">Selected Items (Pinned · {{ selectedGodownControls().length }})</h3>
+              @for (control of selectedGodownControls(); track control.stock.itemId) {
+                <article class="godown-entry-card selected">
+                  <div class="godown-card-main">
+                    <div class="godown-entry-item">
+                      <input
+                        type="checkbox"
+                        [id]="'godown-selected-' + control.stock.itemId"
+                        [formControl]="control.selected"
+                        (change)="onGodownItemChange(control)"
+                      />
+                      <div class="godown-entry-info">
+                        <div class="godown-title-row">
+                          <label [for]="'godown-selected-' + control.stock.itemId">{{ control.stock.name }}</label>
+                          <span class="godown-cat-pill">{{ godownCategoryLabel(control.stock.category) }}</span>
+                        </div>
+                        <span class="godown-avail-text">
+                          Available in Godown: <strong>{{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="godown-qty-pill">
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        [formControl]="control.quantity"
+                        [attr.aria-label]="'Quantity per chunk in ' + control.stock.unit + ' for ' + control.stock.name"
+                        (input)="refreshFormState()"
+                        (focus)="scrollFocusedInputIntoView($event)"
+                      />
+                      <span class="qty-unit">{{ control.stock.unit }}</span>
+                    </div>
+                  </div>
+
+                  @if (godownStockPreview(control); as preview) {
+                    @if (preview.exceeds) {
+                      <p class="godown-entry-warning" role="alert">
+                        Insufficient stock in Godown. Reduce quantity or purchase more before saving.
+                      </p>
+                    }
+                  }
+                </article>
+              }
+            </section>
+          }
+
+          <section class="godown-entry-section" aria-label="Available Godown items">
+            <h3 class="section-subhead">Available in Godown</h3>
+            @if (godownControls().length > 3) {
+              <label class="fertilizer-search">
+                <span class="visually-hidden">Search Godown items</span>
+                <input
+                  type="search"
+                  placeholder="Search godown items..."
+                  aria-label="Search Godown items"
+                  [value]="godownSearch()"
+                  (input)="setGodownSearch($event)"
+                  (focus)="scrollFocusedInputIntoView($event)"
+                />
+              </label>
+            }
+
+            @for (control of availableGodownControls(); track control.stock.itemId) {
+              <article class="godown-entry-card available">
+                <div class="godown-entry-item">
+                  <input
+                    type="checkbox"
+                    [id]="'godown-available-' + control.stock.itemId"
+                    [formControl]="control.selected"
+                    (change)="onGodownItemChange(control)"
+                  />
+                  <div class="godown-entry-info">
+                    <div class="godown-title-row">
+                      <label [for]="'godown-available-' + control.stock.itemId">{{ control.stock.name }}</label>
+                      <span class="godown-cat-pill">{{ godownCategoryLabel(control.stock.category) }}</span>
+                    </div>
+                    <span class="godown-avail-text">
+                      Available in Godown: <strong>{{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
+                    </span>
+                  </div>
+                </div>
+              </article>
+            } @empty {
+              @if (!selectedGodownControls().length) {
+                <p class="godown-empty-note">
+                  No purchased fertilizers, pesticides, or field supplies in Godown yet. Add a purchase bill in the Godown tab first.
+                </p>
+              } @else {
+                <p class="godown-empty-note">All available Godown items are selected above.</p>
+              }
+            }
+          </section>
+        </fieldset>
+
+        <!-- Legacy Fertilizers (Only shown if any exist in farmFertilizers) -->
+        @if (fertilizerControls().length) {
           <fieldset class="choice-group fertilizer-choice">
             <legend class="choice-heading">
-              <span>Fertilizers used ({{ selectedFertilizerCount() }})</span>
+              <span>Other Farm Inputs ({{ selectedFertilizerCount() }})</span>
               <span class="header-line" aria-hidden="true"></span>
               <div class="chunk-header-actions">
                 <button
                   class="fertilizer-sort-button"
                   type="button"
-                  [attr.aria-label]="'Sort fertilizers: ' + (fertilizerSortOrder() === 'default' ? 'Default' : fertilizerSortOrder() === 'asc' ? 'A to Z' : 'Z to A')"
+                  [attr.aria-label]="'Sort inputs: ' + (fertilizerSortOrder() === 'default' ? 'Default' : fertilizerSortOrder() === 'asc' ? 'A to Z' : 'Z to A')"
                   (click)="cycleFertilizerSortOrder()"
                 >Sort: {{ fertilizerSortOrder() === 'default' ? 'Default ⇅' : fertilizerSortOrder() === 'asc' ? 'A–Z' : 'Z–A' }}</button>
                 <label class="select-all-toggle">
@@ -109,148 +217,64 @@
                     [checked]="allFertilizersSelected()"
                     [indeterminate]="someFertilizersSelected()"
                     [disabled]="!selectableFertilizerControls().length"
-                    aria-label="Select all fertilizers"
+                    aria-label="Select all inputs"
                     (change)="toggleAllFertilizers()"
                   />
                   <span>All</span>
                 </label>
               </div>
             </legend>
-            @if (fertilizerControls().length) {
-              @if (selectableFertilizerControls().length > 5) {
-                <label class="fertilizer-search">
-                  <span class="visually-hidden">Search fertilizers</span>
-                  <input
-                    type="search"
-                    placeholder="Search fertilizer..."
-                    aria-label="Search fertilizer"
-                    [value]="fertilizerSearch()"
-                    (input)="setFertilizerSearch($event)"
-                    (focus)="scrollFocusedInputIntoView($event)"
-                  />
-                </label>
-              }
-              <div class="fertilizer-list">
-                @for (control of sortedFertilizerControls(); track control.fertilizer.id) {
-                  <div
-                    class="fertilizer-row"
-                    [class.selected]="control.selected.value"
-                  >
-                    <div class="fertilizer-select">
-                      <input
-                        type="checkbox"
-                        [id]="'fertilizer-' + control.fertilizer.id"
-                        [formControl]="control.selected"
-                        (change)="onFertilizerChange()"
-                      />
-                      <label
-                        class="fertilizer-name"
-                        [for]="'fertilizer-' + control.fertilizer.id"
-                      >{{ control.fertilizer.name | smartTitleCase }}</label>
-                      <div class="fertilizer-stock-details">
-                        <span
-                          class="fertilizer-stock-pill"
-                          [ngClass]="stockLevelClass(control.fertilizer)"
-                        >
-                          Remaining: {{ formatStockQuantity(control.fertilizer.remainingQuantity) }} /
-                          {{ formatStockQuantity(control.fertilizer.totalQuantity) }} {{ control.fertilizer.default_unit }}
+            <div class="fertilizer-list">
+              @for (control of sortedFertilizerControls(); track control.fertilizer.id) {
+                <div class="fertilizer-row" [class.selected]="control.selected.value">
+                  <div class="fertilizer-select">
+                    <input
+                      type="checkbox"
+                      [id]="'fertilizer-' + control.fertilizer.id"
+                      [formControl]="control.selected"
+                      (change)="onFertilizerChange()"
+                    />
+                    <label
+                      class="fertilizer-name"
+                      [for]="'fertilizer-' + control.fertilizer.id"
+                    >{{ control.fertilizer.name | smartTitleCase }}</label>
+                    <div class="fertilizer-stock-details">
+                      <span
+                        class="fertilizer-stock-pill"
+                        [ngClass]="stockLevelClass(control.fertilizer)"
+                      >
+                        Remaining: {{ formatStockQuantity(control.fertilizer.remainingQuantity) }} /
+                        {{ formatStockQuantity(control.fertilizer.totalQuantity) }} {{ control.fertilizer.default_unit }}
+                      </span>
+                      @if (stockPreview(control); as preview) {
+                        <span class="fertilizer-usage-preview" [class.exceeds-stock]="preview.exceeds">
+                          Total: {{ formatStockQuantity(preview.totalQuantity) }} {{ control.fertilizer.default_unit }}
                         </span>
-                        @if (stockPreview(control); as preview) {
-                          <span class="fertilizer-usage-preview" [class.exceeds-stock]="preview.exceeds">
-                            Total: {{ formatStockQuantity(preview.totalQuantity) }} {{ control.fertilizer.default_unit }}
-                            ({{ preview.chunkCount }} {{ preview.chunkCount === 1 ? 'chunk' : 'chunks' }} ×
-                            {{ formatStockQuantity(preview.quantityPerChunk) }} {{ control.fertilizer.default_unit }})
-                            @if (preview.remainingAfter !== null) {
-                              • Left: {{ formatStockQuantity(preview.remainingAfter) }} {{ control.fertilizer.default_unit }}
-                            } @else {
-                              • Stock not tracked
-                            }
+                        @if (preview.exceeds) {
+                          <span class="fertilizer-stock-warning" role="alert">
+                            Insufficient stock.
                           </span>
-                          @if (preview.exceeds) {
-                            <span class="fertilizer-stock-warning" role="alert">
-                              Insufficient stock. Restock or reduce the quantity.
-                            </span>
-                          }
                         }
-                      </div>
-                    </div>
-                    <label class="fertilizer-quantity">
-                      <input
-                        type="number"
-                        min="0.01"
-                        max="99999999.99"
-                        step="0.01"
-                        [formControl]="control.quantity"
-                        [attr.aria-label]="'Quantity per chunk in ' + control.fertilizer.default_unit + ' for ' + control.fertilizer.name"
-                        (input)="refreshFormState()"
-                        (focus)="scrollFocusedInputIntoView($event)"
-                      />
-                    </label>
-                  </div>
-                }
-              </div>
-            } @else {
-              <app-empty-state
-                title="No fertilizers added yet"
-                subtitle="Add them in the Fertilizers tab."
-                [compact]="true"
-              />
-            }
-          </fieldset>
-        </div>
-
-        <fieldset class="choice-group godown-choice">
-          <legend class="choice-heading">
-            <span>Godown consumables ({{ selectedGodownControls().length }} selected)</span>
-          </legend>
-          @if (selectedGodownControls().length) {
-            <section class="godown-entry-section" aria-label="Selected Godown items">
-              <h3>Selected ({{ selectedGodownControls().length }})</h3>
-              @for (control of selectedGodownControls(); track control.stock.itemId) {
-                <article class="godown-entry-card selected">
-                  <div class="godown-entry-item">
-                    <input type="checkbox" [id]="'godown-selected-' + control.stock.itemId" [formControl]="control.selected" (change)="onGodownItemChange(control)" />
-                    <div class="godown-entry-info">
-                      <label [for]="'godown-selected-' + control.stock.itemId">{{ control.stock.name }}</label>
-                      <span>{{ godownCategoryLabel(control.stock.category) }}</span>
-                      <strong>Available in Godown: {{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
-                      @if (godownStockPreview(control); as preview) {
-                        @if (preview.exceeds) { <span class="godown-entry-warning" role="alert">Insufficient stock. Reduce quantity or buy more before saving.</span> }
                       }
                     </div>
                   </div>
-                  <label class="fertilizer-quantity">Quantity per chunk
-                    <input type="number" min="0.01" step="0.01" [formControl]="control.quantity" [attr.aria-label]="'Quantity per chunk in ' + control.stock.unit + ' for ' + control.stock.name" (input)="refreshFormState()" (focus)="scrollFocusedInputIntoView($event)" />
+                  <label class="fertilizer-quantity">
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="99999999.99"
+                      step="0.01"
+                      [formControl]="control.quantity"
+                      [attr.aria-label]="'Quantity per chunk in ' + control.fertilizer.default_unit + ' for ' + control.fertilizer.name"
+                      (input)="refreshFormState()"
+                      (focus)="scrollFocusedInputIntoView($event)"
+                    />
                   </label>
-                </article>
-              }
-            </section>
-          }
-          <section class="godown-entry-section" aria-label="Available Godown items">
-            <h3>Available in Godown</h3>
-            @if (godownControls().length > 4) {
-              <label class="fertilizer-search"><span class="visually-hidden">Search Godown items</span><input type="search" placeholder="Search Godown items…" aria-label="Search Godown items" [value]="godownSearch()" (input)="setGodownSearch($event)" (focus)="scrollFocusedInputIntoView($event)" /></label>
-            }
-            @for (control of availableGodownControls(); track control.stock.itemId) {
-              <article class="godown-entry-card">
-                <div class="godown-entry-item">
-                  <input type="checkbox" [id]="'godown-available-' + control.stock.itemId" [formControl]="control.selected" (change)="onGodownItemChange(control)" />
-                  <div class="godown-entry-info">
-                    <label [for]="'godown-available-' + control.stock.itemId">{{ control.stock.name }}</label>
-                    <span>{{ godownCategoryLabel(control.stock.category) }}</span>
-                    <strong>Available in Godown: {{ formatStockQuantity(control.stock.availableQty) }} {{ control.stock.unit }}</strong>
-                  </div>
                 </div>
-              </article>
-            } @empty {
-              @if (!selectedGodownControls().length) {
-                <p class="godown-empty-note">No purchased fertilizers, pesticides, or field supplies are available in this farm’s Godown.</p>
-              } @else {
-                <p class="godown-empty-note">All available Godown items are selected above.</p>
               }
-            }
-          </section>
-        </fieldset>
+            </div>
+          </fieldset>
+        }
 
         <button class="button button-primary button-wide" type="submit" [disabled]="busy() || !canSave()">
           {{ busy() ? 'Saving…' : saveButtonLabel() }}

@@ -1,6 +1,9 @@
 <section class="panel workspace-report">
   <div class="section-heading reports-heading">
-    <p class="eyebrow">Farm activity</p>
+    <div>
+      <p class="eyebrow">Farm Activity &amp; Costing</p>
+      <h2>Reports &amp; Ledger</h2>
+    </div>
   </div>
 
   @if (errorMessage()) {
@@ -91,6 +94,85 @@
     @if (loading()) {
       <app-skeleton-loader variant="report" />
     } @else {
+      <!-- Top Inventory & Input Cost KPIs (Matches Mockup Exactly) -->
+      <section class="report-inventory">
+        <div class="report-inventory-heading">
+          <h2>Inventory &amp; Input Costs</h2>
+          <a class="godown-jump-link" routerLink="../godown">Open Godown →</a>
+        </div>
+
+        <div class="report-inventory-kpis">
+          <article class="kpi-box">
+            <span>Total Input Cost</span>
+            <strong>{{ formatMoney(totalInputCost()) }}</strong>
+            <small>{{ chunkInputCostBreakdown().length }} chunk entries</small>
+          </article>
+          <article class="kpi-box">
+            <span>Godown Stock Value</span>
+            <strong>{{ formatMoney(godownStockValue()) }}</strong>
+            <small>Live valuation</small>
+          </article>
+          <article class="kpi-box kpi-span-full">
+            <div class="kpi-inline-split">
+              <div>
+                <span>Harvest / Dispatch Output</span>
+                <strong>{{ harvestDispatchOutput().boxes }} Boxes</strong>
+              </div>
+              <span class="dispatch-amount-pill">{{ formatMoney(harvestDispatchOutput().amount) }} dispatched</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Chunk-wise Input Cost Breakdown -->
+        <section class="report-breakdown">
+          <h3>Chunk-wise Input Cost</h3>
+          @for (row of chunkInputCostBreakdown(); track row.key) {
+            <article class="report-inventory-row">
+              <div>
+                <strong>{{ row.chunkName | smartTitleCase:'uppercase' }}</strong>
+                <span>{{ row.itemName }} · {{ formatQuantity(row.quantity) }} {{ row.unit }}</span>
+              </div>
+              <strong class="cost-highlight">{{ formatMoney(row.totalCost) }}</strong>
+            </article>
+          } @empty {
+            <p class="report-inventory-empty">No Godown input costs recorded for this date range and chunk.</p>
+          }
+        </section>
+
+        <!-- Godown Stock Movement Ledger (IN vs OUT) -->
+        <section class="report-breakdown">
+          <h3>Godown Stock Movement (IN vs OUT)</h3>
+          @for (movement of filteredGodownMovements(); track movement.id) {
+            <article class="report-inventory-row movement-row">
+              <div class="movement-left">
+                <span
+                  class="movement-dot"
+                  [class.dot-in]="movement.movementType === 'IN'"
+                  [class.dot-out]="movement.movementType === 'OUT'"
+                  aria-hidden="true"
+                ></span>
+                <div class="movement-details">
+                  <strong>{{ movement.movementDate | date:'dd MMM yyyy' }} · {{ movement.itemName }}</strong>
+                  <span>
+                    {{ movement.movementType }} · {{ movement.referenceType | titlecase }}@if (movement.chunkId) { · {{ chunkNameFor(movement.chunkId) | smartTitleCase:'uppercase' }} }
+                  </span>
+                </div>
+              </div>
+              <div class="movement-amount" [class.movement-out]="movement.movementType === 'OUT'">
+                <strong>{{ movement.movementType === 'OUT' ? '−' : '+' }}{{ formatQuantity(movement.quantity) }} {{ movement.unit }}</strong>
+                <span>{{ movement.movementType }}</span>
+              </div>
+            </article>
+          } @empty {
+            <div class="report-inventory-empty">
+              <p>No stock movement for this date range and chunk.</p>
+              <a routerLink="../godown">Record a purchase in Godown</a>
+            </div>
+          }
+        </section>
+      </section>
+
+      <!-- Activity Log Cards (Plantation, Daily Usage, Export Logs) -->
       <div class="report-action-grid">
         <article class="report-action-card">
           <div class="report-action-card-heading">
@@ -124,9 +206,10 @@
             </button>
           </div>
         </article>
+
         <article class="report-action-card">
           <div class="report-action-card-heading">
-            <h2>Fertilizer Logs</h2>
+            <h2>Input Usage Logs</h2>
             <span class="report-count-badge">{{ groupedRows().length }} entries</span>
           </div>
           <div class="report-card-actions">
@@ -156,6 +239,7 @@
             </button>
           </div>
         </article>
+
         <article class="report-action-card">
           <div class="report-action-card-heading">
             <h2>Export Logs</h2>
@@ -189,54 +273,7 @@
           </div>
         </article>
       </div>
-        <section class="report-inventory">
-          <div class="report-inventory-heading">
-            <h2>Inventory &amp; input costs</h2>
-            <a routerLink="../godown">Open Godown</a>
-          </div>
-          <div class="report-inventory-kpis">
-            <article><span>Total Input Cost</span><strong>{{ formatMoney(totalInputCost()) }}</strong></article>
-            <article><span>Godown Stock Value</span><strong>{{ formatMoney(godownStockValue()) }}</strong></article>
-            <article>
-              <span>Harvest / Dispatch Output</span>
-              <strong>{{ harvestDispatchOutput().boxes }} boxes</strong>
-              <small>{{ formatMoney(harvestDispatchOutput().amount) }} dispatched</small>
-            </article>
-          </div>
-          <section class="report-breakdown">
-            <h3>Chunk-wise Input Cost Breakdown</h3>
-            @for (row of chunkInputCostBreakdown(); track row.key) {
-              <article class="report-inventory-row">
-                <div><strong>{{ row.chunkName }}</strong><span>{{ row.itemName }} · {{ formatQuantity(row.quantity) }} {{ row.unit }}</span></div>
-                <strong>{{ formatMoney(row.totalCost) }}</strong>
-              </article>
-            } @empty {
-              <p class="report-inventory-empty">No Godown input costs for this date range and chunk.</p>
-            }
-          </section>
-          <section class="report-breakdown">
-            <h3>Godown Stock Movement Ledger (IN vs. OUT)</h3>
-            @for (movement of filteredGodownMovements(); track movement.id) {
-              <article class="report-inventory-row movement-row">
-                <div>
-                  <strong>{{ movement.itemName }}</strong>
-                  <span>{{ movement.movementDate | date:'mediumDate' }} · {{ movement.referenceType | titlecase }}@if (movement.chunkId) { · {{ chunkNameFor(movement.chunkId) }} }</span>
-                </div>
-                <div class="movement-amount" [class.movement-out]="movement.movementType === 'OUT'">
-                  <strong>{{ movement.movementType === 'OUT' ? '−' : '+' }}{{ formatQuantity(movement.quantity) }} {{ movement.unit }}</strong>
-                  <span>{{ movement.movementType }}</span>
-                </div>
-              </article>
-            } @empty {
-              <div class="report-inventory-empty">
-                <p>No stock movement for this date range and chunk.</p>
-                <a routerLink="../godown">Record a purchase in Godown</a>
-              </div>
-            }
-          </section>
-        </section>
     }
-
   </div>
 </section>
 
@@ -320,7 +357,7 @@
                     @for (fertilizer of row.fertilizers; track fertilizer.name + fertilizer.unit) {
                       <span class="fertilizer-log-pill">
                         @if (fertilizer.isNoFertilizer) {
-                          No Fertilizer
+                          No Input Recorded
                         } @else {
                           {{ fertilizer.name | smartTitleCase }}
                         }
@@ -332,8 +369,8 @@
             </div>
           } @else {
             <app-empty-state
-              title="No fertilizer logs found"
-              subtitle="No fertilizer records match the selected date range and chunk."
+              title="No input usage logs found"
+              subtitle="No usage records match the selected date range and chunk."
             />
           }
         } @else {
@@ -345,11 +382,14 @@
                     <h2 class="export-company-name">{{ company.companyName | smartTitleCase }}</h2>
                     <div class="export-company-summary">
                       @if (company.location) {
-                        <span>• {{ company.location | smartTitleCase }}</span>
+                        <span>{{ company.location | smartTitleCase }}</span>
+                        <span>•</span>
                       }
-                      <span>• {{ company.dispatches.length }} {{ company.dispatches.length === 1 ? 'dispatch' : 'dispatches' }}</span>
-                      <span>• {{ company.totalBoxes }} boxes</span>
-                      <span>• {{ formatQuantity(company.totalWeightKg) }} kg</span>
+                      <span>{{ company.dispatches.length }} {{ company.dispatches.length === 1 ? 'dispatch' : 'dispatches' }}</span>
+                      <span>•</span>
+                      <span>{{ company.totalBoxes }} boxes</span>
+                      <span>•</span>
+                      <span>{{ formatQuantity(company.totalWeightKg) }} kg</span>
                     </div>
                     <div class="export-company-financials">
                       <strong>{{ formatMoney(company.totalAmount) }}</strong>

@@ -37,6 +37,7 @@ export class GodownComponent implements OnInit {
   readonly farmId = signal('');
   readonly activeTab = signal<GodownTab>('stock');
   readonly categoryFilter = signal<CategoryFilter>('ALL');
+  readonly lowStockOnly = signal(false);
   readonly items = signal<GodownItem[]>([]);
   readonly stocks = signal<GodownStock[]>([]);
   readonly purchases = signal<GodownPurchase[]>([]);
@@ -53,7 +54,7 @@ export class GodownComponent implements OnInit {
     purchaseDate: new Date().toISOString().slice(0, 10),
     supplierName: '',
     invoiceNo: '',
-    paymentStatus: 'PENDING' as 'PAID' | 'PENDING',
+    paymentStatus: 'PAID' as 'PAID' | 'PENDING',
     notes: '',
   };
   purchaseLines: Array<{ itemId: string; quantity: number | null; unitPrice: number | null }> = [
@@ -76,9 +77,11 @@ export class GodownComponent implements OnInit {
   }
 
   get filteredStocks(): GodownStock[] {
-    return this.stocks().filter((stock) =>
-      this.categoryFilter() === 'ALL' || stock.category === this.categoryFilter(),
-    );
+    return this.stocks().filter((stock) => {
+      const categoryOk = this.categoryFilter() === 'ALL' || stock.category === this.categoryFilter();
+      const lowOk = !this.lowStockOnly() || stock.isLowStock;
+      return categoryOk && lowOk;
+    });
   }
 
   get totalStockValue(): number {
@@ -110,8 +113,18 @@ export class GodownComponent implements OnInit {
 
   stockPercent(stock: GodownStock): number {
     return stock.purchasedQty > 0
-      ? Math.min(100, Math.max(0, stock.availableQty / stock.purchasedQty * 100))
+      ? Math.min(100, Math.max(0, (stock.availableQty / stock.purchasedQty) * 100))
       : 0;
+  }
+
+  toggleLowStockFilter(): void {
+    this.lowStockOnly.update((current) => !current);
+  }
+
+  buyMoreForItem(itemId: string): void {
+    this.activeTab.set('purchases');
+    this.showPurchaseForm.set(true);
+    this.purchaseLines = [{ itemId, quantity: null, unitPrice: null }];
   }
 
   async reload(): Promise<void> {
@@ -190,7 +203,7 @@ export class GodownComponent implements OnInit {
         purchaseDate: new Date().toISOString().slice(0, 10),
         supplierName: '',
         invoiceNo: '',
-        paymentStatus: 'PENDING',
+        paymentStatus: 'PAID',
         notes: '',
       };
       await this.reload();

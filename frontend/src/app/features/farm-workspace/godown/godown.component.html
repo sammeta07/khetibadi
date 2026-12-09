@@ -1,11 +1,11 @@
 <section class="godown-page" aria-label="Farm Godown">
   <header class="godown-heading">
     <div>
-      <p class="eyebrow">Farm inventory</p>
+      <p class="eyebrow">Farm Inventory &amp; Store</p>
       <h2>Godown</h2>
-      <p>Track purchased stock, field use, and purchase bills for this farm.</p>
+      <p>Track purchased stock, supplier bills, and field consumption.</p>
     </div>
-    @if (activeTab() === 'purchases') {
+    @if (activeTab() === 'purchases' && !showPurchaseForm()) {
       <button class="primary-button" type="button" (click)="showPurchaseForm.set(true)">+ New Purchase</button>
     }
   </header>
@@ -15,53 +15,118 @@
   }
 
   <nav class="godown-tabs" aria-label="Godown sections">
-    <button type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">Stock</button>
-    <button type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">Purchases</button>
-    <button type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">Items Master</button>
+    <button type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">
+      Stock
+    </button>
+    <button type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
+      Purchases
+    </button>
+    <button type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">
+      Items Master
+    </button>
   </nav>
 
   @if (loading()) {
     <div class="godown-skeleton" aria-label="Loading Godown inventory">
-      <div></div><div></div><div></div>
+      <div></div>
+      <div></div>
+      <div></div>
     </div>
   } @else {
     @if (activeTab() === 'stock') {
       <div class="godown-content">
         <div class="kpi-grid">
-          <article class="kpi-card"><span>Total Godown Value</span><strong>₹{{ totalStockValue | number:'1.0-2' }}</strong></article>
-          <article class="kpi-card"><span>Low Stock Alerts</span><strong>{{ lowStockCount }}</strong></article>
+          <article class="kpi-card">
+            <span>Total Godown Value</span>
+            <strong>₹{{ totalStockValue | number:'1.0-0' }}</strong>
+            <small>{{ stocks().length }} {{ stocks().length === 1 ? 'item' : 'items' }} tracked</small>
+          </article>
+          <article
+            class="kpi-card kpi-alert"
+            [class.active-filter]="lowStockOnly()"
+            role="button"
+            tabindex="0"
+            (click)="toggleLowStockFilter()"
+            (keydown.enter)="toggleLowStockFilter()"
+          >
+            <span>Low Stock Alerts</span>
+            <strong class="alert-value">{{ lowStockCount }} {{ lowStockCount === 1 ? 'Item' : 'Items' }} Low</strong>
+            <small>{{ lowStockOnly() ? 'Showing low stock (tap to reset)' : 'Tap to filter low stock' }}</small>
+          </article>
         </div>
+
         <div class="category-pills" aria-label="Filter by item category">
-          <button type="button" [class.active]="categoryFilter() === 'ALL'" (click)="categoryFilter.set('ALL')">All</button>
+          <button
+            type="button"
+            [class.active]="categoryFilter() === 'ALL'"
+            (click)="categoryFilter.set('ALL')"
+          >
+            All
+          </button>
           @for (category of categories; track category.value) {
-            <button type="button" [class.active]="categoryFilter() === category.value" (click)="categoryFilter.set(category.value)">
+            <button
+              type="button"
+              [class.active]="categoryFilter() === category.value"
+              (click)="categoryFilter.set(category.value)"
+            >
               {{ category.label }}
             </button>
           }
         </div>
+
         <div class="stock-list">
           @for (stock of filteredStocks; track stock.itemId) {
-            <article class="stock-card">
+            <article class="stock-card" [class.low-stock-card]="stock.isLowStock">
               <div class="stock-title">
-                <h3>{{ stock.name }}</h3>
-                <span class="category-badge">{{ categoryLabel(stock.category) }}</span>
+                <div class="stock-name-wrap">
+                  <h3>{{ stock.name }}</h3>
+                  <span class="category-badge">{{ categoryLabel(stock.category) }}</span>
+                </div>
+                @if (stock.isLowStock) {
+                  <span class="low-stock-pill">Low Stock</span>
+                }
               </div>
-              <p class="stock-balance"><strong>{{ stock.availableQty | number:'1.0-2' }} {{ stock.unit }}</strong> available of {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }} purchased</p>
-              <div class="stock-progress" role="progressbar" [attr.aria-valuenow]="stockPercent(stock)" aria-valuemin="0" aria-valuemax="100">
-                <span [style.width.%]="stockPercent(stock)"></span>
+
+              <div class="stock-balance-row">
+                <p class="stock-balance">
+                  <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> / {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }}
+                </p>
+                <span class="stock-percent">{{ stockPercent(stock) | number:'1.0-0' }}%</span>
               </div>
-              <div class="stock-details">
-                <span>Latest average rate <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }} / {{ stock.unit }}</strong></span>
-                <span>Stock value <strong>₹{{ stock.stockValue | number:'1.0-2' }}</strong></span>
+
+              <div
+                class="stock-progress"
+                role="progressbar"
+                [attr.aria-valuenow]="stockPercent(stock)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <span
+                  [class.low-bar]="stock.isLowStock"
+                  [style.width.%]="stockPercent(stock)"
+                ></span>
               </div>
-              @if (stock.isLowStock) { <p class="low-stock-label">Below your {{ stock.lowStockThreshold }} {{ stock.unit }} alert level</p> }
-              <button type="button" class="text-button" (click)="activeTab.set('purchases'); showPurchaseForm.set(true)">+ Buy More</button>
+
+              <div class="stock-footer-row">
+                <div class="stock-details">
+                  <span>Last Rate: <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</strong></span>
+                  <span>·</span>
+                  <span>Value: <strong>₹{{ stock.stockValue | number:'1.0-0' }}</strong></span>
+                </div>
+                <button
+                  type="button"
+                  class="buy-more-btn"
+                  (click)="buyMoreForItem(stock.itemId)"
+                >
+                  + Buy More
+                </button>
+              </div>
             </article>
           } @empty {
             <div class="empty-state">
-              <h3>No stock items in this category</h3>
-              <p>Add a catalog item and record its first purchase to start tracking stock.</p>
-              <button type="button" class="primary-button" (click)="activeTab.set('items')">Add an item</button>
+              <h3>No stock items in this view</h3>
+              <p>Add a catalog item and record its first supplier purchase bill to track stock.</p>
+              <button type="button" class="primary-button" (click)="activeTab.set('items')">+ Add Catalog Item</button>
             </div>
           }
         </div>
@@ -72,40 +137,203 @@
       <div class="godown-content">
         @if (showPurchaseForm()) {
           <form class="purchase-form" (submit)="savePurchase($event)">
-            <div class="section-title"><h3>New purchase bill</h3><button type="button" class="text-button" (click)="showPurchaseForm.set(false)">Close</button></div>
-            <div class="form-grid">
-              <label>Purchase date<input type="date" name="purchaseDate" [(ngModel)]="purchaseForm.purchaseDate" required></label>
-              <label>Supplier / Company name<input type="text" name="supplierName" [(ngModel)]="purchaseForm.supplierName" maxlength="160" required></label>
-              <label>Invoice number<input type="text" name="invoiceNo" [(ngModel)]="purchaseForm.invoiceNo" maxlength="100"></label>
-              <label>Payment status<select name="paymentStatus" [(ngModel)]="purchaseForm.paymentStatus"><option value="PENDING">Pending</option><option value="PAID">Paid</option></select></label>
+            <div class="section-title">
+              <h3>New Purchase Bill</h3>
+              <button type="button" class="close-pill-btn" (click)="showPurchaseForm.set(false)">Close</button>
             </div>
-            <h4>Items on this bill</h4>
+
+            <div class="form-grid">
+              <label>
+                Date *
+                <input type="date" name="purchaseDate" [(ngModel)]="purchaseForm.purchaseDate" required />
+              </label>
+              <label>
+                Supplier / Shop Name *
+                <input
+                  type="text"
+                  name="supplierName"
+                  [(ngModel)]="purchaseForm.supplierName"
+                  placeholder="e.g. Kisan Agro Center, Durg"
+                  maxlength="160"
+                  required
+                />
+              </label>
+              <label>
+                Bill / Invoice No
+                <input
+                  type="text"
+                  name="invoiceNo"
+                  [(ngModel)]="purchaseForm.invoiceNo"
+                  placeholder="Optional"
+                  maxlength="100"
+                />
+              </label>
+              <div class="payment-toggle-group">
+                <span class="field-caption">Payment Status</span>
+                <div class="segmented-control">
+                  <button
+                    type="button"
+                    [class.active]="purchaseForm.paymentStatus === 'PAID'"
+                    (click)="purchaseForm.paymentStatus = 'PAID'"
+                  >
+                    Paid
+                  </button>
+                  <button
+                    type="button"
+                    [class.active]="purchaseForm.paymentStatus === 'PENDING'"
+                    (click)="purchaseForm.paymentStatus = 'PENDING'"
+                  >
+                    Pending (Udhaar)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bill-items-header">
+              <h4>Items in Bill ({{ purchaseLines.length }})</h4>
+              <button
+                type="button"
+                class="text-button"
+                (click)="quickAddFromPurchase.set(true); activeTab.set('items')"
+              >
+                + Quick New Item
+              </button>
+            </div>
+
             @for (line of purchaseLines; track $index; let i = $index) {
-              <div class="purchase-line">
-                <label>Item<select [name]="'item-' + i" [(ngModel)]="line.itemId" required><option value="">Choose an item</option>@for (item of activeItems; track item.id) { <option [value]="item.id">{{ item.name }} ({{ item.unit }})</option> }</select></label>
-                <label>Quantity<input type="number" [name]="'quantity-' + i" [(ngModel)]="line.quantity" min="0.01" step="0.01" required></label>
-                <label>Unit rate (₹)<input type="number" [name]="'rate-' + i" [(ngModel)]="line.unitPrice" min="0" step="0.01" required></label>
-                <button type="button" class="remove-line" aria-label="Remove item row" (click)="removePurchaseLine(i)">Remove</button>
+              <div class="purchase-line-card">
+                <div class="purchase-line-top">
+                  <label>
+                    Item *
+                    <select [name]="'item-' + i" [(ngModel)]="line.itemId" required>
+                      <option value="">Choose an item</option>
+                      @for (item of activeItems; track item.id) {
+                        <option [value]="item.id">{{ item.name }} ({{ item.unit }})</option>
+                      }
+                    </select>
+                  </label>
+                  @if (purchaseLines.length > 1) {
+                    <button
+                      type="button"
+                      class="remove-line"
+                      aria-label="Remove item row"
+                      (click)="removePurchaseLine(i)"
+                    >
+                      Remove
+                    </button>
+                  }
+                </div>
+
+                <div class="purchase-line-numbers">
+                  <label>
+                    Quantity *
+                    <input
+                      type="number"
+                      [name]="'quantity-' + i"
+                      [(ngModel)]="line.quantity"
+                      placeholder="0"
+                      min="0.01"
+                      step="0.01"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Rate per unit (₹) *
+                    <input
+                      type="number"
+                      [name]="'rate-' + i"
+                      [(ngModel)]="line.unitPrice"
+                      placeholder="0.00"
+                      min="0"
+                      step="0.01"
+                      required
+                    />
+                  </label>
+                  <div class="line-subtotal">
+                    <span>Row Total</span>
+                    <strong>₹{{ ((line.quantity || 0) * (line.unitPrice || 0)) | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
               </div>
             }
-            <button type="button" class="text-button" (click)="addPurchaseLine()">+ Add Item</button>
-            <button type="button" class="text-button" (click)="quickAddFromPurchase.set(true); activeTab.set('items')">+ Quick New Item</button>
-            @if (!activeItems.length) { <p class="helper-text">Create an item in Items Master before adding a purchase.</p> }
-            <label>Notes<textarea name="notes" [(ngModel)]="purchaseForm.notes" rows="2"></textarea></label>
-            <div class="form-footer"><strong>Grand Total: ₹{{ purchaseTotal | number:'1.0-2' }}</strong><button class="primary-button" type="submit" [disabled]="saving() || !activeItems.length">{{ saving() ? 'Saving…' : 'Save Purchase' }}</button></div>
+
+            <button type="button" class="add-row-dashed-btn" (click)="addPurchaseLine()">
+              + Add Another Item
+            </button>
+
+            @if (!activeItems.length) {
+              <p class="helper-text">Create an item in Items Master before saving a purchase bill.</p>
+            }
+
+            <label>
+              Notes
+              <textarea
+                name="notes"
+                [(ngModel)]="purchaseForm.notes"
+                placeholder="Optional delivery or bill notes"
+                rows="2"
+              ></textarea>
+            </label>
+
+            <div class="form-footer">
+              <div class="grand-total-row">
+                <span>Grand Total:</span>
+                <strong>₹{{ purchaseTotal | number:'1.0-2' }}</strong>
+              </div>
+              <button
+                class="primary-button button-full"
+                type="submit"
+                [disabled]="saving() || !activeItems.length"
+              >
+                {{ saving() ? 'Saving Bill…' : 'Save Purchase & Update Godown' }}
+              </button>
+            </div>
           </form>
         }
+
         <div class="purchase-list">
           @for (purchase of purchases(); track purchase.id) {
             <article class="purchase-card">
-              <div class="purchase-header"><div><p class="eyebrow">{{ purchase.purchaseDate | date:'mediumDate' }}</p><h3>{{ purchase.supplierName }}</h3>@if (purchase.invoiceNo) { <p>Invoice {{ purchase.invoiceNo }}</p> }</div><span class="status-pill" [class.paid]="purchase.paymentStatus === 'PAID'">{{ purchase.paymentStatus === 'PAID' ? 'Paid' : 'Pending' }}</span></div>
-              <ul class="purchase-items">@for (item of purchase.items; track item.id) { <li><span>{{ item.itemName }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span><strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong></li> }</ul>
-              <div class="purchase-total"><strong>Grand Total</strong><strong>₹{{ purchase.totalAmount | number:'1.0-2' }}</strong></div>
-              @if (purchase.paymentStatus === 'PENDING') { <button type="button" class="text-button" (click)="markPaid(purchase)">Mark Paid</button> }
+              <div class="purchase-header">
+                <div>
+                  <p class="eyebrow">{{ purchase.purchaseDate | date:'mediumDate' }}</p>
+                  <h3>{{ purchase.supplierName }}</h3>
+                  @if (purchase.invoiceNo) {
+                    <p class="invoice-meta">Invoice: {{ purchase.invoiceNo }}</p>
+                  }
+                </div>
+                <span class="status-pill" [class.paid]="purchase.paymentStatus === 'PAID'">
+                  {{ purchase.paymentStatus === 'PAID' ? 'Paid' : 'Pending (Udhaar)' }}
+                </span>
+              </div>
+
+              <ul class="purchase-items">
+                @for (item of purchase.items; track item.id) {
+                  <li>
+                    <span>{{ item.itemName }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                    <strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong>
+                  </li>
+                }
+              </ul>
+
+              <div class="purchase-total">
+                <strong>Grand Total</strong>
+                <strong class="total-amount">₹{{ purchase.totalAmount | number:'1.0-2' }}</strong>
+              </div>
+
+              @if (purchase.paymentStatus === 'PENDING') {
+                <button type="button" class="mark-paid-btn" (click)="markPaid(purchase)">
+                  ✓ Mark as Paid
+                </button>
+              }
             </article>
           } @empty {
             @if (!showPurchaseForm()) {
-              <div class="empty-state"><h3>No purchase bills yet</h3><p>Record supplier bills to increase Godown stock and track cost.</p><button class="primary-button" type="button" (click)="showPurchaseForm.set(true)">+ New Purchase</button></div>
+              <div class="empty-state">
+                <h3>No purchase bills yet</h3>
+                <p>Record supplier bills to increase Godown stock and track farm expenses.</p>
+                <button class="primary-button" type="button" (click)="showPurchaseForm.set(true)">+ New Purchase</button>
+              </div>
             }
           }
         </div>
@@ -115,20 +343,74 @@
     @if (activeTab() === 'items') {
       <div class="godown-content">
         <form class="item-form" (submit)="saveItem($event)">
-          <h3>Add Godown item</h3>
+          <h3>Add Godown Catalog Item</h3>
           <div class="form-grid">
-            <label>Item name<input type="text" name="itemName" [(ngModel)]="itemForm.name" maxlength="120" required></label>
-            <label>Category<select name="category" [(ngModel)]="itemForm.category">@for (category of categories; track category.value) { <option [value]="category.value">{{ category.label }} · {{ category.use }}</option> }</select></label>
-            <label>Unit<select name="unit" [(ngModel)]="itemForm.unit">@for (unit of units; track unit) { <option [value]="unit">{{ unit }}</option> }</select></label>
-            <label>Low-stock alert at<input type="number" name="threshold" [(ngModel)]="itemForm.lowStockThreshold" min="0" step="0.01" required></label>
+            <label>
+              Item Name *
+              <input
+                type="text"
+                name="itemName"
+                [(ngModel)]="itemForm.name"
+                placeholder="e.g. Fruit Cover (Non-Woven)"
+                maxlength="120"
+                required
+              />
+            </label>
+            <label>
+              Category &amp; Where Used *
+              <select name="category" [(ngModel)]="itemForm.category">
+                @for (category of categories; track category.value) {
+                  <option [value]="category.value">{{ category.label }} · Used in {{ category.use }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Unit *
+              <select name="unit" [(ngModel)]="itemForm.unit">
+                @for (unit of units; track unit) {
+                  <option [value]="unit">{{ unit }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Low-Stock Alert Threshold
+              <input
+                type="number"
+                name="threshold"
+                [(ngModel)]="itemForm.lowStockThreshold"
+                min="0"
+                step="0.01"
+                required
+              />
+            </label>
           </div>
-          <button class="primary-button" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Add item' }}</button>
+          <button class="primary-button" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : '+ Add Item to Catalog' }}
+          </button>
         </form>
+
         <div class="master-list">
           @for (item of items(); track item.id) {
-            <article class="master-card"><div><h3>{{ item.name }}</h3><p>{{ categoryLabel(item.category) }} · {{ item.unit }} · Used in {{ consumptionLabel(item.category) }}</p><p>Low-stock alert: {{ item.lowStockThreshold }} {{ item.unit }}</p></div><div class="master-card-actions"><span class="status-pill" [class.paid]="item.isActive">{{ item.isActive ? 'Active' : 'Inactive' }}</span><button type="button" class="text-button" [disabled]="saving()" (click)="toggleItem(item)">{{ item.isActive ? 'Deactivate' : 'Activate' }}</button></div></article>
+            <article class="master-card">
+              <div class="master-info">
+                <h3>{{ item.name }}</h3>
+                <p>{{ categoryLabel(item.category) }} · Unit: <strong>{{ item.unit }}</strong> · Alert at {{ item.lowStockThreshold }} {{ item.unit }}</p>
+                <span class="consumption-tag">Used in {{ consumptionLabel(item.category) }}</span>
+              </div>
+              <div class="master-card-actions">
+                <span class="status-pill" [class.paid]="item.isActive">
+                  {{ item.isActive ? 'Active' : 'Inactive' }}
+                </span>
+                <button type="button" class="text-button" [disabled]="saving()" (click)="toggleItem(item)">
+                  {{ item.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            </article>
           } @empty {
-            <div class="empty-state"><h3>Your item catalog is empty</h3><p>Add fertilizers, planting materials, field supplies, or packaging used on this farm.</p></div>
+            <div class="empty-state">
+              <h3>Your item catalog is empty</h3>
+              <p>Add fertilizers, pesticides, saplings, fruit covers, or boxes used on this farm.</p>
+            </div>
           }
         </div>
       </div>

@@ -1,3 +1,18 @@
+:root {
+  --green-950: #123324;
+  --green-900: #173a2a;
+  --green-800: #1b5e20;
+  --green-700: #2e7d32;
+  --green-600: #40916c;
+  --green-100: #e8f3e8;
+  --green-50: #f4faf4;
+  --surface-bg: #f5f7f4;
+  --card-bg: #ffffff;
+  --border-subtle: #dce5dc;
+  --text-primary: #173a2a;
+  --text-muted: #5c7064;
+}
+
 html {
   min-width: 320px;
   width: 100%;
@@ -8,7 +23,8 @@ html {
   overflow: hidden;
   overscroll-behavior: none;
   padding: 0;
-  background: #f5f7f4;
+  background: var(--surface-bg);
+  color: var(--text-primary);
   color-scheme: light;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -30,19 +46,10 @@ body {
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--surface-bg);
 }
 
-app-root {
-  width: 100%;
-  height: 100dvh;
-  min-height: 0;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
+app-root,
 .app-frame {
   width: 100%;
   height: 100dvh;
@@ -58,7 +65,8 @@ app-root {
 .auth-layout {
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 main.dashboard {
@@ -100,19 +108,20 @@ app-toast-notifications {
   align-items: center;
   gap: 0.4rem;
   border: 1px solid #cbdccc;
-  border-radius: 0.65rem;
-  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.75rem;
   background: var(--green-50);
   color: var(--green-800);
   font-size: 0.78rem;
-  font-weight: 750;
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
-}
+  transition: background 0.15s ease, border-color 0.15s ease;
 
-.dashboard-nav-link:hover {
-  border-color: #98b59c;
-  background: var(--green-100);
+  &:hover {
+    border-color: #98b59c;
+    background: var(--green-100);
+  }
 }
 
 * {

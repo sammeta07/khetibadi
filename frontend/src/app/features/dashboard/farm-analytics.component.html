@@ -1,14 +1,20 @@
 <section class="analytics-view" aria-label="Farm analytics dashboard">
-  <div class="range-filter" role="group" aria-label="Analytics date range">
-    @for (option of rangeOptions; track option.value) {
-      <button
-        type="button"
-        [class.active]="selectedRange() === option.value"
-        [attr.aria-pressed]="selectedRange() === option.value"
-        (click)="selectRange(option.value)"
-      >{{ option.label }}</button>
-    }
-  </div>
+  <header class="analytics-header">
+    <div>
+      <p class="eyebrow">Financial &amp; Farm Insights</p>
+      <h2>Analytics Overview</h2>
+    </div>
+    <div class="range-filter" role="group" aria-label="Analytics date range">
+      @for (option of rangeOptions; track option.value) {
+        <button
+          type="button"
+          [class.active]="selectedRange() === option.value"
+          [attr.aria-pressed]="selectedRange() === option.value"
+          (click)="selectRange(option.value)"
+        >{{ option.label }}</button>
+      }
+    </div>
+  </header>
 
   @if (errorMessage()) {
     <div class="analytics-error" role="alert">
@@ -18,32 +24,35 @@
   }
 
   <div class="analytics-kpis" aria-label="Farm performance summary">
-    <article class="analytics-kpi">
+    <article class="analytics-kpi kpi-primary">
       <span>Total Revenue</span>
-      <strong>{{ totalRevenue() | currency:'INR':'symbol':'1.2-2' }}</strong>
+      <strong>{{ totalRevenue() | currency:'INR':'symbol':'1.0-0' }}</strong>
+      <small>Dispatched value</small>
     </article>
-    <article class="analytics-kpi">
+    <article class="analytics-kpi kpi-primary">
       <span>Collected</span>
-      <strong>{{ totalReceived() | currency:'INR':'symbol':'1.2-2' }}</strong>
+      <strong>{{ totalReceived() | currency:'INR':'symbol':'1.0-0' }}</strong>
+      <small>Payments received</small>
     </article>
     <article class="analytics-kpi">
       <span>Labour Expense</span>
-      <strong>{{ labourExpense() | currency:'INR':'symbol':'1.2-2' }}</strong>
-      <small>Earned from attendance</small>
+      <strong>{{ labourExpense() | currency:'INR':'symbol':'1.0-0' }}</strong>
+      <small>From attendance</small>
     </article>
     <article class="analytics-kpi">
       <span>Net Margin</span>
-      <strong [class.negative]="netMargin() < 0">{{ netMargin() | currency:'INR':'symbol':'1.2-2' }}</strong>
+      <strong [class.negative]="netMargin() < 0">{{ netMargin() | currency:'INR':'symbol':'1.0-0' }}</strong>
       <small>Revenue less labour</small>
     </article>
     <article class="analytics-kpi">
       <span>Total Harvested</span>
       <strong>{{ harvestedBoxes() | number }} Boxes</strong>
-      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg</small>
+      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg packed</small>
     </article>
     <article class="analytics-kpi">
       <span>Active Plantations</span>
       <strong>{{ activePlantCount() | number }}</strong>
+      <small>{{ activeChunkCount() | number }} active chunks</small>
     </article>
   </div>
 
@@ -73,7 +82,7 @@
       <article class="analytics-card">
         <header class="chart-heading">
           <div>
-            <h3>Revenue vs Labour Expense</h3>
+            <h3>Expense vs Harvest Revenue</h3>
             <p>Dispatched revenue compared with recorded worker wages</p>
           </div>
         </header>
@@ -90,8 +99,8 @@
           <div class="chart-empty">No revenue or attendance cost for this period.</div>
         }
         <footer class="analytics-card-footer">
-          <span>Labour Share</span>
-          <strong>{{ labourShare() === null ? '—' : (labourShare() | number:'1.0-1') + '%' }}</strong>
+          <span>Labour Cost Share</span>
+          <span class="margin-pill">{{ labourShare() === null ? '—' : (labourShare() | number:'1.0-1') + '% of Revenue' }}</span>
         </footer>
       </article>
 
@@ -158,16 +167,16 @@
             @for (buyer of buyerSummary(); track buyer.name) {
               <article class="buyer-summary-row">
                 <div class="buyer-summary-heading">
-                  <strong class="buyer-name" [title]="buyer.name">{{ buyer.name }}</strong>
+                  <strong class="buyer-name">{{ buyer.name }}</strong>
                   <div class="buyer-summary-payments">
-                    <span><b>Paid</b> {{ buyer.collected | currency:'INR':'symbol':'1.2-2' }}</span>
-                    <span><b>Pending Due</b> {{ buyer.due | currency:'INR':'symbol':'1.2-2' }}</span>
+                    <span class="paid-chip">Paid: {{ buyer.collected | currency:'INR':'symbol':'1.0-0' }}</span>
+                    <span class="due-chip">Due: {{ buyer.due | currency:'INR':'symbol':'1.0-0' }}</span>
                   </div>
                 </div>
                 <div
                   class="buyer-payment-bar"
                   role="img"
-                  [attr.aria-label]="buyer.name + ': Paid ' + (buyer.collected | currency:'INR':'symbol':'1.2-2') + ', Pending Due ' + (buyer.due | currency:'INR':'symbol':'1.2-2')"
+                  [attr.aria-label]="buyer.name + ': Paid ' + (buyer.collected | currency:'INR':'symbol':'1.0-0') + ', Pending Due ' + (buyer.due | currency:'INR':'symbol':'1.0-0')"
                 >
                   <span class="buyer-payment-paid" [style.width.%]="buyerPaidPercent(buyer)"></span>
                   <span class="buyer-payment-due" [style.width.%]="buyerDuePercent(buyer)"></span>
@@ -184,7 +193,7 @@
         <header class="chart-heading">
           <div>
             <h3>Expected vs Actual Harvest Yield</h3>
-            <p>Expected values converted to kg where units are comparable</p>
+            <p>Expected values converted to kg where comparable</p>
           </div>
         </header>
         @if (hasExpectedOutput) {
@@ -200,8 +209,8 @@
       <article class="analytics-card">
         <header class="chart-heading">
           <div>
-            <h3>Fertilizer Use &amp; Chunk Care</h3>
-            <p>Fertilizer frequency in recorded chunk entries</p>
+            <h3>Input Use &amp; Chunk Care</h3>
+            <p>Application frequency in recorded chunk entries</p>
           </div>
         </header>
         @if (dailyEntriesLoading()) {
@@ -209,10 +218,11 @@
         } @else if (hasFertilizerData) {
           <app-analytics-chart type="bar" [data]="fertilizerChartData()" [options]="fertilizerChartOptions()" [height]="195" />
         } @else {
-          <div class="chart-empty">No fertilizer application data for this period.</div>
+          <div class="chart-empty">No input application data for this period.</div>
         }
         <div class="chunk-care-summary">
           <span><strong>{{ entryDayCount() | number }}</strong> entry days</span>
+          <span>•</span>
           <span><strong>{{ activeChunkCount() | number }}</strong> active chunks</span>
         </div>
       </article>
@@ -220,12 +230,12 @@
       <article class="analytics-card">
         <header class="chart-heading">
           <div>
-            <h3>Fertilizer Consumption</h3>
-            <p>Quantity consumed, or applications when quantity is missing</p>
+            <h3>Input Consumption</h3>
+            <p>Quantity consumed across chunks in selected range</p>
           </div>
         </header>
         @if (dailyEntriesLoading()) {
-          <div class="chart-empty">Loading fertilizer usage…</div>
+          <div class="chart-empty">Loading usage…</div>
         } @else if (fertilizerConsumption().length) {
           <app-analytics-chart
             type="bar"
@@ -234,18 +244,18 @@
             [height]="fertilizerConsumptionChartHeight()"
           />
         } @else {
-          <div class="chart-empty compact-empty">No fertilizer applied in this period.</div>
+          <div class="chart-empty compact-empty">No inputs applied in this period.</div>
         }
       </article>
 
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Fertilizer Stock &amp; Remaining Inventory</h3>
-            <p>Recorded stock compared with total chunk-wise consumption</p>
-          </div>
-        </header>
-        @if (fertilizerInventory().length) {
+      @if (fertilizerInventory().length) {
+        <article class="analytics-card">
+          <header class="chart-heading">
+            <div>
+              <h3>Stock &amp; Remaining Inventory</h3>
+              <p>Recorded stock compared with chunk-wise consumption</p>
+            </div>
+          </header>
           <div class="fertilizer-inventory-list">
             @for (item of fertilizerInventory(); track item.id) {
               <article
@@ -276,16 +286,14 @@
               </article>
             }
           </div>
-        } @else {
-          <div class="chart-empty compact-empty">No fertilizer stock recorded for this farm.</div>
-        }
-      </article>
+        </article>
+      }
 
       <article class="analytics-card">
         <header class="chart-heading">
           <div>
             <h3>Crop Selling Rates</h3>
-            <p>Average selling rate per kg (details on hover)</p>
+            <p>Average selling rate per kg across dispatches</p>
           </div>
         </header>
         @if (cropSellingRates().length) {

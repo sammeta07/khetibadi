@@ -3,26 +3,26 @@
   <div class="bg-orb bg-orb-bottom" aria-hidden="true"></div>
 
   <div class="auth-container">
-    <!-- Modern Agritech Brand Header -->
     <header class="brand-lockup">
-      <img class="brand-logo" src="/logo.svg" alt="" aria-hidden="true" />
+      <div class="brand-logo-wrap">
+        <img class="brand-logo" src="/logo.svg" alt="KhetiBadi" />
+      </div>
       <div class="brand-text">
         <h1 class="brand-name">KhetiBadi</h1>
         <span class="brand-tagline">
           <span class="tagline-dot" aria-hidden="true"></span>
-          खेती का हिसाब, आसान
+          Digital Farm &amp; Godown Management
         </span>
         <app-environment-badge />
       </div>
     </header>
 
-    <!-- Main Auth Card -->
     <section class="auth-card">
       <div class="card-accent-bar" aria-hidden="true"></div>
 
       <div class="auth-heading">
-        <h2>Welcome back</h2>
-        <p class="muted">Sign in with your email or mobile number.</p>
+        <h2>Sign In to Your Farm</h2>
+        <p class="muted">Enter your email or mobile number and password.</p>
       </div>
 
       @if (errorMessage && !isCreateAccountOpen) {
@@ -41,7 +41,7 @@
       <div class="auth-card-scroll">
         <form class="form-stack" [formGroup]="form" (ngSubmit)="onLogin()">
           <label class="field-label">
-            <span>Email or mobile number</span>
+            <span>Email or Mobile Number</span>
             <input
               class="field-input"
               formControlName="emailOrMobile"
@@ -49,7 +49,7 @@
               appNormalizeText
               type="text"
               autocomplete="username"
-              placeholder="you@example.com or 9770479974"
+              placeholder="you@example.com or 9826145210"
             />
           </label>
 
@@ -84,7 +84,7 @@
 
           <label class="remember-me">
             <input type="checkbox" formControlName="rememberMe" />
-            <span>Remember me</span>
+            <span>Keep me signed in</span>
           </label>
 
           <button
@@ -96,17 +96,16 @@
           </button>
         </form>
 
-        <p class="create-account-prompt">
-          <span>Don't have an account?</span>
-          <button
-            class="create-account-link"
-            type="button"
-            [disabled]="authInProgress"
-            (click)="openCreateAccount()"
-          >
-            Create Account
-          </button>
-        </p>
+        <div class="auth-divider"><span>OR</span></div>
+
+        <button
+          class="button button-secondary button-wide"
+          type="button"
+          [disabled]="authInProgress"
+          (click)="openCreateAccount()"
+        >
+          Create New Account
+        </button>
       </div>
     </section>
 
@@ -124,7 +123,10 @@
         aria-labelledby="create-account-title"
       >
         <header class="create-account-dialog-header">
-          <h2 id="create-account-title">Create Account</h2>
+          <div>
+            <h2 id="create-account-title">Create Account</h2>
+            <p class="dialog-sub">Register as a Farm Owner or Supervisor</p>
+          </div>
           <button
             class="create-account-close"
             type="button"
@@ -152,7 +154,7 @@
 
           <form class="form-stack" [formGroup]="registerForm" (ngSubmit)="registerAccount()">
             <label class="field-label">
-              <span>Name</span>
+              <span>Full Name *</span>
               <input
                 class="field-input"
                 formControlName="name"
@@ -165,7 +167,7 @@
 
             <div class="field-grid-2">
               <label class="field-label">
-                <span>Email</span>
+                <span>Email *</span>
                 <input
                   class="field-input"
                   formControlName="email"
@@ -178,28 +180,28 @@
               </label>
 
               <label class="field-label">
-                <span>Mobile Number</span>
+                <span>Mobile Number *</span>
                 <input
                   class="field-input"
                   formControlName="mobile"
                   appDigitsOnly
                   type="tel"
                   autocomplete="tel"
-                  placeholder="9770479974"
+                  placeholder="9826145210"
                 />
               </label>
             </div>
 
             <div class="field-grid-2">
               <label class="field-label">
-                <span>Password</span>
+                <span>Password *</span>
                 <span class="password-field">
                   <input
                     class="field-input"
                     formControlName="password"
                     [type]="showRegisterPassword ? 'text' : 'password'"
                     autocomplete="new-password"
-                    placeholder="••••••"
+                    placeholder="Min 6 characters"
                   />
                   <button
                     class="password-toggle"
@@ -220,14 +222,14 @@
               </label>
 
               <label class="field-label">
-                <span>Confirm password</span>
+                <span>Confirm Password *</span>
                 <span class="password-field">
                   <input
                     class="field-input"
                     formControlName="confirmPassword"
                     [type]="showConfirmPassword ? 'text' : 'password'"
                     autocomplete="new-password"
-                    placeholder="••••••"
+                    placeholder="Re-enter password"
                   />
                   <button
                     class="password-toggle"
