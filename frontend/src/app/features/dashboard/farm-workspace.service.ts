@@ -16,7 +16,7 @@ export interface ChunkPlantation {
   created_by: string;
   material_item_id?: string | null;
   material_quantity?: number | null;
-  material_cost?: number;
+  material_cost?: number | null;
 }
 
 export interface WorkspaceMasterData {

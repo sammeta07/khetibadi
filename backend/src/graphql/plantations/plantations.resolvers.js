@@ -70,8 +70,11 @@ async function loadPlantation(client, farmId, plantationId) {
     `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
             expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
             expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
-            cp.material_item_id, cp.material_quantity::float8 AS material_quantity,
-            cp.material_cost::float8 AS material_cost,
+            cp.material_item_id,
+            CASE WHEN cp.material_item_id IS NULL THEN NULL
+                 ELSE cp.material_quantity::float8 END AS material_quantity,
+            CASE WHEN cp.material_item_id IS NULL THEN NULL
+                 ELSE cp.material_cost::float8 END AS material_cost,
             cp.created_by, p.chunk_code
      FROM chunk_plantations cp
      JOIN plots p ON p.id = cp.chunk_id
@@ -82,6 +85,31 @@ async function loadPlantation(client, farmId, plantationId) {
 }
 
 export const plantationResolvers = {
+  ChunkPlantation: {
+    material_item_id: (plantation) => plantation.material_item_id ?? plantation.materialItemId ?? null,
+    material_quantity: (plantation) => (
+      plantation.material_item_id == null && plantation.materialItemId == null
+        ? null
+        : plantation.material_quantity ?? plantation.materialQuantity ?? null
+    ),
+    material_cost: (plantation) => (
+      plantation.material_item_id == null && plantation.materialItemId == null
+        ? null
+        : plantation.material_cost ?? plantation.materialCost ?? null
+    ),
+    materialItemId: (plantation) => plantation.material_item_id ?? plantation.materialItemId ?? null,
+    materialQuantity: (plantation) => (
+      plantation.material_item_id == null && plantation.materialItemId == null
+        ? null
+        : plantation.material_quantity ?? plantation.materialQuantity ?? null
+    ),
+    materialCost: (plantation) => (
+      plantation.material_item_id == null && plantation.materialItemId == null
+        ? null
+        : plantation.material_cost ?? plantation.materialCost ?? null
+    ),
+  },
+
   Query: {
     getChunkPlantations: async (_, { farmId, chunkId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
@@ -100,8 +128,11 @@ export const plantationResolvers = {
         `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
                 expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
                 expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
-                cp.material_item_id, cp.material_quantity::float8 AS material_quantity,
-                cp.material_cost::float8 AS material_cost,
+                cp.material_item_id,
+                CASE WHEN cp.material_item_id IS NULL THEN NULL
+                     ELSE cp.material_quantity::float8 END AS material_quantity,
+                CASE WHEN cp.material_item_id IS NULL THEN NULL
+                     ELSE cp.material_cost::float8 END AS material_cost,
                 cp.created_by, p.chunk_code
          FROM chunk_plantations cp
          JOIN plots p ON p.id = cp.chunk_id

@@ -28,7 +28,10 @@ export const plantationTypeDefs = `
     planted_date: String
     material_item_id: ID
     material_quantity: Float
-    material_cost: Float!
+    material_cost: Float
+    materialItemId: ID
+    materialQuantity: Float
+    materialCost: Float
     created_by: ID!
     chunk_code: String!
   }

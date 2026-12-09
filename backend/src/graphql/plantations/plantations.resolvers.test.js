@@ -1,7 +1,41 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildSchema, parse, validate } from 'graphql';
 import { pool } from '../../config/db.js';
+import { typeDefs } from '../index.js';
 import { plantationResolvers } from './plantations.resolvers.js';
+
+test('ChunkPlantation exposes material fields in both naming conventions', () => {
+  const schema = buildSchema(typeDefs);
+  const errors = validate(schema, parse(`
+    {
+      getChunkPlantations(farmId: "1") {
+        material_item_id
+        material_quantity
+        material_cost
+        materialItemId
+        materialQuantity
+        materialCost
+      }
+    }
+  `));
+
+  assert.deepEqual(errors, []);
+  assert.equal(plantationResolvers.ChunkPlantation.material_item_id({}), null);
+  assert.equal(plantationResolvers.ChunkPlantation.material_quantity({}), null);
+  assert.equal(plantationResolvers.ChunkPlantation.material_cost({}), null);
+  assert.equal(
+    plantationResolvers.ChunkPlantation.materialItemId({ material_item_id: 4 }),
+    4,
+  );
+  assert.equal(
+    plantationResolvers.ChunkPlantation.materialQuantity({
+      material_item_id: 4,
+      material_quantity: 2.5,
+    }),
+    2.5,
+  );
+});
 
 test('addChunkPlantation accepts box as an expected yield unit', async () => {
   const farmId = 24;

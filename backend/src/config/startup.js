@@ -5,6 +5,10 @@ const schemaSql = await readFile(
   new URL('../../schema.sql', import.meta.url),
   'utf8',
 );
+const plantationMaterialSql = await readFile(
+  new URL('../migrations/015_plantation_godown_material.sql', import.meta.url),
+  'utf8',
+);
 
 const startupSql = `
   ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
@@ -191,13 +195,6 @@ const startupSql = `
   CREATE INDEX IF NOT EXISTS godown_stock_movements_farm_item_date_idx
     ON godown_stock_movements (farm_id, item_id, movement_date DESC, id DESC);
 
-  ALTER TABLE chunk_plantations
-    ADD COLUMN IF NOT EXISTS material_item_id INT REFERENCES godown_items(id) ON DELETE SET NULL;
-  ALTER TABLE chunk_plantations
-    ADD COLUMN IF NOT EXISTS material_quantity NUMERIC(12, 2);
-  ALTER TABLE chunk_plantations
-    ADD COLUMN IF NOT EXISTS material_cost NUMERIC(12, 2) NOT NULL DEFAULT 0;
-
   CREATE INDEX IF NOT EXISTS farm_members_user_active_idx
     ON farm_members (user_id, is_active, role);
   CREATE INDEX IF NOT EXISTS farms_owner_id_id_idx
@@ -219,4 +216,5 @@ const startupSql = `
 export async function initializeDatabase(db = pool) {
   await db.query(schemaSql);
   await db.query(startupSql);
+  await db.query(plantationMaterialSql);
 }

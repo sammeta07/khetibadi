@@ -10,7 +10,7 @@ test('initializeDatabase creates the base schema before compatibility and index 
     },
   });
 
-  assert.equal(statements.length, 2);
+  assert.equal(statements.length, 3);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS users/);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farms/);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farm_members/);
@@ -21,6 +21,9 @@ test('initializeDatabase creates the base schema before compatibility and index 
   assert.match(statements[1], /ADD COLUMN IF NOT EXISTS is_disabled BOOLEAN NOT NULL DEFAULT FALSE/);
   assert.match(statements[1], /ADD COLUMN IF NOT EXISTS applied_daily_rate NUMERIC\(10, 2\)/);
   assert.match(statements[1], /ALTER TABLE IF EXISTS fertilizers\s+ADD COLUMN IF NOT EXISTS total_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
+  assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_item_id INT/);
+  assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_quantity NUMERIC\(12, 2\)/);
+  assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_cost NUMERIC\(12, 2\)/);
   for (const table of [
     'harvest_batches',
     'dispatch_buyers',
