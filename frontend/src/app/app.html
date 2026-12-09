@@ -147,7 +147,12 @@
   ) {
     @if (accountDetailsOpen) {
       @if (authState.user(); as user) {
-        <app-account-details-modal [user]="user" (closed)="accountDetailsOpen = false" />
+        <app-account-details-modal
+          [user]="user"
+          (closed)="accountDetailsOpen = false"
+          (workspaceRequested)="openActiveWorkspace()"
+          (signOutRequested)="signOut()"
+        />
       }
     }
     <app-toast-notifications />

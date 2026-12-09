@@ -28,24 +28,39 @@ async function loadAuthenticatedUser(subject) {
 
 async function loadFarmRoles(userId) {
   const result = await pool.query(
-    `SELECT id AS farm_id, 'OWNER'::text AS role
-       FROM farms WHERE owner_id = $1
-     UNION
-     SELECT farm_id, role
-       FROM farm_members
-       WHERE user_id = $1 AND is_active = TRUE`,
+    `SELECT id AS farm_id, 'OWNER'::text AS role,
+            FALSE AS chunk_access_enabled, ARRAY[]::int[] AS chunk_ids
+     FROM farms
+     WHERE owner_id = $1
+     UNION ALL
+     SELECT fm.farm_id, fm.role, fm.chunk_access_enabled,
+            COALESCE(
+              ARRAY_AGG(fmc.chunk_id) FILTER (WHERE fmc.chunk_id IS NOT NULL),
+              ARRAY[]::int[]
+            ) AS chunk_ids
+     FROM farm_members fm
+     LEFT JOIN farm_member_chunks fmc
+       ON fmc.farm_id = fm.farm_id AND fmc.user_id = fm.user_id
+     WHERE fm.user_id = $1 AND fm.is_active = TRUE
+     GROUP BY fm.farm_id, fm.role, fm.chunk_access_enabled`,
     [userId],
   );
   const farmRoles = new Map();
+  const farmChunkAccess = new Map();
   for (const row of result.rows) {
     const farmId = Number(row.farm_id);
     if (!farmRoles.has(farmId)) {
       farmRoles.set(farmId, new Set());
     }
     farmRoles.get(farmId).add(row.role);
+    farmChunkAccess.set(farmId, {
+      enabled: Boolean(row.chunk_access_enabled),
+      chunkIds: new Set((row.chunk_ids ?? []).map(Number)),
+    });
   }
   return {
     farmRoles,
+    farmChunkAccess,
     ownedFarmIds: new Set(
       [...farmRoles].filter(([, roles]) => roles.has('OWNER')).map(([id]) => id),
     ),
@@ -71,6 +86,7 @@ export function createGraphQLContextFactory({
       user: null,
       identity: null,
       farmRoles: new Map(),
+      farmChunkAccess: new Map(),
       ownedFarmIds: new Set(),
       supervisorFarmIds: new Set(),
       workerFarmIds: new Set(),

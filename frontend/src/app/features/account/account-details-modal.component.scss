@@ -113,6 +113,86 @@
   }
 }
 
+.account-role-badge {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #e8f3e8;
+  color: #1b5e20 !important;
+  font-size: 0.64rem !important;
+  font-weight: 800;
+}
+
+.account-preferences {
+  gap: 0;
+}
+
+.account-preference-row,
+.account-notification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid #e3e9e3;
+  padding: 8px 2px;
+  background: transparent;
+  text-align: left;
+}
+
+.account-preference-row {
+  width: 100%;
+  cursor: pointer;
+}
+
+.account-preference-row > span:first-child,
+.account-notification-row > span:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.account-preference-row strong,
+.account-notification-row strong {
+  color: #173a2a;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.account-preference-row small,
+.account-notification-row small {
+  color: #5c7064;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.preference-chevron {
+  color: #68756c;
+  font-size: 1.4rem;
+}
+
+.account-notification-row input {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 23px;
+  accent-color: #1b5e20;
+}
+
+.account-signout-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1.5px solid #c5342b;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #b42318;
+  font-size: 0.86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
 .account-section {
   display: grid;
   gap: 10px;

@@ -127,6 +127,16 @@ export class GodownComponent implements OnInit {
     this.purchaseLines = [{ itemId, quantity: null, unitPrice: null }];
   }
 
+  closePurchaseForm(): void {
+    if (!this.saving()) {
+      this.showPurchaseForm.set(false);
+    }
+  }
+
+  stockForItem(itemId: string): GodownStock | undefined {
+    return this.stocks().find((stock) => stock.itemId === itemId);
+  }
+
   async reload(): Promise<void> {
     if (!this.farmId()) return;
     this.loading.set(true);

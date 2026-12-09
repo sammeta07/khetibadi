@@ -4,6 +4,8 @@ import { ExportDispatch, ExportDispatchService, HarvestBatch } from './export-di
 import { ChunkPlantation } from './farm-workspace.service';
 import { FarmWorkersService } from './farm-workers.service';
 import { FarmAnalyticsComponent } from './farm-analytics.component';
+import { DashboardService } from './dashboard.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 
 describe('FarmAnalyticsComponent', () => {
   it('uses only supported grade colors and normalizes expected yield by crop and unit', async () => {
@@ -20,6 +22,8 @@ describe('FarmAnalyticsComponent', () => {
         },
         { provide: ReportService, useValue: { getFarmReport: vi.fn().mockResolvedValue({ dailyEntries: [] }) } },
         { provide: FarmWorkersService, useValue: { getAttendanceRange: vi.fn().mockResolvedValue([]) } },
+        { provide: DashboardService, useValue: { getFarmInvitations: vi.fn(), revokeInvitation: vi.fn() } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
 

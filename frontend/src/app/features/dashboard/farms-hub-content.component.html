@@ -193,7 +193,7 @@
             <article class="invitation-card sent-invitation-card">
               <div class="invitation-info">
                 <div class="invitation-title">
-                  <h3>{{ invitation.invitee_name ? (invitation.invitee_name | smartTitleCase) : invitation.invitee_email }}</h3>
+                  <h3>{{ invitation.invitee_name ? (invitation.invitee_name | smartTitleCase) : (invitation.invitee_email ?? invitation.invitee_mobile ?? 'Unknown contact') }}</h3>
                   <span
                     class="invitation-status"
                     [class.status-pending]="invitation.status === 'PENDING'"
@@ -209,6 +209,14 @@
                   <span>·</span>
                   <span>{{ invitation.role }}</span>
                 </div>
+                @if (invitation.invitee_mobile) {
+                  <div class="invitation-meta"><span>{{ invitation.invitee_mobile }}</span></div>
+                }
+                @if (invitation.assigned_chunks.length) {
+                  <div class="invitation-meta">
+                    <span>Daily entry access: {{ assignedChunkLabel(invitation) }}</span>
+                  </div>
+                }
               </div>
               @if (invitation.status === 'PENDING') {
                 <div class="invitation-actions">

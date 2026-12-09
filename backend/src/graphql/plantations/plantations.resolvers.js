@@ -1,5 +1,6 @@
 import { pool } from '../../config/db.js';
 import {
+  getFarmChunkAccess,
   requireFarmSupervisorOrOwner,
   requireFarmMember,
 } from '../../authorization/guards.js';
@@ -115,6 +116,14 @@ export const plantationResolvers = {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
       const selectedChunk = chunkId == null ? null : positiveId(chunkId, 'Chunk ID');
+      const accessibleChunks = getFarmChunkAccess(context, id);
+      if (
+        selectedChunk !== null &&
+        accessibleChunks !== null &&
+        !accessibleChunks.has(selectedChunk)
+      ) {
+        throw fail('You do not have permission to access this chunk.', 'FORBIDDEN');
+      }
       if (selectedChunk !== null) {
         const chunkResult = await pool.query(
           'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
@@ -136,9 +145,11 @@ export const plantationResolvers = {
                 cp.created_by, p.chunk_code
          FROM chunk_plantations cp
          JOIN plots p ON p.id = cp.chunk_id
-         WHERE cp.farm_id = $1 AND ($2::int IS NULL OR cp.chunk_id = $2)
+         WHERE cp.farm_id = $1
+           AND ($2::int IS NULL OR cp.chunk_id = $2)
+           AND ($3::int[] IS NULL OR cp.chunk_id = ANY($3::int[]))
          ORDER BY cp.chunk_id, cp.id`,
-        [id, selectedChunk],
+        [id, selectedChunk, accessibleChunks === null ? null : [...accessibleChunks]],
       );
       return result.rows;
     },

@@ -129,6 +129,37 @@ test('saveDailyFertilizerEntries rejects invalid quantities before opening a tra
   }
 });
 
+test('saveDailyFertilizerEntries rejects chunks outside the supervisor assignment', async () => {
+  const originalConnect = pool.connect;
+  let connectCalled = false;
+  pool.connect = async () => {
+    connectCalled = true;
+    throw new Error('Unexpected database connection.');
+  };
+
+  try {
+    await assert.rejects(
+      dailyEntryResolvers.Mutation.saveDailyFertilizerEntries(
+        null,
+        {
+          farmId: String(farmId),
+          entryDate: '2026-12-07',
+          chunkIds: ['13'],
+          items: [],
+        },
+        {
+          ...context,
+          farmChunkAccess: new Map([[farmId, { enabled: true, chunkIds: new Set([12]) }]]),
+        },
+      ),
+      (error) => error.extensions.code === 'FORBIDDEN',
+    );
+    assert.equal(connectCalled, false);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
 test('saveDailyFertilizerEntries atomically records Godown consumption at the average unit cost', async () => {
   const originalConnect = pool.connect;
   const calls = [];
@@ -184,7 +215,7 @@ test('updateDailyFertilizerEntry keeps Godown movement chunk and date in sync', 
   pool.connect = async () => ({
     query: async (sql, values) => {
       if (sql.includes('FROM daily_fertilizer_entries')) {
-        return { rows: [{ fertilizer_id: null, quantity: 3 }], rowCount: 1 };
+        return { rows: [{ fertilizer_id: null, quantity: 3, chunk_id: 12 }], rowCount: 1 };
       }
       if (sql.includes('FROM plots')) return { rows: [{ id: 13 }], rowCount: 1 };
       if (sql.includes('FROM godown_stock_movements')) {
@@ -227,6 +258,9 @@ test('deleteDailyFertilizerEntry reverses Godown consumption within the transact
   pool.connect = async () => ({
     query: async (sql, values) => {
       statements.push({ sql, values });
+      if (sql.includes('FROM daily_fertilizer_entries')) {
+        return { rows: [{ chunk_id: 12 }], rowCount: 1 };
+      }
       if (sql.includes('FROM godown_stock_movements')) {
         return {
           rows: [{

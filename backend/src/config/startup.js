@@ -9,6 +9,10 @@ const plantationMaterialSql = await readFile(
   new URL('../migrations/015_plantation_godown_material.sql', import.meta.url),
   'utf8',
 );
+const supervisorChunkAccessSql = await readFile(
+  new URL('../migrations/016_supervisor_chunk_access.sql', import.meta.url),
+  'utf8',
+);
 
 const startupSql = `
   ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
@@ -217,4 +221,5 @@ export async function initializeDatabase(db = pool) {
   await db.query(schemaSql);
   await db.query(startupSql);
   await db.query(plantationMaterialSql);
+  await db.query(supervisorChunkAccessSql);
 }

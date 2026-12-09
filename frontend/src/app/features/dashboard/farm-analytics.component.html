@@ -2,7 +2,7 @@
   <header class="analytics-header">
     <div>
       <p class="eyebrow">Financial &amp; Farm Insights</p>
-      <h2>Analytics Overview</h2>
+      <h2>Analytics - Financial Overview</h2>
     </div>
     <div class="range-filter" role="group" aria-label="Analytics date range">
       @for (option of rangeOptions; track option.value) {
@@ -309,4 +309,69 @@
       </article>
     </div>
   }
+
+  @if (role() === 'OWNER') {
+    <section class="analytics-card team-invitations-card" aria-label="Team and invitations">
+      <header class="chart-heading team-heading">
+        <div>
+          <h3>Team &amp; Invitations</h3>
+          <p>Pending invitations ({{ pendingInvitations().length }})</p>
+        </div>
+        <button class="invite-team-button" type="button" [disabled]="!farm()" (click)="inviteOpen.set(true)">
+          + Invite New Supervisor
+        </button>
+      </header>
+
+      @if (invitationError()) {
+        <p class="analytics-error" role="alert">{{ invitationError() }}</p>
+      }
+
+      @if (pendingInvitations().length) {
+        <div class="team-invitation-list">
+          @for (invitation of pendingInvitations(); track invitation.id) {
+            <article class="team-invitation-row">
+              <div>
+                <strong>{{ invitation.invitee_name || invitation.invitee_email || invitation.invitee_mobile || 'Supervisor' }}</strong>
+                <span>Invited as {{ invitation.role }}</span>
+                <span>{{ invitation.invitee_mobile || invitation.invitee_email }}</span>
+                <small>Sent {{ invitation.created_at | date:'dd MMM yyyy' }} · Pending</small>
+                @if (invitation.assigned_chunks.length) {
+                  <small>Daily entry: {{ assignedChunks(invitation) }}</small>
+                }
+              </div>
+              <button
+                class="revoke-invitation-button"
+                type="button"
+                [disabled]="revokingInvitationId() === invitation.id"
+                (click)="revokeInvitation(invitation)"
+              >
+                {{ revokingInvitationId() === invitation.id ? 'Revoking…' : 'Revoke' }}
+              </button>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="team-empty">No pending invitations.</div>
+      }
+
+      <div class="active-supervisors">
+        <h4>Active Supervisors ({{ activeSupervisors().length }})</h4>
+        @if (activeSupervisors().length) {
+          @for (supervisor of activeSupervisors(); track supervisor.user_id) {
+            <span>{{ supervisor.name | titlecase }} <b>· Active</b></span>
+          }
+        } @else {
+          <span>No active supervisors yet.</span>
+        }
+      </div>
+    </section>
+  }
 </section>
+
+@if (inviteOpen() && farm(); as activeFarm) {
+  <app-invite-supervisor-modal
+    [farm]="activeFarm"
+    (closed)="inviteOpen.set(false)"
+    (invitationSent)="handleInvitationSent()"
+  />
+}

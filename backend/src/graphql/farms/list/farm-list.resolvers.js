@@ -1,5 +1,5 @@
 import { pool } from '../../../config/db.js';
-import { requireFarmMember } from '../../../authorization/guards.js';
+import { getFarmChunkAccess, requireFarmMember } from '../../../authorization/guards.js';
 import { positiveId } from '../../shared/validation.js';
 import { fail } from '../../shared/errors.js';
 import { getFertilizersWithStock } from '../masters/fertilizers.resolvers.js';
@@ -9,6 +9,7 @@ export const farmListResolvers = {
     getFarmMasterData: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
+      const accessibleChunks = getFarmChunkAccess(context, id);
 
       const farmResult = await pool.query(
         `SELECT id, owner_id, farm_name, location, total_area::float8 AS total_area
@@ -24,9 +25,11 @@ export const farmListResolvers = {
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
                   notes, created_by, is_active, is_disabled AS "isDisabled"
-           FROM plots WHERE farm_id = $1
+           FROM plots
+           WHERE farm_id = $1
+             AND ($2::int[] IS NULL OR id = ANY($2::int[]))
            ORDER BY id`,
-          [id],
+          [id, accessibleChunks === null ? null : [...accessibleChunks]],
         ),
         getFertilizersWithStock(pool, id),
         pool.query(

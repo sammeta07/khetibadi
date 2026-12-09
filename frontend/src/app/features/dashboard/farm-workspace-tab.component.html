@@ -184,6 +184,9 @@
     <section class="workspace-panel analytics-panel">
       <app-farm-analytics
         [farmId]="farmId()"
+        [farm]="farm()"
+        [role]="role() ?? 'SUPERVISOR'"
+        [members]="members()"
         [chunks]="chunks()"
         [fertilizers]="fertilizers()"
         [plantations]="plantations()"

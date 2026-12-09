@@ -10,8 +10,14 @@ export interface AppNotification {
 export class NotificationService {
   private nextId = 1;
   readonly notifications = signal<readonly AppNotification[]>([]);
+  readonly successNotificationsEnabled = signal(
+    typeof localStorage === 'undefined' || localStorage.getItem('khetibadi-success-notifications') !== 'false',
+  );
 
   success(message: string): void {
+    if (!this.successNotificationsEnabled()) {
+      return;
+    }
     this.add(message, 'success');
   }
 
@@ -25,6 +31,11 @@ export class NotificationService {
 
   dismissAll(): void {
     this.notifications.set([]);
+  }
+
+  setSuccessNotificationsEnabled(enabled: boolean): void {
+    this.successNotificationsEnabled.set(enabled);
+    localStorage.setItem('khetibadi-success-notifications', String(enabled));
   }
 
   private add(message: string, type: AppNotification['type']): void {

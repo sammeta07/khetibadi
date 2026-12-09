@@ -1,5 +1,8 @@
 import { pool } from '../../config/db.js';
-import { requireFarmMember } from '../../authorization/guards.js';
+import {
+  getFarmChunkAccess,
+  requireFarmMember,
+} from '../../authorization/guards.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId } from '../shared/validation.js';
 
@@ -12,6 +15,14 @@ export const reportResolvers = {
         throw fail('Enter a valid date range.');
       }
       const selectedChunkId = chunkId == null ? null : positiveId(chunkId, 'Chunk ID');
+      const accessibleChunks = getFarmChunkAccess(context, id);
+      if (
+        selectedChunkId !== null &&
+        accessibleChunks !== null &&
+        !accessibleChunks.has(selectedChunkId)
+      ) {
+        throw fail('You do not have permission to access this chunk.', 'FORBIDDEN');
+      }
       if (selectedChunkId !== null) {
         const chunkResult = await pool.query(
           'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
@@ -32,8 +43,9 @@ export const reportResolvers = {
            WHERE cp.farm_id = $1
              AND (cp.planted_date IS NULL OR cp.planted_date BETWEEN $2 AND $3)
              AND ($4::int IS NULL OR cp.chunk_id = $4)
+             AND ($5::int[] IS NULL OR cp.chunk_id = ANY($5::int[]))
            ORDER BY cp.chunk_id, cp.id`,
-          [id, fromDate, toDate, selectedChunkId],
+          [id, fromDate, toDate, selectedChunkId, accessibleChunks === null ? null : [...accessibleChunks]],
         ),
         pool.query(
           `SELECT d.id, TO_CHAR(d.entry_date, 'YYYY-MM-DD') AS entry_date,
@@ -46,8 +58,9 @@ export const reportResolvers = {
            JOIN users u ON u.id = d.entered_by
            WHERE d.farm_id = $1 AND d.entry_date BETWEEN $2 AND $3
              AND ($4::int IS NULL OR d.chunk_id = $4)
+             AND ($5::int[] IS NULL OR d.chunk_id = ANY($5::int[]))
            ORDER BY d.entry_date DESC, p.chunk_code, f.name NULLS FIRST, d.id`,
-          [id, fromDate, toDate, selectedChunkId],
+          [id, fromDate, toDate, selectedChunkId, accessibleChunks === null ? null : [...accessibleChunks]],
         ),
       ]);
       return {

@@ -13,6 +13,34 @@
   color: #173a2a;
 }
 
+.purchase-new-button {
+  width: 100%;
+  min-height: 42px;
+}
+
+.purchase-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  padding: 12px 0 0;
+  background: rgba(15, 32, 22, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.purchase-dialog {
+  width: min(100%, 620px);
+  max-height: 94dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px 20px 0 0;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+
 .godown-heading,
 .section-title,
 .purchase-header,

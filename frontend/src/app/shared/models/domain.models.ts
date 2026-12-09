@@ -69,8 +69,14 @@ export interface FarmInvitation {
   owner_email: string | null;
   owner_mobile: string | null;
   invited_by_name: string;
-  invitee_email: string;
+  invitee_email: string | null;
+  invitee_mobile: string | null;
   invitee_name: string | null;
+  assigned_chunks: Array<{
+    id: string;
+    chunk_code: string;
+    area_size: number | null;
+  }>;
   role: 'SUPERVISOR' | 'WORKER';
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
   created_at: string;

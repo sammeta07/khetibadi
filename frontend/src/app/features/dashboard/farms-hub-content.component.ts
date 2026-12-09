@@ -68,6 +68,10 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.sentInvitations;
   }
 
+  protected assignedChunkLabel(invitation: FarmInvitation): string {
+    return invitation.assigned_chunks.map((chunk) => chunk.chunk_code).join(', ');
+  }
+
   protected get invitationSubTab(): 'received' | 'sent' {
     return this.hub.invitationSubTab;
   }

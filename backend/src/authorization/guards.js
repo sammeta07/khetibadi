@@ -63,4 +63,22 @@ export function requireFarmMember(context, farmId) {
   return user;
 }
 
+export function getFarmChunkAccess(context, farmId) {
+  const id = farmIdNumber(farmId);
+  if (context.ownedFarmIds?.has(id)) {
+    return null;
+  }
+  const scope = context.farmChunkAccess?.get(id);
+  return scope?.enabled ? new Set([...scope.chunkIds].map(Number)) : null;
+}
+
+export function requireFarmChunkAccess(context, farmId, chunkIds) {
+  const accessibleChunks = getFarmChunkAccess(context, farmId);
+  if (accessibleChunks && chunkIds.some((chunkId) => !accessibleChunks.has(Number(chunkId)))) {
+    throw new GraphQLError('You do not have permission to access one or more assigned chunks.', {
+      extensions: { code: 'FORBIDDEN' },
+    });
+  }
+}
+
 export const requireFarmAccess = requireFarmMember;

@@ -187,56 +187,106 @@
         </div>
 
         @if (workers().length) {
-          <div class="attendance-register-scroll" role="region" aria-label="Monthly attendance register" tabindex="0">
-            @if (monthAttendanceLoading()) {
-              <div class="register-loading" role="status">Loading register…</div>
+          <div class="monthly-register-kpis">
+            <article class="worker-kpi">
+              <span>Total Days</span>
+              <strong>{{ monthlyTotalDays() | number:'1.0-1' }} Days worked</strong>
+            </article>
+            <article class="worker-kpi">
+              <span>Total Payout</span>
+              <strong>{{ formatMoney(monthlyTotalPayout()) }}</strong>
+            </article>
+          </div>
+
+          <div class="monthly-worker-list workers-list">
+            @for (summary of monthlyWorkerSummaries(); track summary.worker.id) {
+              <article class="monthly-worker-card">
+                <div class="monthly-worker-heading">
+                  <div>
+                    <strong>{{ summary.worker.name | smartTitleCase }}</strong>
+                    <small>{{ summary.worker.roleTag || 'Farm Worker' }}{{ summary.worker.mobile ? ' · Phone: ' + summary.worker.mobile : '' }}</small>
+                  </div>
+                  <span class="monthly-payment-status" [class.paid]="summary.status === 'Paid'">{{ summary.status }}</span>
+                </div>
+                <div class="monthly-worker-total">
+                  <strong>{{ summary.daysWorked | number:'1.0-1' }} Days worked</strong>
+                  <strong>Total: {{ formatMoney(summary.payout) }}</strong>
+                </div>
+                <div class="monthly-worker-footer">
+                  <span>Daily wage: {{ formatMoney(summary.worker.dailyWage) }}</span>
+                  <span>{{ registerMonthSummary(summary.worker.id) }}</span>
+                </div>
+              </article>
             }
-            <table class="attendance-register-table">
-              <thead>
-                <tr>
-                  <th class="register-worker-sticky register-corner" scope="col">Worker</th>
-                  @for (day of registerDays(); track day.date) {
-                    <th
-                      class="register-day-header"
-                      [class.col-saturday]="day.dayOfWeek === 5"
-                      [class.col-sunday]="day.dayOfWeek === 6"
-                      scope="col"
-                    >
-                      <span>{{ day.number }}</span>
-                      <small>{{ day.name }}</small>
-                    </th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (worker of workers(); track worker.id) {
+          </div>
+
+          @if (!readOnly && selectedMonth() === todayDate.slice(0, 7) && monthlyPaymentCount()) {
+            <button
+              class="workers-primary-button monthly-payment-button"
+              type="button"
+              [disabled]="paymentSaving()"
+              (click)="monthlyPaymentConfirmOpen.set(true)"
+            >
+              + Process Monthly Payments
+            </button>
+          }
+
+          <button class="workers-secondary-button register-grid-toggle" type="button" (click)="toggleRegisterGrid()">
+            {{ registerGridOpen() ? 'Hide' : 'Edit' }} Daily Attendance Register
+          </button>
+
+          @if (registerGridOpen()) {
+            <div class="attendance-register-scroll" role="region" aria-label="Monthly attendance register" tabindex="0">
+              @if (monthAttendanceLoading()) {
+                <div class="register-loading" role="status">Loading register…</div>
+              }
+              <table class="attendance-register-table">
+                <thead>
                   <tr>
-                    <th class="register-worker-sticky register-worker-cell" scope="row">
-                      <strong>{{ worker.name | smartTitleCase }}</strong>
-                      <small>{{ registerMonthSummary(worker.id) }}</small>
-                    </th>
+                    <th class="register-worker-sticky register-corner" scope="col">Worker</th>
                     @for (day of registerDays(); track day.date) {
-                      <td
+                      <th
+                        class="register-day-header"
                         [class.col-saturday]="day.dayOfWeek === 5"
                         [class.col-sunday]="day.dayOfWeek === 6"
+                        scope="col"
                       >
-                        <button
-                          type="button"
-                          class="attendance-register-cell"
-                          [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
-                          [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
-                          [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
-                          [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
-                          [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
-                          (click)="cycleRegisterAttendance(worker, day.date)"
-                        >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
-                      </td>
+                        <span>{{ day.number }}</span>
+                        <small>{{ day.name }}</small>
+                      </th>
                     }
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  @for (worker of workers(); track worker.id) {
+                    <tr>
+                      <th class="register-worker-sticky register-worker-cell" scope="row">
+                        <strong>{{ worker.name | smartTitleCase }}</strong>
+                        <small>{{ registerMonthSummary(worker.id) }}</small>
+                      </th>
+                      @for (day of registerDays(); track day.date) {
+                        <td
+                          [class.col-saturday]="day.dayOfWeek === 5"
+                          [class.col-sunday]="day.dayOfWeek === 6"
+                        >
+                          <button
+                            type="button"
+                            class="attendance-register-cell"
+                            [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
+                            [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
+                            [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
+                            [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
+                            [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
+                            (click)="cycleRegisterAttendance(worker, day.date)"
+                          >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         } @else {
           <div class="worker-empty">
             <strong>No workers added</strong>
@@ -244,6 +294,24 @@
             @if (!readOnly) {
               <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
             }
+          </div>
+        }
+
+        @if (!readOnly && monthlyPaymentConfirmOpen()) {
+          <div class="worker-modal-backdrop" (click)="monthlyPaymentConfirmOpen.set(false)">
+            <section class="worker-modal monthly-payment-confirm" role="dialog" aria-modal="true" aria-labelledby="monthly-payment-title" (click)="$event.stopPropagation()">
+              <div class="worker-modal-heading">
+                <h2 id="monthly-payment-title">Process Monthly Payments</h2>
+                <button type="button" class="modal-close-button" aria-label="Close" [disabled]="paymentSaving()" (click)="monthlyPaymentConfirmOpen.set(false)">×</button>
+              </div>
+              <p>Record cash settlements totaling {{ formatMoney(monthlyPaymentTotal()) }} for {{ monthlyPaymentCount() }} monthly-cycle workers?</p>
+              <div class="worker-modal-actions">
+                <button type="button" class="workers-secondary-button" [disabled]="paymentSaving()" (click)="monthlyPaymentConfirmOpen.set(false)">Cancel</button>
+                <button type="button" class="workers-primary-button" [disabled]="paymentSaving()" (click)="processMonthlyPayments()">
+                  {{ paymentSaving() ? 'Processing…' : 'Confirm Payments' }}
+                </button>
+              </div>
+            </section>
           </div>
         }
       </section>

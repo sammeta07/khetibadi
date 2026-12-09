@@ -32,6 +32,7 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
             <div class="account-identity-info">
               <strong>{{ user.name }}</strong>
               <span>{{ user.mobile ? user.mobile + ' · ' : '' }}{{ user.email }}</span>
+              <span class="account-role-badge">{{ activeRole() }}</span>
             </div>
           </div>
 
@@ -99,6 +100,29 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
               </label>
             </section>
           }
+
+          <section class="account-section account-preferences">
+            <h3>Account Preferences</h3>
+            <button class="account-preference-row" type="button" (click)="workspaceRequested.emit()">
+              <span>
+                <strong>Manage Farm Workspace</strong>
+                <small>Open your farm records and daily operations</small>
+              </span>
+              <span class="preference-chevron" aria-hidden="true">›</span>
+            </button>
+            <label class="account-notification-row">
+              <span>
+                <strong>Notifications</strong>
+                <small>Show in-app success messages</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                [checked]="notifications.successNotificationsEnabled()"
+                (change)="setSuccessNotifications($event)"
+              />
+            </label>
+          </section>
 
           <!-- Change Password Section -->
           <section class="account-section account-section-last">
@@ -186,6 +210,11 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
               </button>
             </form>
           </section>
+
+          <button class="account-signout-button" type="button" (click)="signOutRequested.emit()">
+            <span aria-hidden="true">↪</span>
+            Sign Out
+          </button>
         </div>
       </section>
     </div>
@@ -195,11 +224,13 @@ import { NormalizeTextDirective } from '../../shared/directives/normalize-text.d
 export class AccountDetailsModalComponent implements OnInit {
   @Input({ required: true }) user!: AppUser;
   @Output() closed = new EventEmitter<void>();
+  @Output() workspaceRequested = new EventEmitter<void>();
+  @Output() signOutRequested = new EventEmitter<void>();
 
   private readonly account = inject(AccountService);
-  private readonly authState = inject(AuthStateService);
+  protected readonly authState = inject(AuthStateService);
   protected readonly biometricAuth = inject(BiometricAuthService);
-  private readonly notifications = inject(NotificationService);
+  protected readonly notifications = inject(NotificationService);
 
   protected readonly profileBusy = signal(false);
   protected readonly passwordBusy = signal(false);
@@ -237,6 +268,14 @@ export class AccountDetailsModalComponent implements OnInit {
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase() ?? '')
       .join('');
+  }
+
+  protected activeRole(): string {
+    return this.authState.activeFarm()?.role.toUpperCase() ?? 'ACCOUNT';
+  }
+
+  protected setSuccessNotifications(event: Event): void {
+    this.notifications.setSuccessNotificationsEnabled((event.target as HTMLInputElement).checked);
   }
 
   @HostListener('document:keydown.escape')

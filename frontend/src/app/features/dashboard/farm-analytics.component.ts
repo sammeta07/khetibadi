@@ -2,12 +2,15 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, input, OnChanges, OnInit, signal, SimpleChanges, inject } from '@angular/core';
 import { ChartData, ChartOptions } from 'chart.js';
 import { ReportService } from '../reports/report.service';
-import { ReportRow, Fertilizer, Plot } from '../../shared/models/domain.models';
+import { ReportRow, Fertilizer, Plot, Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { formatLocalDate } from '../../shared/utils/local-date.util';
 import { ExportDispatch, ExportDispatchService, DispatchBuyer, HarvestBatch } from './export-dispatch.service';
 import { ChunkPlantation } from './farm-workspace.service';
 import { AnalyticsChartComponent } from './analytics-chart.component';
 import { FarmWorkersService, WorkerAttendanceRecord } from './farm-workers.service';
+import { DashboardService } from './dashboard.service';
+import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
+import { NotificationService } from '../../core/notifications/notification.service';
 
 type AnalyticsRange = '7D' | '30D' | '90D' | 'ALL';
 type GradeName = 'Grade A' | 'Grade B' | 'Grade C';
@@ -71,12 +74,20 @@ interface CropSellingRate {
 @Component({
   selector: 'app-farm-analytics',
   standalone: true,
-  imports: [CommonModule, AnalyticsChartComponent],
+  imports: [CommonModule, AnalyticsChartComponent, InviteSupervisorModalComponent],
   templateUrl: './farm-analytics.component.html',
   styleUrl: './farm-analytics.component.scss',
 })
 export class FarmAnalyticsComponent implements OnInit, OnChanges {
   readonly farmId = input.required<string>();
+  readonly farm = input<Farm | null>(null);
+  readonly role = input<'OWNER' | 'SUPERVISOR' | 'WORKER'>('SUPERVISOR');
+  readonly members = input<Array<{
+    user_id: string;
+    name: string;
+    role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
+    is_active: boolean;
+  }>>([]);
   readonly chunks = input<Plot[]>([]);
   readonly fertilizers = input<Fertilizer[]>([]);
   readonly plantations = input<ChunkPlantation[]>([]);
@@ -84,6 +95,8 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   private readonly exportService = inject(ExportDispatchService);
   private readonly reportService = inject(ReportService);
   private readonly workersService = inject(FarmWorkersService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly selectedRange = signal<AnalyticsRange>('30D');
   protected readonly loading = signal(true);
@@ -94,6 +107,10 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   private readonly buyers = signal<DispatchBuyer[]>([]);
   private readonly dailyEntries = signal<ReportRow[]>([]);
   private readonly attendanceRecords = signal<WorkerAttendanceRecord[]>([]);
+  protected readonly farmInvitations = signal<FarmInvitation[]>([]);
+  protected readonly invitationError = signal('');
+  protected readonly inviteOpen = signal(false);
+  protected readonly revokingInvitationId = signal('');
   private requestId = 0;
   private dailyRequestId = 0;
 
@@ -166,6 +183,12 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   );
   protected readonly activeChunkCount = computed(() =>
     this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled).length,
+  );
+  protected readonly pendingInvitations = computed(() =>
+    this.farmInvitations().filter((invitation) => invitation.status === 'PENDING'),
+  );
+  protected readonly activeSupervisors = computed(() =>
+    this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active),
   );
   protected readonly entryDayCount = computed(() =>
     new Set(this.filteredDailyEntries().map((entry) => entry.entry_date.slice(0, 10))).size,
@@ -713,11 +736,20 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
 
   ngOnInit(): void {
     void this.loadAnalytics();
+    if (this.role() === 'OWNER') {
+      void this.loadTeam();
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['farmId'] && !changes['farmId'].firstChange) {
+    if ((changes['farmId'] || changes['role']) && !changes['farmId']?.firstChange) {
       void this.loadAnalytics();
+      if (this.role() === 'OWNER') {
+        void this.loadTeam();
+      } else {
+        this.farmInvitations.set([]);
+        this.invitationError.set('');
+      }
     }
   }
 
@@ -731,6 +763,50 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
 
   protected async retry(): Promise<void> {
     await this.loadAnalytics();
+  }
+
+  protected async loadTeam(): Promise<void> {
+    if (this.role() !== 'OWNER') {
+      return;
+    }
+    this.invitationError.set('');
+    try {
+      this.farmInvitations.set(await this.dashboardService.getFarmInvitations(this.farmId()));
+    } catch (error) {
+      this.invitationError.set(
+        error instanceof Error ? error.message : 'Could not load team invitations.',
+      );
+    }
+  }
+
+  protected async revokeInvitation(invitation: FarmInvitation): Promise<void> {
+    if (this.revokingInvitationId() || invitation.status !== 'PENDING') {
+      return;
+    }
+    this.revokingInvitationId.set(invitation.id);
+    this.invitationError.set('');
+    try {
+      await this.dashboardService.revokeInvitation(invitation.id);
+      this.farmInvitations.update((invitations) => invitations.map((item) =>
+        item.id === invitation.id ? { ...item, status: 'CANCELLED' } : item,
+      ));
+      this.notifications.success('Invitation cancelled.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not cancel invitation.';
+      this.invitationError.set(message);
+      this.notifications.error(message);
+    } finally {
+      this.revokingInvitationId.set('');
+    }
+  }
+
+  protected assignedChunks(invitation: FarmInvitation): string {
+    return invitation.assigned_chunks.map((chunk) => chunk.chunk_code).join(', ');
+  }
+
+  protected handleInvitationSent(): void {
+    this.inviteOpen.set(false);
+    void this.loadTeam();
   }
 
   protected get hasRevenueData(): boolean {

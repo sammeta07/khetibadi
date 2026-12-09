@@ -20,6 +20,12 @@ export const invitationTypeDefs = `
     joined_at: String!
   }
 
+  type InvitationChunk {
+    id: ID!
+    chunk_code: String!
+    area_size: Float
+  }
+
   type FarmInvitation {
     id: ID!
     farm_id: ID!
@@ -29,8 +35,10 @@ export const invitationTypeDefs = `
     owner_email: String
     owner_mobile: String
     invited_by_name: String!
-    invitee_email: String!
+    invitee_email: String
+    invitee_mobile: String
     invitee_name: String
+    assigned_chunks: [InvitationChunk!]!
     role: InvitationRole!
     status: InvitationStatus!
     created_at: String!
@@ -47,7 +55,14 @@ export const invitationTypeDefs = `
   }
 
   extend type Mutation {
-    inviteFarmMember(farmId: ID!, email: String!, role: InvitationRole!): FarmInvitation!
+    inviteFarmMember(
+      farmId: ID!
+      email: String
+      mobile: String
+      name: String
+      chunkIds: [ID!]
+      role: InvitationRole!
+    ): FarmInvitation!
     respondToFarmInvitation(
       invitationId: ID!
       token: String

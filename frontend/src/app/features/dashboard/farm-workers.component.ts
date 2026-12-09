@@ -29,6 +29,13 @@ interface AttendanceRegisterDay {
   dayOfWeek: number;
 }
 
+interface WorkerMonthlySummary {
+  worker: FarmWorker;
+  daysWorked: number;
+  payout: number;
+  status: 'Paid' | 'Pending';
+}
+
 @Component({
   selector: 'app-farm-workers',
   standalone: true,
@@ -73,6 +80,8 @@ export class FarmWorkersComponent implements OnInit {
   readonly errorMessage = signal('');
   readonly workerFormOpen = signal(false);
   readonly paymentFormOpen = signal(false);
+  readonly registerGridOpen = signal(false);
+  readonly monthlyPaymentConfirmOpen = signal(false);
   readonly editingWorker = signal<FarmWorker | null>(null);
   readonly selectedPaymentType = signal<WorkerPaymentType>('ADVANCE');
 
@@ -124,6 +133,32 @@ export class FarmWorkersComponent implements OnInit {
     }
     return byWorker;
   });
+  readonly monthlyWorkerSummaries = computed<WorkerMonthlySummary[]>(() => {
+    const recordsByWorker = this.registerAttendanceByWorker();
+    return this.workers().map((worker) => {
+      const records = recordsByWorker.get(worker.id)?.values() ?? [];
+      let daysWorked = 0;
+      let payout = 0;
+      for (const record of records) {
+        if (record.status === 'PRESENT') daysWorked += 1;
+        else if (record.status === 'HALF_DAY') daysWorked += 0.5;
+        payout += record.wageEarned;
+      }
+      const ledger = this.ledger().find((entry) => entry.workerId === worker.id);
+      return {
+        worker,
+        daysWorked,
+        payout,
+        status: ledger?.due === 0 ? 'Paid' : 'Pending',
+      };
+    });
+  });
+  readonly monthlyTotalDays = computed(() =>
+    this.monthlyWorkerSummaries().reduce((total, worker) => total + worker.daysWorked, 0),
+  );
+  readonly monthlyTotalPayout = computed(() =>
+    this.monthlyWorkerSummaries().reduce((total, worker) => total + worker.payout, 0),
+  );
 
   readonly workerForm = new FormGroup({
     name: new FormControl('', {
@@ -218,6 +253,60 @@ export class FarmWorkersComponent implements OnInit {
 
   nextAttendanceMonthDisabled(): boolean {
     return this.monthAttendanceLoading() || this.selectedMonth() >= this.todayDate.slice(0, 7);
+  }
+
+  toggleRegisterGrid(): void {
+    this.registerGridOpen.update((open) => !open);
+  }
+
+  monthlyPaymentCount(): number {
+    return this.ledger().filter((entry) => entry.paymentCycle === 'MONTHLY' && entry.due > 0).length;
+  }
+
+  monthlyPaymentTotal(): number {
+    return this.ledger()
+      .filter((entry) => entry.paymentCycle === 'MONTHLY' && entry.due > 0)
+      .reduce((total, entry) => total + entry.due, 0);
+  }
+
+  async processMonthlyPayments(): Promise<void> {
+    if (this.readOnly || this.paymentSaving()) {
+      return;
+    }
+    const pending = this.ledger().filter((entry) =>
+      entry.paymentCycle === 'MONTHLY' && entry.due > 0,
+    );
+    if (!pending.length) {
+      this.monthlyPaymentConfirmOpen.set(false);
+      return;
+    }
+    this.paymentSaving.set(true);
+    this.errorMessage.set('');
+    let processed = 0;
+    try {
+      for (const entry of pending) {
+        await this.workersService.recordPayment(this.farmId, {
+          workerId: entry.workerId,
+          date: this.todayDate,
+          amount: entry.due,
+          paymentType: 'SETTLEMENT',
+          paymentMode: 'CASH',
+          note: `Monthly payment for ${this.attendanceMonthLabel()}`,
+        });
+        this.applyPaidAmount(entry.workerId, entry.due);
+        processed += 1;
+      }
+      this.monthlyPaymentConfirmOpen.set(false);
+      await this.refreshLedgerSafely();
+      this.notifications.success(`Monthly payments recorded for ${processed} workers.`);
+    } catch (error) {
+      this.errorMessage.set(this.errorText(
+        error,
+        `Recorded payments for ${processed} of ${pending.length} workers. Retry the remaining balances.`,
+      ));
+    } finally {
+      this.paymentSaving.set(false);
+    }
   }
 
   isRegisterDateFuture(date: string): boolean {

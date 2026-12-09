@@ -24,8 +24,13 @@ describe('AccountDetailsModalComponent', () => {
       updateProfile: vi.fn().mockResolvedValue(updatedUser),
       changePassword: vi.fn(),
     };
-    const authState = { setUser: vi.fn() };
-    const notifications = { success: vi.fn(), error: vi.fn() };
+    const authState = { setUser: vi.fn(), activeFarm: () => null };
+    const notifications = {
+      success: vi.fn(),
+      error: vi.fn(),
+      successNotificationsEnabled: () => true,
+      setSuccessNotificationsEnabled: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AccountDetailsModalComponent],
@@ -50,7 +55,7 @@ describe('AccountDetailsModalComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.account-eyebrow')).toBeNull();
     expect(fixture.nativeElement.querySelector('.account-dialog-header h2')?.textContent?.trim())
-      .toBe('Account Details');
+      .toBe('Account Settings');
     expect(fixture.nativeElement.querySelectorAll('.account-fields-grid')).toHaveLength(2);
     const email = fixture.nativeElement.querySelector('input[type="email"]') as HTMLInputElement;
     expect(email.disabled).toBe(true);
@@ -75,12 +80,20 @@ describe('AccountDetailsModalComponent', () => {
       imports: [AccountDetailsModalComponent],
       providers: [
         { provide: AccountService, useValue: account },
-        { provide: AuthStateService, useValue: { setUser: vi.fn() } },
+        { provide: AuthStateService, useValue: { setUser: vi.fn(), activeFarm: () => null } },
         {
           provide: BiometricAuthService,
           useValue: { available: () => false, enabled: () => false },
         },
-        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        {
+          provide: NotificationService,
+          useValue: {
+            success: vi.fn(),
+            error: vi.fn(),
+            successNotificationsEnabled: () => true,
+            setSuccessNotificationsEnabled: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
 

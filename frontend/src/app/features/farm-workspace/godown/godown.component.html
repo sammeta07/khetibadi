@@ -1,15 +1,4 @@
 <section class="godown-page" aria-label="Farm Godown">
-  <header class="godown-heading">
-    <div>
-      <p class="eyebrow">Farm Inventory &amp; Store</p>
-      <h2>Godown</h2>
-      <p>Track purchased stock, supplier bills, and field consumption.</p>
-    </div>
-    @if (activeTab() === 'purchases' && !showPurchaseForm()) {
-      <button class="primary-button" type="button" (click)="showPurchaseForm.set(true)">+ New Purchase</button>
-    }
-  </header>
-
   @if (error()) {
     <div class="error-banner" role="alert">{{ error() }}</div>
   }
@@ -25,6 +14,12 @@
       Items Master
     </button>
   </nav>
+
+  @if (activeTab() === 'purchases' && !showPurchaseForm()) {
+    <button class="primary-button purchase-new-button" type="button" (click)="showPurchaseForm.set(true)">
+      + New Purchase
+    </button>
+  }
 
   @if (loading()) {
     <div class="godown-skeleton" aria-label="Loading Godown inventory">
@@ -136,10 +131,18 @@
     @if (activeTab() === 'purchases') {
       <div class="godown-content">
         @if (showPurchaseForm()) {
-          <form class="purchase-form" (submit)="savePurchase($event)">
+          <div class="purchase-backdrop" role="presentation" (click)="closePurchaseForm()">
+            <form
+              class="purchase-form purchase-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="purchase-dialog-title"
+              (submit)="savePurchase($event)"
+              (click)="$event.stopPropagation()"
+            >
             <div class="section-title">
-              <h3>New Purchase Bill</h3>
-              <button type="button" class="close-pill-btn" (click)="showPurchaseForm.set(false)">Close</button>
+              <h3 id="purchase-dialog-title">New Purchase Bill</h3>
+              <button type="button" class="close-pill-btn" aria-label="Close" (click)="closePurchaseForm()">×</button>
             </div>
 
             <div class="form-grid">
@@ -288,7 +291,8 @@
                 {{ saving() ? 'Saving Bill…' : 'Save Purchase & Update Godown' }}
               </button>
             </div>
-          </form>
+            </form>
+          </div>
         }
 
         <div class="purchase-list">
@@ -391,10 +395,11 @@
 
         <div class="master-list">
           @for (item of items(); track item.id) {
+            @let stock = stockForItem(item.id);
             <article class="master-card">
               <div class="master-info">
                 <h3>{{ item.name }}</h3>
-                <p>{{ categoryLabel(item.category) }} · Unit: <strong>{{ item.unit }}</strong> · Alert at {{ item.lowStockThreshold }} {{ item.unit }}</p>
+                <p>{{ categoryLabel(item.category) }} · Stock: <strong>{{ (stock?.availableQty ?? 0) | number:'1.0-2' }} {{ item.unit }}</strong> · Alert at {{ item.lowStockThreshold }} {{ item.unit }}</p>
                 <span class="consumption-tag">Used in {{ consumptionLabel(item.category) }}</span>
               </div>
               <div class="master-card-actions">

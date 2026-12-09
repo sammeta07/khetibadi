@@ -1,4 +1,7 @@
-import { requireFarmSupervisorOrOwner } from '../../authorization/guards.js';
+import {
+  requireFarmChunkAccess,
+  requireFarmSupervisorOrOwner,
+} from '../../authorization/guards.js';
 import { withTransaction } from '../shared/transaction.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
@@ -20,6 +23,7 @@ export const dailyEntryResolvers = {
         throw fail('Select at least one chunk.');
       }
       const selectedChunkIds = [...new Set(chunkIds.map((chunkId) => positiveId(chunkId, 'Chunk ID')))];
+      requireFarmChunkAccess(context, id, selectedChunkIds);
       const selectedItems = items.map((item) => {
         const fertilizerId = item.fertilizerId == null ? null : positiveId(item.fertilizerId, 'Fertilizer ID');
         const godownItemId = item.godownItemId == null ? null : positiveId(item.godownItemId, 'Godown item ID');
@@ -245,7 +249,7 @@ export const dailyEntryResolvers = {
         : requiredText(normalizeLower(unit), 'Unit', 20);
       await withTransaction(async (client) => {
         const currentEntry = await client.query(
-          `SELECT fertilizer_id, quantity
+          `SELECT fertilizer_id, quantity, chunk_id
            FROM daily_fertilizer_entries
            WHERE id = $1 AND farm_id = $2
            FOR UPDATE`,
@@ -254,6 +258,7 @@ export const dailyEntryResolvers = {
         if (!currentEntry.rows[0]) {
           throw fail('Entry was not found for this farm.', 'NOT_FOUND');
         }
+        requireFarmChunkAccess(context, id, [chunk, Number(currentEntry.rows[0].chunk_id)]);
         const selectedChunk = await client.query(
           'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
           [chunk, id],
@@ -352,6 +357,17 @@ export const dailyEntryResolvers = {
       requireFarmSupervisorOrOwner(context, id);
       const entry = positiveId(entryId, 'Entry ID');
       await withTransaction(async (client) => {
+        const currentEntry = await client.query(
+          `SELECT chunk_id
+           FROM daily_fertilizer_entries
+           WHERE id = $1 AND farm_id = $2
+           FOR UPDATE`,
+          [entry, id],
+        );
+        if (!currentEntry.rows[0]) {
+          throw fail('Entry was not found for this farm.', 'NOT_FOUND');
+        }
+        requireFarmChunkAccess(context, id, [Number(currentEntry.rows[0].chunk_id)]);
         const godownMovement = await client.query(
           `SELECT id, item_id, quantity, unit_cost, chunk_id, movement_date
            FROM godown_stock_movements

@@ -29,6 +29,16 @@ describe('NotificationService', () => {
     expect(service.notifications()[0].message).toBe('Sign in before using this operation.');
   });
 
+  it('can turn off success notices without suppressing errors', () => {
+    const service = new NotificationService();
+    service.setSuccessNotificationsEnabled(false);
+
+    service.success('Saved.');
+    service.error('Request failed.');
+
+    expect(service.notifications().map((notification) => notification.type)).toEqual(['error']);
+  });
+
   it('dismisses all notifications on sign-out', () => {
     const service = new NotificationService();
     service.error('Request failed.');

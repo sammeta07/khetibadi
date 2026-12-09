@@ -195,6 +195,105 @@
   box-shadow: 0 2px 8px rgba(23, 58, 42, 0.04);
 }
 
+.team-invitations-card {
+  display: grid;
+  gap: 12px;
+}
+
+.team-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.invite-team-button {
+  min-height: 36px;
+  border: 1px solid #cfdacf;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #ffffff;
+  color: #1b5e20;
+  font-size: 0.75rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.team-invitation-list {
+  display: grid;
+  gap: 8px;
+}
+
+.team-invitation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid #dce5dc;
+  border-radius: 11px;
+  padding: 10px 11px;
+  background: #fbfdfb;
+
+  > div {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+
+  strong {
+    color: #173a2a;
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  span,
+  small {
+    color: #5c7064;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+.revoke-invitation-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  border: 1px solid #c5342b;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: #ffffff;
+  color: #b42318;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.team-empty {
+  padding: 10px 0;
+  color: #5c7064;
+  font-size: 0.78rem;
+}
+
+.active-supervisors {
+  display: grid;
+  gap: 7px;
+  border-top: 1px solid #edf2ed;
+  padding-top: 10px;
+
+  h4 {
+    margin: 0;
+    color: #173a2a;
+    font-size: 0.82rem;
+  }
+
+  > span {
+    display: block;
+    color: #34493b;
+    font-size: 0.78rem;
+
+    b {
+      color: #1b5e20;
+    }
+  }
+}
+
 .analytics-card-footer {
   display: flex;
   align-items: center;

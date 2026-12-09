@@ -102,6 +102,16 @@ export class App implements OnInit, OnDestroy {
     this.accountDetailsOpen = true;
   }
 
+  protected openActiveWorkspace(): void {
+    this.accountDetailsOpen = false;
+    const farm = this.authState.activeFarm();
+    if (!farm) {
+      void this.router.navigate(['/farms', 'my-farms']);
+      return;
+    }
+    void this.router.navigate(['/farms', farm.id, farm.role === 'Owner' ? 'reports' : 'entry']);
+  }
+
   protected get isFarmRoute(): boolean {
     return this.router.url.startsWith('/farms/');
   }

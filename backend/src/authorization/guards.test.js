@@ -7,6 +7,8 @@ import {
   requireFarmSupervisorOrOwner,
   requireFarmMember,
   requireFarmOwner,
+  getFarmChunkAccess,
+  requireFarmChunkAccess,
 } from './guards.js';
 
 const user = { id: 8, mobile: '+919876543210' };
@@ -68,5 +70,26 @@ test('farm managers are distinct from supervisors while all active members retai
     () => requireFarmMember(context, '14'),
     (error) => error.extensions.code === 'FORBIDDEN',
   );
+});
+
+test('supervisor chunk access is limited to assigned chunks while owners remain unrestricted', () => {
+  const context = {
+    user,
+    ownedFarmIds: new Set([11]),
+    supervisorFarmIds: new Set([12]),
+    farmChunkAccess: new Map([
+      [11, { enabled: false, chunkIds: new Set() }],
+      [12, { enabled: true, chunkIds: new Set([21, 22]) }],
+    ]),
+  };
+
+  assert.deepEqual([...getFarmChunkAccess(context, 12)], [21, 22]);
+  assert.equal(getFarmChunkAccess(context, 11), null);
+  assert.doesNotThrow(() => requireFarmChunkAccess(context, 12, [21, 22]));
+  assert.throws(
+    () => requireFarmChunkAccess(context, 12, [23]),
+    (error) => error.extensions.code === 'FORBIDDEN',
+  );
+  assert.doesNotThrow(() => requireFarmChunkAccess(context, 11, [23]));
 });
 //tets for vercile

@@ -10,7 +10,7 @@ test('initializeDatabase creates the base schema before compatibility and index 
     },
   });
 
-  assert.equal(statements.length, 3);
+  assert.equal(statements.length, 4);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS users/);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farms/);
   assert.match(statements[0], /CREATE TABLE IF NOT EXISTS farm_members/);
@@ -24,6 +24,10 @@ test('initializeDatabase creates the base schema before compatibility and index 
   assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_item_id INT/);
   assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_quantity NUMERIC\(12, 2\)/);
   assert.match(statements[2], /ADD COLUMN IF NOT EXISTS material_cost NUMERIC\(12, 2\)/);
+  assert.match(statements[3], /ADD COLUMN IF NOT EXISTS invitee_mobile VARCHAR\(20\)/);
+  assert.match(statements[3], /ADD COLUMN IF NOT EXISTS chunk_access_enabled BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(statements[3], /CREATE TABLE IF NOT EXISTS farm_invitation_chunks/);
+  assert.match(statements[3], /CREATE TABLE IF NOT EXISTS farm_member_chunks/);
   for (const table of [
     'harvest_batches',
     'dispatch_buyers',
