@@ -87,6 +87,11 @@ interface GodownDataResponse {
   godownPurchases: GodownPurchase[];
 }
 
+export interface GodownCategoryOption {
+  value: GodownCategory;
+  label: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GodownService {
   private readonly graphql = inject(GraphqlService);
@@ -101,6 +106,19 @@ export class GodownService {
       }
     `, { farmId });
     return result.godownItems ?? [];
+  }
+
+  async getCategories(farmId: string): Promise<GodownCategoryOption[]> {
+    const result = await this.graphql.request<{
+      godownCategories: GodownCategoryOption[];
+    }>(`
+      query($farmId: ID!) {
+        godownCategories(farmId: $farmId) {
+          value label
+        }
+      }
+    `, { farmId });
+    return result.godownCategories ?? [];
   }
 
   async getStockSummary(farmId: string): Promise<GodownStock[]> {

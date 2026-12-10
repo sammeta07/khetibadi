@@ -22,7 +22,13 @@ describe('DashboardComponent', () => {
       workerFarms: [],
       farmMemberships: [],
     };
-    const chunk = { id: '10', chunkCode: 'C1', is_active: true, isDisabled: false };
+    const chunk = {
+      id: '10',
+      chunkCode: 'C1',
+      is_active: true,
+      isDisabled: false,
+      canDisable: true,
+    };
     const dashboardService = {
       getDashboardData: vi.fn().mockResolvedValue({
         user,
@@ -35,6 +41,7 @@ describe('DashboardComponent', () => {
         workersCount: 0,
         godownStockValue: 0,
         chunks: [chunk],
+        effectiveActions: [],
       }),
     };
     const farmWorkspaceService = {
@@ -46,6 +53,7 @@ describe('DashboardComponent', () => {
       setUser: vi.fn(),
       setPendingInvitationCount: vi.fn(),
     };
+    const notifications = { success: vi.fn(), error: vi.fn() };
 
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
@@ -62,7 +70,7 @@ describe('DashboardComponent', () => {
             snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
           },
         },
-        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: NotificationService, useValue: notifications },
       ],
     });
     TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
@@ -88,6 +96,27 @@ describe('DashboardComponent', () => {
     expect(farmWorkspaceService.toggleChunkStatus).toHaveBeenCalledWith(chunk.id, true);
     expect(fixture.componentInstance.statsFor(farm.id)?.chunks[0].isDisabled).toBe(true);
     expect(fixture.componentInstance.statsFor(farm.id)?.chunksCount).toBe(1);
+
+    const lockedChunk = { ...chunk, canDisable: false };
+    fixture.componentInstance.farmStats.set({
+      [farm.id]: {
+        chunksCount: 1,
+        activeSupervisorCount: 0,
+        workersCount: 0,
+        godownStockValue: 0,
+        chunks: [lockedChunk],
+        effectiveActions: [],
+      },
+    });
+    await fixture.componentInstance.toggleFarmCardChunk(
+      farm,
+      lockedChunk,
+      { stopPropagation } as unknown as Event,
+    );
+
+    expect(farmWorkspaceService.toggleChunkStatus).toHaveBeenCalledOnce();
+    expect(notifications.error).toHaveBeenCalledWith('Active records exist — cannot disable');
+    expect(fixture.componentInstance.statsFor(farm.id)?.chunks[0].isDisabled).toBe(false);
   });
 
   it('refreshes farm card chunks and count after adding chunks', async () => {
@@ -102,19 +131,33 @@ describe('DashboardComponent', () => {
       workerFarms: [],
       farmMemberships: [],
     };
-    const existingChunk = { id: '10', chunkCode: 'C1', is_active: true, isDisabled: false };
-    const addedChunk = { id: '11', chunkCode: 'C2', is_active: true, isDisabled: true };
+    const existingChunk = {
+      id: '10',
+      chunkCode: 'C1',
+      is_active: true,
+      isDisabled: false,
+      canDisable: true,
+    };
+    const addedChunk = {
+      id: '11',
+      chunkCode: 'C2',
+      is_active: true,
+      isDisabled: true,
+      canDisable: true,
+    };
     const currentStats = {
       chunksCount: 1,
       activeSupervisorCount: 1,
       workersCount: 0,
       godownStockValue: 0,
       chunks: [existingChunk],
+      effectiveActions: [],
     };
     const refreshedStats = {
       ...currentStats,
       chunksCount: 2,
       chunks: [existingChunk, addedChunk],
+      effectiveActions: [],
     };
     const dashboardService = {
       getDashboardData: vi.fn().mockResolvedValue({

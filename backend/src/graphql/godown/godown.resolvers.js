@@ -14,6 +14,12 @@ const units = new Set([
   'bag', 'tray', 'bottle', 'litre', 'ml', 'gram', 'pair', 'crate', 'box', 'Other',
 ]);
 const paymentStatuses = new Set(['PAID', 'PENDING']);
+const categoryLabels = {
+  FERTILIZER_PESTICIDE: 'Fertilizers & Pesticides',
+  FIELD_SUPPLY: 'Field Supplies',
+  PACKAGING: 'Packaging',
+  OTHER: 'Other',
+};
 const moneyOrQuantity = (value, label, { allowZero = false } = {}) => {
   const number = Number(value);
   if (
@@ -107,6 +113,40 @@ async function loadPurchase(client, farmId, purchaseId) {
 
 export const godownResolvers = {
   Query: {
+    godownCategories: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const result = await pool.query(
+        `WITH category_values AS (
+           SELECT action.code AS value, action.label
+           FROM chunk_actions assigned
+           JOIN plots plot ON plot.id = assigned.chunk_id
+           JOIN chunk_actions_master action ON action.id = assigned.action_id
+           WHERE plot.farm_id = $1 AND action.is_active = TRUE
+
+           UNION ALL
+
+           SELECT item.category AS value, NULL::text AS label
+           FROM godown_items item
+           WHERE item.farm_id = $1
+
+           UNION ALL
+
+           SELECT 'OTHER' AS value, NULL::text AS label
+         )
+         SELECT value, MAX(label) AS label
+         FROM category_values
+         GROUP BY value
+         ORDER BY value`,
+        [id],
+      );
+      return result.rows.map((category) => ({
+        value: category.value,
+        label: category.label ?? categoryLabels[category.value] ??
+          category.value.charAt(0) + category.value.slice(1).toLowerCase().replaceAll('_', ' '),
+      }));
+    },
+
     godownItems: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);

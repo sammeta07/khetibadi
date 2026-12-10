@@ -92,23 +92,29 @@ test('setupFarmMasters rejects a chunk code that already exists', async () => {
 });
 
 test('toggleChunkStatus allows owners and supervisors and returns the updated state', async () => {
-  const originalQuery = pool.query;
+  const originalConnect = pool.connect;
   const calls = [];
-  pool.query = async (sql, values) => {
-    calls.push({ sql, values });
-    if (sql.startsWith('SELECT farm_id')) {
-      return { rows: [{ farm_id: farmId }] };
-    }
-    return {
-      rows: [{
-        id: chunkId,
-        farm_id: farmId,
-        chunk_code: 'C1',
-        is_active: true,
-        isDisabled: values[1],
-      }],
-    };
-  };
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT plot.farm_id')) {
+        return { rows: [{ farm_id: farmId, canDisable: true }] };
+      }
+      if (sql.startsWith('UPDATE plots')) {
+        return {
+          rows: [{
+            id: chunkId,
+            farm_id: farmId,
+            chunk_code: 'C1',
+            is_active: true,
+            isDisabled: values[1],
+          }],
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
 
   try {
     for (const context of [ownerContext, supervisorContext]) {
@@ -118,26 +124,33 @@ test('toggleChunkStatus allows owners and supervisors and returns the updated st
         context,
       );
       assert.equal(chunk.isDisabled, true);
+      assert.equal(chunk.canDisable, true);
     }
-    assert.equal(calls.length, 4);
-    assert.deepEqual(calls[1].values, [chunkId, true]);
-    assert.match(calls[1].sql, /SET is_disabled = \$2/);
-    assert.match(calls[1].sql, /AS "isDisabled"/);
+    const updates = calls.filter(({ sql }) => sql.startsWith('UPDATE plots'));
+    assert.equal(updates.length, 2);
+    assert.deepEqual(updates[0].values, [chunkId, true]);
+    assert.match(updates[0].sql, /SET is_disabled = \$2/);
+    assert.match(updates[0].sql, /AS "isDisabled"/);
   } finally {
-    pool.query = originalQuery;
+    pool.connect = originalConnect;
   }
 });
 
 test('toggleChunkStatus rejects members without owner or supervisor access', async () => {
-  const originalQuery = pool.query;
+  const originalConnect = pool.connect;
   let updateCalled = false;
-  pool.query = async (sql) => {
-    if (sql.startsWith('SELECT farm_id')) {
-      return { rows: [{ farm_id: farmId }] };
-    }
-    updateCalled = true;
-    return { rows: [] };
-  };
+  pool.connect = async () => ({
+    query: async (sql) => {
+      if (sql.startsWith('SELECT plot.farm_id')) {
+        return { rows: [{ farm_id: farmId, canDisable: true }] };
+      }
+      if (sql.startsWith('UPDATE plots')) {
+        updateCalled = true;
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
 
   try {
     await assert.rejects(
@@ -154,6 +167,104 @@ test('toggleChunkStatus rejects members without owner or supervisor access', asy
     );
     assert.equal(updateCalled, false);
   } finally {
-    pool.query = originalQuery;
+    pool.connect = originalConnect;
+  }
+});
+
+test('chunk status mutations reject disabling chunks with recorded actions', async () => {
+  const originalConnect = pool.connect;
+  let updateCalled = false;
+  pool.connect = async () => ({
+    query: async (sql) => {
+      if (sql.startsWith('SELECT plot.farm_id')) {
+        return { rows: [{ farm_id: farmId, canDisable: false }] };
+      }
+      if (sql.startsWith('UPDATE plots')) {
+        updateCalled = true;
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plotsResolvers.Mutation.toggleChunkStatus(
+        null,
+        { chunkId: String(chunkId), isDisabled: true },
+        ownerContext,
+      ),
+      (error) =>
+        error.extensions.code === 'BAD_USER_INPUT' &&
+        error.message === 'Cannot disable chunk because actions have already been recorded on it.',
+    );
+    await assert.rejects(
+      plotsResolvers.Mutation.setChunkActive(
+        null,
+        { farmId: String(farmId), chunkId: String(chunkId), isActive: false },
+        supervisorContext,
+      ),
+      (error) =>
+        error.extensions.code === 'BAD_USER_INPUT' &&
+        error.message === 'Cannot disable chunk because actions have already been recorded on it.',
+    );
+    assert.equal(updateCalled, false);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('syncFarmChunkActions removes only unselected actions without history', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT code')) {
+        return { rows: [{ code: 'PLANTATION' }, { code: 'IRRIGATION' }] };
+      }
+      if (sql.startsWith('SELECT id, code')) {
+        return { rows: [{ id: 1, code: 'PLANTATION' }, { id: 2, code: 'IRRIGATION' }] };
+      }
+      if (sql.startsWith('SELECT id, is_active')) {
+        return {
+          rows: [
+            { id: 31, is_active: true, is_disabled: false },
+            { id: 32, is_active: true, is_disabled: false },
+          ],
+        };
+      }
+      if (sql.startsWith('SELECT DISTINCT action.id')) {
+        return {
+          rows: [{
+            id: 1,
+            code: 'PLANTATION',
+            label: 'Plantation',
+            sortOrder: 1,
+            isActive: true,
+          }],
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+
+  try {
+    const actions = await plotsResolvers.Mutation.syncFarmChunkActions(
+      null,
+      { farmId: String(farmId), actionCodes: ['PLANTATION'] },
+      ownerContext,
+    );
+    assert.deepEqual(actions.map((action) => action.code), ['PLANTATION']);
+    const deletion = calls.find(({ sql }) => sql.startsWith('DELETE FROM chunk_actions assigned'));
+    assert.deepEqual(deletion.values, [farmId, ['IRRIGATION']]);
+    assert.match(deletion.sql, /NOT EXISTS/);
+    assert.match(deletion.sql, /entry\.action_code = action\.code/);
+    assert.match(deletion.sql, /chunk_plantations/);
+    const assignment = calls.find(({ sql }) => sql.startsWith('INSERT INTO chunk_actions'));
+    assert.deepEqual(assignment.values, [[31, 32], ['PLANTATION']]);
+  } finally {
+    pool.connect = originalConnect;
   }
 });

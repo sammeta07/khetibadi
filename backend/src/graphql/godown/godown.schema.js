@@ -77,6 +77,11 @@ export const godownTypeDefs = `
     createdAt: String!
   }
 
+  type GodownCategoryOption {
+    value: String!
+    label: String!
+  }
+
   input CreateGodownItemInput {
     name: String!
     category: String!
@@ -116,6 +121,7 @@ export const godownTypeDefs = `
     godownChunkInputCosts(farmId: ID!): [GodownChunkInputCost!]!
     godownPurchases(farmId: ID!): [GodownPurchase!]!
     godownMovements(farmId: ID!, itemId: ID): [GodownMovement!]!
+    godownCategories(farmId: ID!): [GodownCategoryOption!]!
   }
 
   extend type Mutation {

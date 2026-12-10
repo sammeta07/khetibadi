@@ -10,7 +10,7 @@ import { positiveId, requiredText } from '../../shared/validation.js';
 import { normalizeLower, normalizeText } from '../../../utils/sanitize.js';
 import { insertFarmFertilizers } from './fertilizers.resolvers.js';
 
-async function selectedActionCodes(client, actionCodes) {
+async function selectedActionCodes(client, actionCodes, { allowEmpty = false } = {}) {
   const activeActions = await client.query(
     `SELECT code
      FROM chunk_actions_master
@@ -28,7 +28,7 @@ async function selectedActionCodes(client, actionCodes) {
   const selectedCodes = [...new Set(actionCodes.map((code) =>
     requiredText(normalizeLower(code).toUpperCase(), 'Chunk action code', 40),
   ))];
-  if (selectedCodes.length === 0) {
+  if (selectedCodes.length === 0 && !allowEmpty) {
     throw fail('Select at least one action for each chunk.');
   }
   const unknownCode = selectedCodes.find((code) => !activeCodes.includes(code));
@@ -51,6 +51,48 @@ async function assignChunkActions(client, chunkIds, actionCodes) {
      ON CONFLICT (chunk_id, action_id) DO NOTHING`,
     [chunkIds, actionCodes],
   );
+}
+
+async function loadEffectiveFarmActions(client, farmId) {
+  const result = await client.query(
+    `SELECT DISTINCT action.id, action.code, action.label,
+            action.sort_order AS "sortOrder", action.is_active AS "isActive"
+     FROM chunk_actions assigned
+     JOIN chunk_actions_master action ON action.id = assigned.action_id
+     JOIN plots plot ON plot.id = assigned.chunk_id
+     WHERE plot.farm_id = $1 AND action.is_active = TRUE
+     ORDER BY action.sort_order, action.id`,
+    [farmId],
+  );
+  return result.rows;
+}
+
+async function lockChunkStatus(client, chunkId) {
+  const result = await client.query(
+    `SELECT plot.farm_id, NOT EXISTS (
+       SELECT 1
+       FROM chunk_action_entries entry
+       WHERE entry.chunk_id = plot.id
+     ) AND NOT EXISTS (
+       SELECT 1
+       FROM chunk_plantations plantation
+       WHERE plantation.chunk_id = plot.id
+     ) AS "canDisable"
+     FROM plots plot
+     WHERE plot.id = $1
+     FOR UPDATE`,
+    [chunkId],
+  );
+  if (!result.rows[0]) {
+    throw fail('Chunk was not found.', 'NOT_FOUND');
+  }
+  return result.rows[0];
+}
+
+function rejectRecordedActionsWhenDisabling(canDisable, isDisabled) {
+  if (isDisabled && !canDisable) {
+    throw fail('Cannot disable chunk because actions have already been recorded on it.');
+  }
 }
 
 export const plotsResolvers = {
@@ -156,7 +198,8 @@ export const plotsResolvers = {
            DO UPDATE SET is_active = TRUE, area_size = EXCLUDED.area_size,
                          notes = EXCLUDED.notes
            RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
-                     notes, created_by, is_active, is_disabled AS "isDisabled"`,
+                      notes, created_by, is_active, is_disabled AS "isDisabled",
+                      TRUE AS "canDisable"`,
           [id, code, areaSize ?? null, normalizedNotes, user.id],
         );
         const chunk = result.rows[0];
@@ -175,44 +218,106 @@ export const plotsResolvers = {
       });
     },
 
+    syncFarmChunkActions: async (_, { farmId, actionCodes }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      return withTransaction(async (client) => {
+        const selectedCodes = await selectedActionCodes(client, actionCodes, {
+          allowEmpty: true,
+        });
+        const activeActions = await client.query(
+          `SELECT id, code
+           FROM chunk_actions_master
+           WHERE is_active = TRUE`,
+        );
+        const unselectedCodes = activeActions.rows
+          .map((action) => action.code)
+          .filter((code) => !selectedCodes.includes(code));
+
+        const farmChunks = await client.query(
+          `SELECT id, is_active, is_disabled
+           FROM plots
+           WHERE farm_id = $1
+           FOR UPDATE`,
+          [id],
+        );
+
+        await client.query(
+          `DELETE FROM chunk_actions assigned
+           USING plots plot, chunk_actions_master action
+           WHERE assigned.chunk_id = plot.id
+             AND assigned.action_id = action.id
+             AND plot.farm_id = $1
+             AND action.code = ANY($2::text[])
+             AND NOT EXISTS (
+               SELECT 1
+               FROM chunk_action_entries entry
+               WHERE entry.chunk_id = assigned.chunk_id
+                 AND entry.action_code = action.code
+             )
+             AND NOT (
+               action.code = 'PLANTATION'
+               AND EXISTS (
+                 SELECT 1
+                 FROM chunk_plantations plantation
+                 WHERE plantation.chunk_id = assigned.chunk_id
+               )
+             )`,
+          [id, unselectedCodes],
+        );
+
+        await assignChunkActions(
+          client,
+          farmChunks.rows
+            .filter((chunk) => chunk.is_active && !chunk.is_disabled)
+            .map((chunk) => chunk.id),
+          selectedCodes,
+        );
+        return loadEffectiveFarmActions(client, id);
+      });
+    },
+
     toggleChunkStatus: async (_, { chunkId, isDisabled }, context) => {
       const id = positiveId(chunkId, 'Chunk ID');
       requireAuth(context);
-      const chunk = await pool.query(
-        'SELECT farm_id FROM plots WHERE id = $1',
-        [id],
-      );
-      if (!chunk.rows[0]) {
-        throw fail('Chunk was not found.', 'NOT_FOUND');
-      }
-
-      requireFarmSupervisorOrOwner(context, chunk.rows[0].farm_id);
-      const updated = await pool.query(
-        `UPDATE plots
-         SET is_disabled = $2
-         WHERE id = $1
-         RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
-                   notes, created_by, is_active, is_disabled AS "isDisabled"`,
-        [id, isDisabled],
-      );
-      if (!updated.rows[0]) {
-        throw fail('Chunk was not found.', 'NOT_FOUND');
-      }
-      return updated.rows[0];
+      return withTransaction(async (client) => {
+        const chunk = await lockChunkStatus(client, id);
+        requireFarmSupervisorOrOwner(context, chunk.farm_id);
+        rejectRecordedActionsWhenDisabling(chunk.canDisable, isDisabled);
+        const updated = await client.query(
+          `UPDATE plots
+           SET is_disabled = $2
+           WHERE id = $1
+           RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
+                     notes, created_by, is_active, is_disabled AS "isDisabled"`,
+          [id, isDisabled],
+        );
+        if (!updated.rows[0]) {
+          throw fail('Chunk was not found.', 'NOT_FOUND');
+        }
+        return { ...updated.rows[0], canDisable: chunk.canDisable };
+      });
     },
 
     setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const chunk = positiveId(chunkId, 'Chunk ID');
       requireFarmSupervisor(context, id);
-      const result = await pool.query(
-        'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
-        [id, chunk, isActive],
-      );
-      if (result.rowCount === 0) {
-        throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
-      }
-      return true;
+      return withTransaction(async (client) => {
+        const lockedChunk = await lockChunkStatus(client, chunk);
+        if (lockedChunk.farm_id !== id) {
+          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
+        }
+        rejectRecordedActionsWhenDisabling(lockedChunk.canDisable, !isActive);
+        const result = await client.query(
+          'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
+          [id, chunk, isActive],
+        );
+        if (result.rowCount === 0) {
+          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
+        }
+        return true;
+      });
     },
   },
 };

@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { AppUser, Farm, FarmInvitation } from '../../shared/models/domain.models';
+import {
+  AppUser,
+  ChunkAction,
+  Farm,
+  FarmInvitation,
+} from '../../shared/models/domain.models';
 import { RegisterFarmInput } from '../farm-setup/farm-setup.models';
 
 interface DashboardData {
@@ -82,17 +87,20 @@ export class DashboardService {
       activeSupervisorCount: number;
       workersCount: number;
       godownStockValue: number;
-      chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean }>;
+      chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
+      effectiveActions: ChunkAction[];
     }) => void,
   ): Promise<{
     chunksCount: number;
     activeSupervisorCount: number;
     workersCount: number;
     godownStockValue: number;
-    chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean }>;
+    chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
+    effectiveActions: ChunkAction[];
   }> {
     const toStats = (masterData: {
-      chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean }>;
+      chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
+      effectiveActions: ChunkAction[];
       members: Array<{ role: string; is_active: boolean }>;
       workers: Array<{ id: string }>;
       stock: Array<{ stockValue: number }>;
@@ -108,11 +116,14 @@ export class DashboardService {
         chunkCode: chunk.chunk_code,
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
+        canDisable: chunk.canDisable,
       })),
+      effectiveActions: masterData.effectiveActions ?? [],
     });
     const result = await this.graphql.request<{
       getFarmMasterData: {
-        chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean }>;
+        chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
+        effectiveActions: ChunkAction[];
         members: Array<{ role: string; is_active: boolean }>;
       };
       farmWorkers: Array<{ id: string }>;
@@ -120,7 +131,8 @@ export class DashboardService {
     }>(`
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
-          chunks { id chunk_code is_active isDisabled }
+          chunks { id chunk_code is_active isDisabled canDisable }
+          effectiveActions { id code label sortOrder isActive }
           members { role is_active }
         }
         farmWorkers(farmId: $farmId) { id }

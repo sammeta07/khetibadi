@@ -230,7 +230,8 @@ export const chunkActionResolvers = {
            JOIN chunk_actions_master action ON action.id = assigned.action_id
            WHERE plot.id = $1 AND plot.farm_id = $2
              AND plot.is_active = TRUE AND plot.is_disabled = FALSE
-             AND action.code = $3 AND action.is_active = TRUE`,
+             AND action.code = $3 AND action.is_active = TRUE
+           FOR UPDATE OF plot`,
           [values.chunkId, values.farmId, values.actionCode],
         );
         if (!chunkResult.rows[0]) {

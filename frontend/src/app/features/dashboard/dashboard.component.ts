@@ -18,6 +18,7 @@ export interface FarmCardStats {
   workersCount: number;
   godownStockValue: number;
   chunks: FarmCardChunk[];
+  effectiveActions?: ChunkAction[];
 }
 
 export interface FarmCardChunk {
@@ -25,6 +26,7 @@ export interface FarmCardChunk {
   chunkCode: string;
   is_active: boolean;
   isDisabled: boolean;
+  canDisable: boolean;
 }
 
 @Component({
@@ -65,6 +67,7 @@ export class FarmsHubComponent implements OnInit {
   public sentInvitationActionId: string | null = null;
   public readonly chunkCodesByFarm = signal<Record<string, string>>({});
   public readonly addingChunksFarmIds = signal<ReadonlySet<string>>(new Set());
+  public readonly syncingChunkActionFarmIds = signal<ReadonlySet<string>>(new Set());
   public readonly changingFarmCardChunkKeys = signal<ReadonlySet<string>>(new Set());
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
@@ -193,6 +196,10 @@ export class FarmsHubComponent implements OnInit {
     }
 
     const nextIsDisabled = !existingChunk.isDisabled;
+    if (nextIsDisabled && !existingChunk.canDisable) {
+      this.notifications.error('Active records exist — cannot disable');
+      return;
+    }
     this.changingFarmCardChunkKeys.update((keys) => new Set(keys).add(key));
     this.updateFarmCardChunkStatus(farmId, chunk.id, nextIsDisabled);
     try {
@@ -321,11 +328,19 @@ export class FarmsHubComponent implements OnInit {
   public selectedChunkActionCodesForFarm(farmId: string): string[] {
     const activeCodes = new Set<string>(this.chunkActions().map((action) => action.code));
     const selectedCodes = this.chunkActionCodesByFarm()[farmId] ??
-      [...activeCodes];
+      (this.farmStats()[farmId]?.effectiveActions ?? []).map((action) => action.code);
     return selectedCodes.filter((code) => activeCodes.has(code));
   }
 
-  public toggleChunkActionForFarm(farmId: string, code: string, checked: boolean): void {
+  public async toggleChunkActionForFarm(
+    farmId: string,
+    code: string,
+    checked: boolean,
+  ): Promise<void> {
+    if (this.syncingChunkActionFarmIds().has(farmId)) {
+      return;
+    }
+    const previousCodes = this.selectedChunkActionCodesForFarm(farmId);
     const selectedCodes = new Set(this.selectedChunkActionCodesForFarm(farmId));
     if (checked) {
       selectedCodes.add(code);
@@ -336,17 +351,88 @@ export class FarmsHubComponent implements OnInit {
       ...codesByFarm,
       [farmId]: [...selectedCodes],
     }));
+    this.syncingChunkActionFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
+    try {
+      const effectiveActions = await this.farmWorkspaceService.syncFarmChunkActions(
+        farmId,
+        [...selectedCodes],
+      );
+      this.chunkActionCodesByFarm.update((codesByFarm) => ({
+        ...codesByFarm,
+        [farmId]: effectiveActions.map((action) => action.code),
+      }));
+      this.farmStats.update((stats) => {
+        const current = stats[farmId];
+        return current
+          ? { ...stats, [farmId]: { ...current, effectiveActions } }
+          : stats;
+      });
+    } catch (error) {
+      this.chunkActionCodesByFarm.update((codesByFarm) => ({
+        ...codesByFarm,
+        [farmId]: previousCodes,
+      }));
+      this.notifications.error(
+        error instanceof Error ? error.message : 'Could not update farm actions.',
+      );
+    } finally {
+      this.syncingChunkActionFarmIds.update((farmIds) => {
+        const remaining = new Set(farmIds);
+        remaining.delete(farmId);
+        return remaining;
+      });
+    }
   }
 
-  public selectAllChunkActionsForFarm(farmId: string): void {
+  public async selectAllChunkActionsForFarm(farmId: string): Promise<void> {
+    if (this.syncingChunkActionFarmIds().has(farmId)) {
+      return;
+    }
+    const previousCodes = this.selectedChunkActionCodesForFarm(farmId);
+    const actionCodes = this.chunkActions().map((action) => action.code);
     this.chunkActionCodesByFarm.update((codesByFarm) => ({
       ...codesByFarm,
-      [farmId]: this.chunkActions().map((action) => action.code),
+      [farmId]: actionCodes,
     }));
+    this.syncingChunkActionFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
+    try {
+      const effectiveActions = await this.farmWorkspaceService.syncFarmChunkActions(
+        farmId,
+        actionCodes,
+      );
+      this.chunkActionCodesByFarm.update((codesByFarm) => ({
+        ...codesByFarm,
+        [farmId]: effectiveActions.map((action) => action.code),
+      }));
+      this.farmStats.update((stats) => {
+        const current = stats[farmId];
+        return current
+          ? { ...stats, [farmId]: { ...current, effectiveActions } }
+          : stats;
+      });
+    } catch (error) {
+      this.chunkActionCodesByFarm.update((codesByFarm) => ({
+        ...codesByFarm,
+        [farmId]: previousCodes,
+      }));
+      this.notifications.error(
+        error instanceof Error ? error.message : 'Could not update farm actions.',
+      );
+    } finally {
+      this.syncingChunkActionFarmIds.update((farmIds) => {
+        const remaining = new Set(farmIds);
+        remaining.delete(farmId);
+        return remaining;
+      });
+    }
   }
 
   public isAddingChunksToFarm(farmId: string): boolean {
     return this.addingChunksFarmIds().has(farmId);
+  }
+
+  public isSyncingChunkActionsForFarm(farmId: string): boolean {
+    return this.syncingChunkActionFarmIds().has(farmId);
   }
 
   public async addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {

@@ -21,10 +21,19 @@ export const farmListResolvers = {
         throw fail('Farm was not found.', 'NOT_FOUND');
       }
 
-      const [chunks, fertilizers, members] = await Promise.all([
+      const [chunks, fertilizers, members, effectiveActions] = await Promise.all([
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
                   notes, created_by, is_active, is_disabled AS "isDisabled",
+                  NOT EXISTS (
+                    SELECT 1
+                    FROM chunk_action_entries entry
+                    WHERE entry.chunk_id = plots.id
+                  ) AND NOT EXISTS (
+                    SELECT 1
+                    FROM chunk_plantations plantation
+                    WHERE plantation.chunk_id = plots.id
+                  ) AS "canDisable",
                   COALESCE((
                     SELECT json_agg(
                       json_build_object(
@@ -56,10 +65,21 @@ export const farmListResolvers = {
                     u.name, u.id`,
           [id],
         ),
+        pool.query(
+          `SELECT DISTINCT action.id, action.code, action.label,
+                  action.sort_order AS "sortOrder", action.is_active AS "isActive"
+           FROM chunk_actions assigned
+           JOIN chunk_actions_master action ON action.id = assigned.action_id
+           JOIN plots plot ON plot.id = assigned.chunk_id
+           WHERE plot.farm_id = $1 AND action.is_active = TRUE
+           ORDER BY action.sort_order, action.id`,
+          [id],
+        ),
       ]);
       return {
         farm,
         chunks: Array.isArray(chunks.rows) ? chunks.rows : [],
+        effectiveActions: Array.isArray(effectiveActions.rows) ? effectiveActions.rows : [],
         fertilizers: Array.isArray(fertilizers) ? fertilizers : [],
         members: Array.isArray(members.rows) ? members.rows : [],
       };

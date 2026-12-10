@@ -172,7 +172,8 @@ export const plantationResolvers = {
       const plantationId = await withTransaction(async (client) => {
         const chunk = await client.query(
           `SELECT id FROM plots
-           WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
+           WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE
+           FOR UPDATE`,
           [values.chunkId, id],
         );
         if (!chunk.rows[0]) throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');

@@ -127,20 +127,24 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.selectedChunkActionCodesForFarm(farmId);
   }
 
-  protected toggleChunkActionForFarm(farmId: string, code: string, event: Event): void {
-    this.hub.toggleChunkActionForFarm(
+  protected toggleChunkActionForFarm(farmId: string, code: string, event: Event): Promise<void> {
+    return this.hub.toggleChunkActionForFarm(
       farmId,
       code,
       (event.target as HTMLInputElement).checked,
     );
   }
 
-  protected selectAllChunkActionsForFarm(farmId: string): void {
-    this.hub.selectAllChunkActionsForFarm(farmId);
+  protected selectAllChunkActionsForFarm(farmId: string): Promise<void> {
+    return this.hub.selectAllChunkActionsForFarm(farmId);
   }
 
   protected isAddingChunksToFarm(farmId: string): boolean {
     return this.hub.isAddingChunksToFarm(farmId);
+  }
+
+  protected isSyncingChunkActionsForFarm(farmId: string): boolean {
+    return this.hub.isSyncingChunkActionsForFarm(farmId);
   }
 
   protected addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {

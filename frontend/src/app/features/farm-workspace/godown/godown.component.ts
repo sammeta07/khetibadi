@@ -5,9 +5,9 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
-import { ChunkActionsService } from '../chunk-actions.service';
 import {
   GodownCategory,
+  GodownCategoryOption,
   GodownItem,
   GodownPurchase,
   GodownService,
@@ -15,11 +15,6 @@ import {
 } from './godown.service';
 
 type GodownTab = 'stock' | 'purchases' | 'items';
-interface GodownCategoryOption {
-  value: GodownCategory;
-  label: string;
-}
-
 interface GodownStockGroup {
   category: GodownCategory;
   label: string;
@@ -81,7 +76,6 @@ const FALLBACK_UNIT_OPTIONS = UNIT_OPTIONS_BY_CATEGORY.OTHER ?? ['kg'];
 export class GodownComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(GodownService);
-  private readonly chunkActionsService = inject(ChunkActionsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly farmId = signal('');
@@ -320,7 +314,7 @@ export class GodownComponent implements OnInit {
   }
 
   get activeItemGroups(): GodownItemGroup[] {
-    return this.groupItemsByCategory(this.activeItems);
+    return this.groupItemsByCategory(this.activeItems, true);
   }
 
   get inactiveItemGroups(): GodownItemGroup[] {
@@ -338,8 +332,17 @@ export class GodownComponent implements OnInit {
     return [...this.activeItems, ...this.inactiveItems];
   }
 
-  private groupItemsByCategory(items: GodownItem[]): GodownItemGroup[] {
+  private groupItemsByCategory(items: GodownItem[], includeEmpty = false): GodownItemGroup[] {
     const groups = new Map<GodownCategory, GodownItemGroup>();
+    if (includeEmpty) {
+      for (const category of this.categories()) {
+        groups.set(category.value, {
+          category: category.value,
+          label: category.label,
+          items: [],
+        });
+      }
+    }
     for (const item of [...items].sort((a, b) =>
       this.itemLabel(a).localeCompare(this.itemLabel(b), undefined, {
         sensitivity: 'base',
@@ -624,20 +627,13 @@ export class GodownComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [data, actions] = await Promise.all([
+      const [data, categories] = await Promise.all([
         this.service.load(this.farmId()),
-        this.chunkActionsService.getActive(),
+        this.service.getCategories(this.farmId()),
       ]);
-      const categories: GodownCategoryOption[] = [
-        ...actions.map((action) => ({
-          value: action.code,
-          label: action.label,
-        })),
-        { value: 'OTHER', label: 'Other' },
-      ];
       this.categories.set(categories);
       if (!categories.some((category) => category.value === this.itemForm.category)) {
-        const category = actions[0]?.code ?? 'OTHER';
+        const category = categories.find((option) => option.value !== 'OTHER')?.value ?? 'OTHER';
         this.itemForm.category = category;
         this.itemForm.unit =
           (UNIT_OPTIONS_BY_CATEGORY[category] ?? FALLBACK_UNIT_OPTIONS)[0] ?? 'kg';

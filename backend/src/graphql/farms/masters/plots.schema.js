@@ -16,6 +16,7 @@ export const plotsTypeDefs = `
     created_by: ID
     is_active: Boolean!
     isDisabled: Boolean!
+    canDisable: Boolean!
     actions: [ChunkAction!]!
   }
 
@@ -37,6 +38,7 @@ export const plotsTypeDefs = `
       notes: String
       actionCodes: [String!]
     ): Chunk!
+    syncFarmChunkActions(farmId: ID!, actionCodes: [String!]!): [ChunkAction!]!
     toggleChunkStatus(chunkId: ID!, isDisabled: Boolean!): Chunk!
     setChunkActive(farmId: ID!, chunkId: ID!, isActive: Boolean!): Boolean!
   }

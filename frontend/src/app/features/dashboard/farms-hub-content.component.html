@@ -89,15 +89,50 @@
                     type="button"
                     [class.active]="!chunk.isDisabled"
                     [class.inactive]="chunk.isDisabled"
+                    [class.locked]="!chunk.isDisabled && !chunk.canDisable"
                     [disabled]="isFarmCardChunkChanging(farm.id, chunk.id)"
                     [attr.aria-pressed]="!chunk.isDisabled"
-                    [attr.aria-label]="(chunk.chunkCode | titlecase) + (chunk.isDisabled ? ' inactive' : ' active')"
-                    [title]="chunk.isDisabled ? 'Activate ' + (chunk.chunkCode | titlecase) : 'Deactivate ' + (chunk.chunkCode | titlecase)"
+                    [attr.aria-disabled]="!chunk.isDisabled && !chunk.canDisable"
+                    [attr.aria-label]="(chunk.chunkCode | titlecase) + (chunk.isDisabled ? ' inactive' : ' active') + (!chunk.isDisabled && !chunk.canDisable ? '. Active records exist — cannot disable' : '')"
+                    [title]="chunk.isDisabled ? 'Activate ' + (chunk.chunkCode | titlecase) : (!chunk.canDisable ? 'Active records exist — cannot disable' : 'Deactivate ' + (chunk.chunkCode | titlecase))"
                     (click)="toggleFarmCardChunk(farm, chunk, $event)"
                   >
                     {{ chunk.chunkCode | titlecase }}
                   </button>
                 }
+              </div>
+            }
+
+            @if (isFarmOwner(farm)) {
+              <div
+                class="farm-chunk-action-panel"
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+              >
+                <div class="farm-chunk-action-heading">
+                  <span>Chunk Actions ({{ selectedChunkActionCodesForFarm(farm.id).length }} selected)</span>
+                  <button
+                    class="farm-chunk-action-select-all"
+                    type="button"
+                    [disabled]="isSyncingChunkActionsForFarm(farm.id)"
+                    (click)="selectAllChunkActionsForFarm(farm.id)"
+                  >Select all</button>
+                </div>
+                <div class="farm-chunk-action-options">
+                  @for (action of chunkActions(); track action.id) {
+                    <label class="farm-chunk-action-option" [for]="'owner-chunk-action-' + farm.id + '-' + action.code">
+                      <input
+                        type="checkbox"
+                        [id]="'owner-chunk-action-' + farm.id + '-' + action.code"
+                        [checked]="selectedChunkActionCodesForFarm(farm.id).includes(action.code)"
+                        [disabled]="isSyncingChunkActionsForFarm(farm.id)"
+                        [attr.aria-label]="action.label + ' action for ' + farm.farm_name"
+                        (change)="toggleChunkActionForFarm(farm.id, action.code, $event)"
+                      />
+                      <span>{{ action.label }}</span>
+                    </label>
+                  }
+                </div>
               </div>
             }
 
@@ -147,6 +182,7 @@
                       <button
                         class="farm-chunk-action-select-all"
                         type="button"
+                        [disabled]="isSyncingChunkActionsForFarm(farm.id)"
                         (click)="selectAllChunkActionsForFarm(farm.id)"
                       >Select all</button>
                     </div>
@@ -157,6 +193,7 @@
                             type="checkbox"
                             [id]="'chunk-action-' + farm.id + '-' + action.code"
                             [checked]="selectedChunkActionCodesForFarm(farm.id).includes(action.code)"
+                            [disabled]="isSyncingChunkActionsForFarm(farm.id)"
                             [attr.aria-label]="action.label + ' action for ' + farm.farm_name"
                             (change)="toggleChunkActionForFarm(farm.id, action.code, $event)"
                           />

@@ -53,6 +53,7 @@ export interface Plot {
   area_size?: number | null;
   is_active: boolean;
   isDisabled: boolean;
+  canDisable?: boolean;
   actions?: ChunkAction[];
 }
 

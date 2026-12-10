@@ -1,6 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { ChunkActionCode, Farm, Fertilizer, Plot } from '../../shared/models/domain.models';
+import {
+  ChunkAction,
+  ChunkActionCode,
+  Farm,
+  Fertilizer,
+  Plot,
+} from '../../shared/models/domain.models';
 
 export interface ChunkPlantation {
   id: string;
@@ -143,7 +149,7 @@ export class FarmWorkspaceService {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
           chunks {
-            id farm_id chunk_code area_size is_active isDisabled
+            id farm_id chunk_code area_size is_active isDisabled canDisable
             actions { id code label sortOrder isActive }
           }
           fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
@@ -190,6 +196,7 @@ export class FarmWorkspaceService {
         area_size: chunk.area_size,
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
+        canDisable: chunk.canDisable,
         actions: chunk.actions ?? [],
       })),
       fertilizers: masterData?.fertilizers ?? [],
@@ -212,6 +219,22 @@ export class FarmWorkspaceService {
         )
       }
     `, { farmId, chunkCodes, actionCodes });
+  }
+
+  async syncFarmChunkActions(
+    farmId: string,
+    actionCodes: string[],
+  ): Promise<ChunkAction[]> {
+    const response = await this.graphql.request<{
+      syncFarmChunkActions: ChunkAction[];
+    }>(`
+      mutation($farmId: ID!, $actionCodes: [String!]!) {
+        syncFarmChunkActions(farmId: $farmId, actionCodes: $actionCodes) {
+          id code label sortOrder isActive
+        }
+      }
+    `, { farmId, actionCodes });
+    return response.syncFarmChunkActions;
   }
 
   async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<Pick<Plot, 'id' | 'isDisabled'>> {
