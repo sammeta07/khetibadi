@@ -1,13 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { Farm, Fertilizer, Plot } from '../../shared/models/domain.models';
+import { ChunkActionCode, Farm, Fertilizer, Plot } from '../../shared/models/domain.models';
 
 export interface ChunkPlantation {
   id: string;
   chunk_id: string;
   farm_id: string;
   plant_name: string;
-  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
+  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB' | null;
   plant_count: number;
   expected_yield_type: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expected_yield_qty: number;
@@ -43,7 +43,7 @@ interface FarmMasterDataResponse {
 export interface PlantationInput {
   chunkId: string;
   plantName: string;
-  plantCategory: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
+  plantCategory: 'TREE' | 'PLANT' | 'CROP' | 'HERB' | null;
   plantCount: number;
   expectedYieldType: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expectedYieldQty: number;
@@ -51,6 +51,51 @@ export interface PlantationInput {
   plantedDate: string | null;
   materialItemId?: string | null;
   materialQuantity?: number | null;
+}
+
+export interface ChunkActionEntry {
+  id: string;
+  farmId: string;
+  chunkId: string;
+  chunkCode: string;
+  actionCode: ChunkActionCode;
+  actionLabel: string;
+  entryDate: string;
+  itemId: string | null;
+  itemName: string | null;
+  quantity: number | null;
+  unit: string | null;
+  waterQuantity: number | null;
+  waterUnit: string | null;
+  durationMinutes: number | null;
+  plantationId: string | null;
+  cropName: string | null;
+  gradeName: string | null;
+  totalBoxes: number | null;
+  weightKg: number | null;
+  harvestBatchId: string | null;
+  materialCost: number;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface SaveChunkActionEntryInput {
+  farmId: string;
+  chunkId: string;
+  actionCode: Exclude<ChunkActionCode, 'PLANTATION'>;
+  entryDate: string;
+  itemId?: string | null;
+  quantity?: number | null;
+  waterQuantity?: number | null;
+  waterUnit?: string | null;
+  durationMinutes?: number | null;
+  plantationId?: string | null;
+  cropName?: string | null;
+  gradeName?: string | null;
+  totalBoxes?: number | null;
+  weightKg?: number | null;
+  notes?: string | null;
 }
 
 export function parseChunkCodeInput(raw: string): string[] {
@@ -97,7 +142,10 @@ export class FarmWorkspaceService {
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
-          chunks { id farm_id chunk_code area_size is_active isDisabled }
+          chunks {
+            id farm_id chunk_code area_size is_active isDisabled
+            actions { id code label sortOrder isActive }
+          }
           fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
           members { user_id name role is_active }
         }
@@ -142,18 +190,28 @@ export class FarmWorkspaceService {
         area_size: chunk.area_size,
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
+        actions: chunk.actions ?? [],
       })),
       fertilizers: masterData?.fertilizers ?? [],
       members: masterData.members ?? [],
     };
   }
 
-  async addChunks(farmId: string, chunkCodes: string[]): Promise<void> {
+  async addChunks(
+    farmId: string,
+    chunkCodes: string[],
+    actionCodes?: string[],
+  ): Promise<void> {
     await this.graphql.request<{ setupFarmMasters: boolean }>(`
-      mutation($farmId: ID!, $chunkCodes: [String!]!) {
-        setupFarmMasters(farmId: $farmId, chunkCodes: $chunkCodes, fertilizers: [])
+      mutation($farmId: ID!, $chunkCodes: [String!]!, $actionCodes: [String!]) {
+        setupFarmMasters(
+          farmId: $farmId,
+          chunkCodes: $chunkCodes,
+          fertilizers: [],
+          actionCodes: $actionCodes
+        )
       }
-    `, { farmId, chunkCodes });
+    `, { farmId, chunkCodes, actionCodes });
   }
 
   async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<Pick<Plot, 'id' | 'isDisabled'>> {
@@ -204,6 +262,34 @@ export class FarmWorkspaceService {
       }
     `, { farmId, plantationId });
     return response.deleteChunkPlantation;
+  }
+
+  async getChunkActionEntries(farmId: string): Promise<ChunkActionEntry[]> {
+    const response = await this.graphql.request<{ chunkActionEntries: ChunkActionEntry[] }>(`
+      query($farmId: ID!) {
+        chunkActionEntries(farmId: $farmId) {
+          id farmId chunkId chunkCode actionCode actionLabel entryDate
+          itemId itemName quantity unit waterQuantity waterUnit durationMinutes
+          plantationId cropName gradeName totalBoxes weightKg harvestBatchId
+          materialCost notes createdBy createdAt
+        }
+      }
+    `, { farmId });
+    return response.chunkActionEntries ?? [];
+  }
+
+  async saveChunkActionEntry(input: SaveChunkActionEntryInput): Promise<ChunkActionEntry> {
+    const response = await this.graphql.request<{ saveChunkActionEntry: ChunkActionEntry }>(`
+      mutation($input: ChunkActionEntryInput!) {
+        saveChunkActionEntry(input: $input) {
+          id farmId chunkId chunkCode actionCode actionLabel entryDate
+          itemId itemName quantity unit waterQuantity waterUnit durationMinutes
+          plantationId cropName gradeName totalBoxes weightKg harvestBatchId
+          materialCost notes createdBy createdAt
+        }
+      }
+    `, { input });
+    return response.saveChunkActionEntry;
   }
 
   async addFertilizer(

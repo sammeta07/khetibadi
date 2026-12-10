@@ -6,7 +6,7 @@ export interface PlantationReportRow {
   chunk_id: string;
   farm_id: string;
   plant_name: string;
-  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB';
+  plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB' | null;
   plant_count: number;
   expected_yield_type: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
   expected_yield_qty: number;

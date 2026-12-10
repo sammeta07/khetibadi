@@ -40,7 +40,17 @@ test('initializeDatabase creates the base schema before compatibility and index 
   ]) {
     assert.match(statements[1], new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
   }
-  assert.match(statements[1], /category IN \('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING', 'OTHER'\)/);
+  assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions_master/);
+  assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions/);
+  assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_action_entries/);
+  assert.match(statements[1], /'CHUNK_ACTION'/);
+  assert.match(statements[1], /'SETUP'.*'PLANTATION'.*'IRRIGATION'.*'FERTILIZER'.*'SPRAY'/s);
+  assert.match(statements[1], /ALTER TABLE chunk_plantations\s+ALTER COLUMN plant_category DROP NOT NULL/);
+  assert.match(statements[1], /ADD COLUMN IF NOT EXISTS is_returnable BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(statements[1], /ADD COLUMN IF NOT EXISTS issued_quantity NUMERIC\(12, 2\) NOT NULL DEFAULT 0/);
+  assert.match(statements[1], /CREATE TABLE IF NOT EXISTS godown_item_returns/);
+  assert.match(statements[1], /DROP COLUMN IF EXISTS variety/);
+  assert.match(statements[1], /'truck'.*'trolley'.*'crate'.*'gram'.*'pair'/s);
   assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS harvest_batches') <
     statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches'));
   assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches') <

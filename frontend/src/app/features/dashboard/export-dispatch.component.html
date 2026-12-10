@@ -241,7 +241,7 @@
             <select formControlName="plantationId">
               <option value="">Select crop / plantation</option>
               @for (plantation of plantationsForSelectedChunk(); track plantation.id) {
-                <option [value]="plantation.id">{{ plantation.plant_name | smartTitleCase }}</option>
+                <option [value]="plantation.id">{{ plantationLabel(plantation) | smartTitleCase }}</option>
               }
             </select>
           </label>

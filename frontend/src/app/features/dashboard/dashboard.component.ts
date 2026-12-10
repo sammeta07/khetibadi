@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
-import { Farm, FarmInvitation } from '../../shared/models/domain.models';
+import { ChunkAction, Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
@@ -9,6 +9,7 @@ import { InviteSupervisorModalComponent } from './invite-supervisor-modal.compon
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
+import { ChunkActionsService } from '../farm-workspace/chunk-actions.service';
 import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
 
 export interface FarmCardStats {
@@ -46,10 +47,13 @@ export class FarmsHubComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
   private readonly farmWorkspaceService = inject(FarmWorkspaceService);
+  private readonly chunkActionsService = inject(ChunkActionsService);
 
   public receivedInvitations: FarmInvitation[] = [];
   public sentInvitations: FarmInvitation[] = [];
   public readonly farmStats = signal<Record<string, FarmCardStats>>({});
+  public readonly chunkActions = signal<ChunkAction[]>([]);
+  public readonly chunkActionCodesByFarm = signal<Record<string, string[]>>({});
   public addFarmOpen = false;
   public farmToEdit: Farm | null = null;
   public farmToDelete: Farm | null = null;
@@ -112,6 +116,7 @@ export class FarmsHubComponent implements OnInit {
       return;
     }
     try {
+      this.chunkActions.set(await this.chunkActionsService.getActive());
       const dashboardData = await this.dashboardService.getDashboardData((fresh) => {
         if (!isCurrentSession()) {
           return;
@@ -313,12 +318,38 @@ export class FarmsHubComponent implements OnInit {
     this.chunkCodesByFarm.update((codes) => ({ ...codes, [farmId]: value }));
   }
 
+  public selectedChunkActionCodesForFarm(farmId: string): string[] {
+    const activeCodes = new Set<string>(this.chunkActions().map((action) => action.code));
+    const selectedCodes = this.chunkActionCodesByFarm()[farmId] ??
+      [...activeCodes];
+    return selectedCodes.filter((code) => activeCodes.has(code));
+  }
+
+  public toggleChunkActionForFarm(farmId: string, code: string, checked: boolean): void {
+    const selectedCodes = new Set(this.selectedChunkActionCodesForFarm(farmId));
+    if (checked) {
+      selectedCodes.add(code);
+    } else {
+      selectedCodes.delete(code);
+    }
+    this.chunkActionCodesByFarm.update((codesByFarm) => ({
+      ...codesByFarm,
+      [farmId]: [...selectedCodes],
+    }));
+  }
+
+  public selectAllChunkActionsForFarm(farmId: string): void {
+    this.chunkActionCodesByFarm.update((codesByFarm) => ({
+      ...codesByFarm,
+      [farmId]: this.chunkActions().map((action) => action.code),
+    }));
+  }
+
   public isAddingChunksToFarm(farmId: string): boolean {
     return this.addingChunksFarmIds().has(farmId);
   }
 
   public async addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {
-    const form = event.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
     event.preventDefault();
     event.stopPropagation();
     const farmId = normalizeFarmId(farm.id);
@@ -344,12 +375,16 @@ export class FarmsHubComponent implements OnInit {
       this.notifications.error(`Chunk ${duplicateCode.toUpperCase()} already added.`);
       return;
     }
+    const actionCodes = this.selectedChunkActionCodesForFarm(farmId);
+    if (actionCodes.length === 0) {
+      this.notifications.error('Select at least one action for the new chunks.');
+      return;
+    }
 
     this.addingChunksFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
     try {
-      await this.farmWorkspaceService.addChunks(farmId, chunkCodes);
+      await this.farmWorkspaceService.addChunks(farmId, chunkCodes, actionCodes);
       this.setChunkCodesForFarm(farmId, '');
-      form?.reset();
       this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not add chunks.');

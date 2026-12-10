@@ -13,6 +13,30 @@ const supervisorChunkAccessSql = await readFile(
   new URL('../migrations/016_supervisor_chunk_access.sql', import.meta.url),
   'utf8',
 );
+const nullablePlantationCategorySql = await readFile(
+  new URL('../migrations/019_nullable_plantation_category.sql', import.meta.url),
+  'utf8',
+);
+const chunkActionsSql = await readFile(
+  new URL('../migrations/020_chunk_actions_master.sql', import.meta.url),
+  'utf8',
+);
+const godownActionCategoriesSql = await readFile(
+  new URL('../migrations/021_godown_action_categories.sql', import.meta.url),
+  'utf8',
+);
+const categorySpecificGodownUnitsSql = await readFile(
+  new URL('../migrations/024_category_specific_godown_units.sql', import.meta.url),
+  'utf8',
+);
+const godownItemVarietySql = await readFile(
+  new URL('../migrations/025_godown_item_variety.sql', import.meta.url),
+  'utf8',
+);
+const chunkActionEntriesSql = await readFile(
+  new URL('../migrations/026_chunk_action_entries.sql', import.meta.url),
+  'utf8',
+);
 
 const startupSql = `
   ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
@@ -142,13 +166,22 @@ const startupSql = `
     farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     category TEXT NOT NULL CHECK (
-      category IN ('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING', 'OTHER')
+      category IN (
+        'SETUP', 'PLANTATION', 'IRRIGATION', 'FERTILIZER', 'SPRAY',
+        'PRUNING', 'COVERING', 'HARVESTING', 'PACKING', 'CLEARING', 'OTHER',
+        'FERTILIZER_PESTICIDE', 'FIELD_SUPPLY', 'PACKAGING'
+      )
     ),
-    unit TEXT NOT NULL CHECK (unit IN ('kg', 'litre', 'bag', 'pcs', 'roll', 'box', 'Other')),
+    unit TEXT NOT NULL CHECK (unit IN (
+      'truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter', 'plant', 'packet',
+      'bag', 'tray', 'bottle', 'litre', 'ml', 'gram', 'pair', 'crate', 'box', 'Other'
+    )),
+    variety VARCHAR(100),
     low_stock_threshold NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0),
+    is_returnable BOOLEAN NOT NULL DEFAULT FALSE,
+    issued_quantity NUMERIC(12, 2) NOT NULL DEFAULT 0,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (farm_id, name)
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   CREATE INDEX IF NOT EXISTS godown_items_farm_category_idx
     ON godown_items (farm_id, category, is_active, name);
@@ -188,7 +221,7 @@ const startupSql = `
     quantity NUMERIC(12, 2) NOT NULL CHECK (quantity > 0),
     unit_cost NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
     reference_type TEXT NOT NULL CHECK (
-      reference_type IN ('PURCHASE', 'DAILY_ENTRY', 'PLANTATION', 'EXPORT_DISPATCH')
+      reference_type IN ('PURCHASE', 'DAILY_ENTRY', 'PLANTATION', 'EXPORT_DISPATCH', 'RETURN')
     ),
     reference_id INT,
     chunk_id INT REFERENCES plots(id) ON DELETE SET NULL,
@@ -198,6 +231,19 @@ const startupSql = `
   );
   CREATE INDEX IF NOT EXISTS godown_stock_movements_farm_item_date_idx
     ON godown_stock_movements (farm_id, item_id, movement_date DESC, id DESC);
+
+  CREATE TABLE IF NOT EXISTS godown_item_returns (
+    id SERIAL PRIMARY KEY,
+    farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+    item_id INT NOT NULL REFERENCES godown_items(id) ON DELETE CASCADE,
+    quantity NUMERIC(12, 2) NOT NULL CHECK (quantity > 0),
+    damaged_quantity NUMERIC(12, 2) NOT NULL DEFAULT 0
+      CHECK (damaged_quantity >= 0 AND damaged_quantity <= quantity),
+    returned_by INT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS godown_item_returns_farm_item_date_idx
+    ON godown_item_returns (farm_id, item_id, created_at DESC, id DESC);
 
   CREATE INDEX IF NOT EXISTS farm_members_user_active_idx
     ON farm_members (user_id, is_active, role);
@@ -219,7 +265,9 @@ const startupSql = `
 
 export async function initializeDatabase(db = pool) {
   await db.query(schemaSql);
-  await db.query(startupSql);
+  await db.query(
+    `${startupSql}\n${nullablePlantationCategorySql}\n${chunkActionsSql}\n${godownActionCategoriesSql}\n${categorySpecificGodownUnitsSql}\n${godownItemVarietySql}\n${chunkActionEntriesSql}`,
+  );
   await db.query(plantationMaterialSql);
   await db.query(supervisorChunkAccessSql);
 }

@@ -156,7 +156,8 @@ export const dailyEntryResolvers = {
           }
           const godownItemIds = godownItems.map((item) => item.godownItemId);
           const inventoryResult = await client.query(
-            `SELECT id, name, unit, category FROM godown_items
+            `SELECT id, name, unit, category, is_returnable AS "isReturnable"
+             FROM godown_items
              WHERE farm_id = $1 AND is_active = TRUE AND id = ANY($2::int[])
              ORDER BY id FOR UPDATE`,
             [id, godownItemIds],
@@ -188,7 +189,10 @@ export const dailyEntryResolvers = {
           );
           for (const item of godownItems) {
             const inventoryItem = inventoryById.get(item.godownItemId);
-            if (!['FERTILIZER_PESTICIDE', 'FIELD_SUPPLY'].includes(inventoryItem.category)) {
+            if (
+              !inventoryItem.isReturnable &&
+              !['FERTILIZER', 'FERTILIZER_PESTICIDE', 'FIELD_SUPPLY'].includes(inventoryItem.category)
+            ) {
               throw fail(`${inventoryItem.name} is not available for daily field entry.`);
             }
             if (item.unit !== null && item.unit !== inventoryItem.unit) {
@@ -223,6 +227,17 @@ export const dailyEntryResolvers = {
                   id, item.godownItemId, item.quantity, item.unitCost, inserted.rows[0].id,
                   chunkId, entryDate, 'Daily field entry',
                 ],
+              );
+            }
+          }
+          for (const item of godownItems) {
+            const inventoryItem = inventoryById.get(item.godownItemId);
+            if (inventoryItem.isReturnable) {
+              await client.query(
+                `UPDATE godown_items
+                 SET issued_quantity = issued_quantity + $3
+                 WHERE farm_id = $1 AND id = $2`,
+                [id, item.godownItemId, item.quantity * selectedChunkIds.length],
               );
             }
           }
@@ -369,14 +384,36 @@ export const dailyEntryResolvers = {
         }
         requireFarmChunkAccess(context, id, [Number(currentEntry.rows[0].chunk_id)]);
         const godownMovement = await client.query(
-          `SELECT id, item_id, quantity, unit_cost, chunk_id, movement_date
-           FROM godown_stock_movements
-           WHERE farm_id = $1 AND reference_type = 'DAILY_ENTRY'
-             AND reference_id = $2 AND movement_type = 'OUT'
+          `SELECT movement.id, movement.item_id, movement.quantity, movement.unit_cost,
+                  movement.chunk_id, movement.movement_date,
+                  item.is_returnable AS "isReturnable"
+           FROM godown_stock_movements movement
+           JOIN godown_items item ON item.id = movement.item_id
+           WHERE movement.farm_id = $1 AND movement.reference_type = 'DAILY_ENTRY'
+             AND movement.reference_id = $2 AND movement.movement_type = 'OUT'
            FOR UPDATE`,
           [id, entry],
         );
         for (const movement of godownMovement.rows) {
+          if (movement.isReturnable) {
+            const returns = await client.query(
+              'SELECT 1 FROM godown_item_returns WHERE farm_id = $1 AND item_id = $2 LIMIT 1',
+              [id, movement.item_id],
+            );
+            if (returns.rowCount > 0) {
+              throw fail('Cannot delete this returnable entry after item returns have been recorded.');
+            }
+            const issued = await client.query(
+              `UPDATE godown_items
+               SET issued_quantity = issued_quantity - $3
+               WHERE farm_id = $1 AND id = $2 AND issued_quantity >= $3
+               RETURNING id`,
+              [id, movement.item_id, movement.quantity],
+            );
+            if (!issued.rows[0]) {
+              throw fail('Returnable item issued balance is inconsistent; the entry was not deleted.');
+            }
+          }
           await client.query(
             `INSERT INTO godown_stock_movements
                (farm_id, item_id, movement_type, quantity, unit_cost, reference_type,

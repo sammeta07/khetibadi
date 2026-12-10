@@ -123,6 +123,220 @@
   gap: 6px;
 }
 
+.chunk-action-row .chunk-action-main {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0.45rem 9px;
+}
+
+.chunk-action-row.has-records .chunk-action-main {
+  padding-right: 40px;
+}
+
+.chunk-action-row {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.chunk-action-icons {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  transform: translateY(-50%);
+}
+
+.chunk-action-view-icon {
+  box-sizing: border-box;
+  width: 27px;
+  height: 26px;
+  min-height: 26px;
+  flex: 0 0 27px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #cbd9e7;
+  border-radius: 6px;
+  padding: 3px;
+  background: #f2f7fc;
+  color: #315a7d;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chunk-action-view-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.chunk-action-view-icon:hover {
+  background: #e8f1f8;
+}
+
+.chunk-action-view-icon:focus-visible {
+  outline: 2px solid #315a7d;
+  outline-offset: 1px;
+}
+
+.chunk-last-action {
+  margin: 0;
+  color: #64756a;
+  font-size: 10px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chunk-last-action strong {
+  color: #365040;
+}
+
+.chunk-action-backdrop {
+  position: fixed;
+  z-index: 1010;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  background: rgba(15, 30, 20, 0.48);
+}
+
+.chunk-action-dialog {
+  width: 100%;
+  max-height: min(92dvh, 700px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: #ffffff;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.2);
+  animation: plantation-sheet-enter 220ms ease-out;
+}
+
+.chunk-action-dialog > .panel-heading {
+  flex: 0 0 auto;
+}
+
+.chunk-action-dialog .panel-heading h2 {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.chunk-action-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.chunk-action-form {
+  min-height: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.chunk-action-fields {
+  min-height: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  gap: 8px;
+  padding: 0 2px 2px 0;
+}
+
+.chunk-action-fields > label,
+.chunk-action-group label {
+  display: grid;
+  gap: 3px;
+  color: #4c5c50;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chunk-action-group {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #dce6df;
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: #f8fbf9;
+
+  h3 {
+    margin: 0;
+    color: #3b634e;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+}
+
+.chunk-action-fields-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chunk-action-form input,
+.chunk-action-form select,
+.chunk-action-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #cbd8cf;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 7px 9px;
+  color: #203326;
+  font: inherit;
+  font-size: 13px;
+}
+
+.chunk-action-form textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.chunk-action-form .dialog-actions {
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chunk-action-dialog {
+    animation: none;
+  }
+}
+
 .analytics-panel {
   margin: 0 -10px;
   padding: 8px 3px;
@@ -749,23 +963,33 @@
   position: fixed;
   z-index: 1000;
   inset: 0;
-  display: grid;
-  place-items: center;
-  overflow-y: auto;
-  padding: 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
   background: rgba(15, 30, 20, 0.45);
 }
 
 .plantation-dialog {
-  width: min(100%, 480px);
+  width: 100%;
   max-height: min(92dvh, 700px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 16px 16px 0 0;
   background: #ffffff;
-  padding: 10px 12px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.2);
+  animation: plantation-sheet-enter 220ms ease-out;
+}
+
+@keyframes plantation-sheet-enter {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plantation-dialog { animation: none; }
 }
 
 .plantation-dialog > .panel-heading {
@@ -776,6 +1000,175 @@
   min-width: 0;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+
+.plantation-details-list {
+  min-height: 0;
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  margin-top: 8px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.plantation-details-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #dce6df;
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: #f8fbf9;
+}
+
+.plantation-details-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    color: #234b32;
+    font-size: 13px;
+  }
+
+  span {
+    color: #68766b;
+    font-size: 10px;
+  }
+
+  > strong {
+    flex: 0 0 auto;
+    border-radius: 999px;
+    background: #e6f4e8;
+    padding: 4px 7px;
+    color: #1b5e20;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}
+
+.plantation-details-metrics {
+  display: grid;
+  gap: 6px;
+
+  > div {
+    display: grid;
+    gap: 2px;
+    border-radius: 7px;
+    background: #ffffff;
+    padding: 6px 8px;
+  }
+
+  span {
+    color: #68766b;
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  strong {
+    color: #31523a;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.plantation-details-empty {
+  margin: 12px 0 4px;
+  color: #68766b;
+  font-size: 12px;
+  text-align: center;
+}
+
+.chunk-action-details-list {
+  min-height: 0;
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  margin-top: 8px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chunk-action-record-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #dce6df;
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: #f8fbf9;
+}
+
+.chunk-action-record-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+
+  strong {
+    color: #234b32;
+    font-size: 12px;
+  }
+
+  span {
+    color: #55725f;
+    font-size: 10px;
+    font-weight: 700;
+  }
+}
+
+.chunk-action-record-fields {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1.3fr);
+    gap: 8px;
+    border-radius: 7px;
+    background: #ffffff;
+    padding: 6px 8px;
+  }
+
+  dt {
+    color: #68766b;
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  dd {
+    margin: 0;
+    color: #31523a;
+    font-size: 11px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.chunk-action-record-notes {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  border-left: 3px solid #9ab99e;
+  border-radius: 4px;
+  background: #ffffff;
+  padding: 6px 8px;
+  color: #46594a;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: #68766b;
+    font-size: 10px;
+  }
 }
 
 .plantation-form {
@@ -835,10 +1228,6 @@
   border-radius: 8px;
   font-size: 1.25rem;
   line-height: 1;
-}
-
-.plantation-details-row {
-  grid-template-columns: 1fr 1.4fr;
 }
 
 .plantation-yield-row {
@@ -944,6 +1333,6 @@
 
   .plantation-dialog {
     max-height: 92dvh;
-    padding: 0.65rem;
+    padding: 0.65rem 0.65rem calc(0.65rem + env(safe-area-inset-bottom));
   }
 }

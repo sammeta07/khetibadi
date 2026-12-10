@@ -7,6 +7,7 @@ import { AppUser, Farm, FarmInvitation } from '../../shared/models/domain.models
 import { DashboardService } from './dashboard.service';
 import { DashboardComponent } from './dashboard.component';
 import { FarmWorkspaceService } from './farm-workspace.service';
+import { ChunkActionsService } from '../farm-workspace/chunk-actions.service';
 
 describe('DashboardComponent', () => {
   it('toggles farm card chunk status without changing the total chunk count', async () => {
@@ -52,6 +53,7 @@ describe('DashboardComponent', () => {
         { provide: AuthStateService, useValue: authState },
         { provide: DashboardService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
@@ -140,6 +142,7 @@ describe('DashboardComponent', () => {
         { provide: AuthStateService, useValue: authState },
         { provide: DashboardService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
@@ -159,6 +162,9 @@ describe('DashboardComponent', () => {
     await fixture.whenStable();
     dashboardService.getFarmCardStats.mockResolvedValue(refreshedStats);
     fixture.componentInstance.farmStats.set({ [farm.id]: currentStats });
+    fixture.componentInstance.chunkActions.set([
+      { id: '1', code: 'PLANTATION', label: 'Plantation', sortOrder: 2, isActive: true },
+    ]);
     fixture.componentInstance.setChunkCodesForFarm(farm.id, 'C2');
 
     const event = {
@@ -168,7 +174,7 @@ describe('DashboardComponent', () => {
     } as unknown as SubmitEvent;
     await fixture.componentInstance.addChunksToFarm(farm, event);
 
-    expect(farmWorkspaceService.addChunks).toHaveBeenCalledWith(farm.id, ['C2']);
+    expect(farmWorkspaceService.addChunks).toHaveBeenCalledWith(farm.id, ['C2'], ['PLANTATION']);
     expect(fixture.componentInstance.statsFor(farm.id)?.chunks).toHaveLength(2);
     expect(fixture.componentInstance.statsFor(farm.id)?.chunksCount).toBe(2);
 

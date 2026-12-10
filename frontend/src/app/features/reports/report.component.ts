@@ -575,7 +575,9 @@ export class ReportComponent {
             : 'Not recorded';
           const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
           const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
-          const category = this.smartTitleCasePipe.transform(plantation.plant_category);
+          const category = plantation.plant_category
+            ? this.smartTitleCasePipe.transform(plantation.plant_category)
+            : '—';
           const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type);
           return [
             String(index + 1),

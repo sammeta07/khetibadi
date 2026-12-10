@@ -77,8 +77,8 @@ export class DailyEntryService {
     const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
       query($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit purchasedQty usedQty
-          availableQty avgUnitCost stockValue
+          itemId name category variety unit isReturnable issuedQuantity
+          purchasedQty usedQty availableQty avgUnitCost stockValue
         }
       }
     `, { farmId });

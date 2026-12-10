@@ -665,7 +665,7 @@ export const exportsResolvers = {
         if (packagingItemId !== null) {
           const itemResult = await client.query(
             `SELECT id, name, unit FROM godown_items
-             WHERE id = $1 AND farm_id = $2 AND category = 'PACKAGING'
+              WHERE id = $1 AND farm_id = $2 AND category IN ('PACKING', 'PACKAGING')
                AND is_active = TRUE
              FOR UPDATE`,
             [packagingItemId, farmId],

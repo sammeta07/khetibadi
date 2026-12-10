@@ -95,7 +95,9 @@ export class DailyEntryComponent {
     this.formRevision();
     const search = this.godownSearch().trim().toLocaleLowerCase();
     return this.godownControls().filter((control) =>
-      !control.selected.value && (!search || control.stock.name.toLocaleLowerCase().includes(search)),
+      !control.selected.value &&
+      (!search || control.stock.name
+        .toLocaleLowerCase().includes(search)),
     );
   });
   protected readonly fertilizerSortOrder = signal<ChunkSortOrder>('default');
@@ -222,7 +224,7 @@ export class DailyEntryComponent {
     if (overdrawnGodownItem) {
       const preview = this.godownStockPreview(overdrawnGodownItem);
       this.errorMessage.set(
-        `${overdrawnGodownItem.stock.name} needs ${this.formatStockQuantity(preview?.totalQuantity ?? 0)} ${overdrawnGodownItem.stock.unit}, but only ${this.formatStockQuantity(overdrawnGodownItem.stock.availableQty)} ${overdrawnGodownItem.stock.unit} is available.`,
+        `${this.godownItemLabel(overdrawnGodownItem.stock)} needs ${this.formatStockQuantity(preview?.totalQuantity ?? 0)} ${overdrawnGodownItem.stock.unit}, but only ${this.formatStockQuantity(overdrawnGodownItem.stock.availableQty)} ${overdrawnGodownItem.stock.unit} is available.`,
       );
       return;
     }
@@ -286,10 +288,15 @@ export class DailyEntryComponent {
 
   protected godownCategoryLabel(category: string): string {
     switch (category) {
+      case 'FERTILIZER': return 'Fertilizer';
       case 'FERTILIZER_PESTICIDE': return 'Fertilizers & Pesticides';
       case 'FIELD_SUPPLY': return 'Field Supplies';
       default: return category;
     }
+  }
+
+  protected godownItemLabel(stock: GodownStock): string {
+    return stock.variety ? `${stock.name} (${stock.variety})` : stock.name;
   }
 
   protected allChunksSelected(): boolean {
@@ -580,7 +587,10 @@ export class DailyEntryComponent {
 
   private setGodownControls(stocks: GodownStock[]): void {
     const eligible = stocks.filter((stock) =>
-      stock.category === 'FERTILIZER_PESTICIDE' || stock.category === 'FIELD_SUPPLY',
+      stock.category === 'FERTILIZER' ||
+      stock.category === 'FERTILIZER_PESTICIDE' ||
+      stock.category === 'FIELD_SUPPLY' ||
+      stock.isReturnable === true,
     );
     const previous = new Map(this.godownControls().map((control) => [control.stock.itemId, control]));
     this.godownControls.set(eligible.map((stock) => {

@@ -26,6 +26,26 @@ export interface FarmMembership {
   role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
 }
 
+export type ChunkActionCode =
+  | 'SETUP'
+  | 'PLANTATION'
+  | 'IRRIGATION'
+  | 'FERTILIZER'
+  | 'SPRAY'
+  | 'PRUNING'
+  | 'COVERING'
+  | 'HARVESTING'
+  | 'PACKING'
+  | 'CLEARING';
+
+export interface ChunkAction {
+  id: string;
+  code: ChunkActionCode;
+  label: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface Plot {
   id: string;
   farm_id: string;
@@ -33,6 +53,7 @@ export interface Plot {
   area_size?: number | null;
   is_active: boolean;
   isDisabled: boolean;
+  actions?: ChunkAction[];
 }
 
 export interface Fertilizer {

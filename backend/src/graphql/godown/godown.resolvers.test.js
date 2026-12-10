@@ -10,9 +10,81 @@ test('Godown schema compiles into the executable GraphQL schema', () => {
   assert.ok(schema.getQueryType().getFields().godownStockSummary);
   assert.ok(schema.getQueryType().getFields().godownChunkInputCosts);
   assert.ok(schema.getMutationType().getFields().createGodownPurchase);
+  assert.ok(schema.getMutationType().getFields().deleteGodownItem);
   assert.equal(schema.getType('GodownItem').getFields().lowStockThreshold, undefined);
   assert.equal(schema.getType('GodownStockSummary').getFields().isLowStock, undefined);
   assert.equal(schema.getType('CreateGodownItemInput').getFields().lowStockThreshold, undefined);
+});
+
+test('deleteGodownItem deletes catalog items without stock or history', async () => {
+  const calls = [];
+  const originalConnect = pool.connect;
+  pool.connect = async () => ({
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes('SELECT issued_quantity')) {
+        return { rows: [{ issuedQuantity: 0 }] };
+      }
+      if (sql.includes('EXISTS (')) {
+        return { rows: [{ hasHistory: false }] };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+  try {
+    const deleted = await godownResolvers.Mutation.deleteGodownItem(
+      null,
+      { farmId: '24', itemId: '7' },
+      {
+        user: { id: 9 },
+        ownedFarmIds: new Set([24]),
+        supervisorFarmIds: new Set(),
+      },
+    );
+    assert.equal(deleted, true);
+    assert.ok(calls.includes('BEGIN'));
+    assert.ok(calls.some((sql) => sql.includes('DELETE FROM godown_items')));
+    assert.ok(calls.includes('COMMIT'));
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('deleteGodownItem preserves items with transaction history', async () => {
+  const calls = [];
+  const originalConnect = pool.connect;
+  pool.connect = async () => ({
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes('SELECT issued_quantity')) {
+        return { rows: [{ issuedQuantity: 0 }] };
+      }
+      if (sql.includes('EXISTS (')) {
+        return { rows: [{ hasHistory: true }] };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+  try {
+    await assert.rejects(
+      godownResolvers.Mutation.deleteGodownItem(
+        null,
+        { farmId: '24', itemId: '7' },
+        {
+          user: { id: 9 },
+          ownedFarmIds: new Set([24]),
+          supervisorFarmIds: new Set(),
+        },
+      ),
+      /cannot be deleted/,
+    );
+    assert.ok(calls.includes('ROLLBACK'));
+    assert.equal(calls.some((sql) => sql.includes('DELETE FROM godown_items')), false);
+  } finally {
+    pool.connect = originalConnect;
+  }
 });
 
 test('godownStockSummary returns a farm-scoped non-null array', async () => {
@@ -61,6 +133,7 @@ test('godownChunkInputCosts returns a farm-scoped non-null array and omits delet
     assert.deepEqual(result, []);
     assert.deepEqual(queryValues, [farmId]);
     assert.match(queryText, /NOT EXISTS/);
+    assert.match(queryText, /movement\.reference_type <> 'DAILY_ENTRY'/);
     assert.match(queryText, /Reversal: daily entry deleted/);
   } finally {
     pool.query = originalQuery;

@@ -24,8 +24,11 @@ test('setupFarmMasters inserts new chunks disabled by default', async () => {
   pool.connect = async () => ({
     query: async (sql, values) => {
       calls.push({ sql, values });
+      if (sql.startsWith('SELECT code')) {
+        return { rows: [{ code: 'PLANTATION' }] };
+      }
       if (sql.startsWith('INSERT INTO plots')) {
-        return { rows: [{ chunk_code: 'c9' }] };
+        return { rows: [{ id: 44, chunk_code: 'c9' }] };
       }
       return { rows: [] };
     },
@@ -35,13 +38,20 @@ test('setupFarmMasters inserts new chunks disabled by default', async () => {
   try {
     await plotsResolvers.Mutation.setupFarmMasters(
       null,
-      { farmId: String(farmId), chunkCodes: ['C9'], fertilizers: [] },
+      {
+        farmId: String(farmId),
+        chunkCodes: ['C9'],
+        fertilizers: [],
+        actionCodes: ['PLANTATION'],
+      },
       supervisorContext,
     );
     const insert = calls.find(({ sql }) => sql.startsWith('INSERT INTO plots'));
     assert.match(insert.sql, /created_by, is_disabled/);
     assert.match(insert.sql, /SELECT \$1, input\.chunk_code, \$3, TRUE/);
     assert.deepEqual(insert.values, [farmId, ['c9'], supervisorContext.user.id]);
+    const assignedActions = calls.find(({ sql }) => sql.startsWith('INSERT INTO chunk_actions'));
+    assert.deepEqual(assignedActions.values, [[44], ['PLANTATION']]);
   } finally {
     pool.connect = originalConnect;
   }
@@ -52,6 +62,9 @@ test('setupFarmMasters rejects a chunk code that already exists', async () => {
   let insertCalled = false;
   pool.connect = async () => ({
     query: async (sql) => {
+      if (sql.startsWith('SELECT code')) {
+        return { rows: [{ code: 'PLANTATION' }] };
+      }
       if (sql.startsWith('SELECT chunk_code')) {
         return { rows: [{ chunk_code: 'c9' }] };
       }

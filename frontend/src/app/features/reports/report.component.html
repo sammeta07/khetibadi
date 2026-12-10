@@ -319,12 +319,16 @@
                   <div class="report-record-top">
                     <div class="report-record-inline-meta">
                       <strong>{{ plantation.planted_date ? formatDisplayDate(plantation.planted_date) : 'Date not recorded' }}</strong>
-                      <span class="report-record-subtle">• {{ plantation.plant_category | smartTitleCase }}</span>
+                      @if (plantation.plant_category) {
+                        <span class="report-record-subtle">• {{ plantation.plant_category | smartTitleCase }}</span>
+                      }
                     </div>
                     <span class="report-chunk-pill">{{ plantation.chunk_code | smartTitleCase:'uppercase' }}</span>
                   </div>
                   <div class="plantation-record-bottom">
-                    <h2>{{ plantation.plant_name | smartTitleCase }}</h2>
+                    <h2>
+                      {{ plantation.plant_name | smartTitleCase }}
+                    </h2>
                     <div class="plantation-metrics">
                       <span>{{ plantation.plant_count }} plants</span>
                       <span>{{ formatQuantity(plantation.expected_yield_qty) }} {{ plantation.expected_yield_unit }}</span>

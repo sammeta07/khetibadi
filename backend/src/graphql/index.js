@@ -16,6 +16,8 @@ import { plantationTypeDefs } from './plantations/plantations.schema.js';
 import { plantationResolvers } from './plantations/plantations.resolvers.js';
 import { dailyEntryTypeDefs } from './entries/daily-entry.schema.js';
 import { dailyEntryResolvers } from './entries/daily-entry.resolvers.js';
+import { chunkActionTypeDefs } from './entries/chunk-action.schema.js';
+import { chunkActionResolvers } from './entries/chunk-action.resolvers.js';
 import { reportTypeDefs } from './reports/report.schema.js';
 import { reportResolvers } from './reports/report.resolvers.js';
 import { userTypeDefs } from './users/user.schema.js';
@@ -36,6 +38,7 @@ const modules = [
   invitationResolvers,
   plantationResolvers,
   dailyEntryResolvers,
+  chunkActionResolvers,
   reportResolvers,
   exportsResolvers,
   workersResolvers,
@@ -53,6 +56,7 @@ export const typeDefs = [
   invitationTypeDefs,
   plantationTypeDefs,
   dailyEntryTypeDefs,
+  chunkActionTypeDefs,
   reportTypeDefs,
   exportsTypeDefs,
   workersTypeDefs,

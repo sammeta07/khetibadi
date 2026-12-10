@@ -31,6 +31,7 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected readonly activeTab = signal<FarmsHubTab>('owned');
   protected readonly loading = this.hub.loading;
+  protected readonly chunkActions = this.hub.chunkActions;
 
   protected get invitationAction(): FarmsHubComponent['invitationAction'] {
     return this.hub.invitationAction;
@@ -120,6 +121,22 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected setChunkCodesForFarm(farmId: string, event: Event): void {
     this.hub.setChunkCodesForFarm(farmId, (event.target as HTMLInputElement).value);
+  }
+
+  protected selectedChunkActionCodesForFarm(farmId: string): string[] {
+    return this.hub.selectedChunkActionCodesForFarm(farmId);
+  }
+
+  protected toggleChunkActionForFarm(farmId: string, code: string, event: Event): void {
+    this.hub.toggleChunkActionForFarm(
+      farmId,
+      code,
+      (event.target as HTMLInputElement).checked,
+    );
+  }
+
+  protected selectAllChunkActionsForFarm(farmId: string): void {
+    this.hub.selectAllChunkActionsForFarm(farmId);
   }
 
   protected isAddingChunksToFarm(farmId: string): boolean {

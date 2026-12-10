@@ -52,7 +52,7 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
         chunk_id: chunkId,
         farm_id: farmId,
         plant_name: 'mango',
-        plant_category: 'TREE',
+        plant_category: null,
         plant_count: 2,
         expected_yield_type: 'FRUIT',
         expected_yield_qty: 5,
@@ -67,6 +67,12 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
     async query(sql, values) {
       calls.push({ sql, values });
       if (sql.startsWith('SELECT id FROM plots')) return { rows: [{ id: chunkId }] };
+      if (sql.startsWith('SELECT id, name, unit FROM godown_items')) {
+        return { rows: [{ id: 58, name: 'Mango', unit: 'pieces' }] };
+      }
+      if (sql.startsWith('SELECT COALESCE(SUM(quantity)')) {
+        return { rows: [{ available: 10, average_cost: 2 }] };
+      }
       if (sql.startsWith('INSERT INTO chunk_plantations')) return { rows: [{ id: plantationId }] };
       return { rows: [] };
     },
@@ -81,12 +87,14 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
         input: {
           chunkId: String(chunkId),
           plantName: 'Mango',
-          plantCategory: 'TREE',
-          plantCount: 2,
+          plantCategory: null,
+          plantCount: 7,
           expectedYieldType: 'FRUIT',
           expectedYieldQty: 5,
           expectedYieldUnit: 'Box',
           plantedDate: null,
+          materialItemId: '58',
+          materialQuantity: 2,
         },
       },
       {
@@ -99,8 +107,158 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
     assert.equal(plantation.expected_yield_unit, 'box');
     const insert = calls.find(({ sql }) => sql.startsWith('INSERT INTO chunk_plantations'));
     assert.equal(insert.values[7], 'box');
+    assert.equal(insert.values[4], 2);
   } finally {
     pool.query = originalQuery;
+    pool.connect = originalConnect;
+  }
+});
+
+test('addChunkPlantation requires planting material from Godown stock', async () => {
+  await assert.rejects(
+    plantationResolvers.Mutation.addChunkPlantation(
+      null,
+      {
+        farmId: '24',
+        input: {
+          chunkId: '31',
+          plantName: 'Mango',
+          plantCategory: 'TREE',
+          plantCount: 2,
+          expectedYieldType: 'FRUIT',
+          expectedYieldQty: 5,
+          expectedYieldUnit: 'kg',
+          plantedDate: null,
+        },
+      },
+      {
+        user: { id: 9 },
+        ownedFarmIds: new Set(),
+        supervisorFarmIds: new Set([24]),
+      },
+    ),
+    /Planting material must be selected from available Godown stock/,
+  );
+});
+
+test('addChunkPlantation uses whole Godown quantities as plant counts', async () => {
+  await assert.rejects(
+    plantationResolvers.Mutation.addChunkPlantation(
+      null,
+      {
+        farmId: '24',
+        input: {
+          chunkId: '31',
+          plantName: 'Mango',
+          plantCategory: null,
+          plantCount: 1,
+          expectedYieldType: 'FRUIT',
+          expectedYieldQty: 5,
+          expectedYieldUnit: 'kg',
+          plantedDate: null,
+          materialItemId: '58',
+          materialQuantity: 1.5,
+        },
+      },
+      {
+        user: { id: 9 },
+        ownedFarmIds: new Set(),
+        supervisorFarmIds: new Set([24]),
+      },
+    ),
+    /Planting quantity must be a whole number because it also sets the plant count/,
+  );
+});
+
+test('addChunkPlantation requires the planted name to match the selected Godown item', async () => {
+  const originalConnect = pool.connect;
+  pool.connect = async () => ({
+    async query(sql) {
+      if (sql.startsWith('SELECT id FROM plots')) return { rows: [{ id: 31 }] };
+      if (sql.startsWith('SELECT id, name, unit FROM godown_items')) {
+        return { rows: [{ id: 58, name: 'Papaya', unit: 'seeds' }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plantationResolvers.Mutation.addChunkPlantation(
+        null,
+        {
+          farmId: '24',
+          input: {
+            chunkId: '31',
+            plantName: 'Mango',
+            plantCategory: 'TREE',
+            plantCount: 2,
+            expectedYieldType: 'FRUIT',
+            expectedYieldQty: 5,
+            expectedYieldUnit: 'kg',
+            plantedDate: null,
+            materialItemId: '58',
+            materialQuantity: 1,
+          },
+        },
+        {
+          user: { id: 9 },
+          ownedFarmIds: new Set(),
+          supervisorFarmIds: new Set([24]),
+        },
+      ),
+      /Plant name must match the selected item in Godown/,
+    );
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('addChunkPlantation rejects material quantity when Godown has no stock', async () => {
+  const originalConnect = pool.connect;
+  pool.connect = async () => ({
+    async query(sql) {
+      if (sql.startsWith('SELECT id FROM plots')) return { rows: [{ id: 31 }] };
+      if (sql.startsWith('SELECT id, name, unit FROM godown_items')) {
+        return { rows: [{ id: 58, name: 'Mango', unit: 'pieces' }] };
+      }
+      if (sql.startsWith('SELECT COALESCE(SUM(quantity)')) {
+        return { rows: [{ available: 0, average_cost: 0 }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plantationResolvers.Mutation.addChunkPlantation(
+        null,
+        {
+          farmId: '24',
+          input: {
+            chunkId: '31',
+            plantName: 'Mango',
+            plantCategory: 'TREE',
+            plantCount: 2,
+            expectedYieldType: 'FRUIT',
+            expectedYieldQty: 5,
+            expectedYieldUnit: 'kg',
+            plantedDate: null,
+            materialItemId: '58',
+            materialQuantity: 1,
+          },
+        },
+        {
+          user: { id: 9 },
+          ownedFarmIds: new Set(),
+          supervisorFarmIds: new Set([24]),
+        },
+      ),
+      /Mango has 0 pieces available/,
+    );
+  } finally {
     pool.connect = originalConnect;
   }
 });

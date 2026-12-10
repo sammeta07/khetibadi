@@ -209,6 +209,58 @@ test('saveDailyFertilizerEntries atomically records Godown consumption at the av
   }
 });
 
+test('saveDailyFertilizerEntries tracks issued quantity for returnable Godown items', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.includes('FROM plots')) {
+        return { rows: [{ id: 12 }], rowCount: 1 };
+      }
+      if (sql.includes('FROM godown_items')) {
+        return {
+          rows: [{
+            id: 31,
+            name: 'Reusable Crate',
+            unit: 'pcs',
+            category: 'PACKING',
+            isReturnable: true,
+          }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('FROM godown_stock_movements')) {
+        return { rows: [{ item_id: 31, available_quantity: 20, average_unit_cost: 1.5 }] };
+      }
+      if (sql.includes('INSERT INTO daily_fertilizer_entries')) {
+        return { rows: [{ id: 901 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  });
+
+  try {
+    const saved = await dailyEntryResolvers.Mutation.saveDailyFertilizerEntries(
+      null,
+      {
+        farmId: String(farmId),
+        entryDate: '2026-12-07',
+        chunkIds: ['12'],
+        items: [{ godownItemId: '31', unit: 'pcs', quantity: 5 }],
+      },
+      context,
+    );
+
+    assert.equal(saved, true);
+    const issuedUpdate = calls.find(({ sql }) => sql.includes('SET issued_quantity = issued_quantity +'));
+    assert.deepEqual(issuedUpdate.values, [farmId, 31, 5]);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
 test('updateDailyFertilizerEntry keeps Godown movement chunk and date in sync', async () => {
   const originalConnect = pool.connect;
   const movementUpdates = [];

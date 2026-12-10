@@ -258,6 +258,10 @@ export class ExportDispatchComponent implements OnInit {
     return this.plantations().filter((plantation) => plantation.chunk_id === chunkId);
   }
 
+  protected plantationLabel(plantation: ChunkPlantation): string {
+    return plantation.plant_name;
+  }
+
   protected onStockChunkChange(): void {
     this.stockForm.controls.plantationId.reset('');
   }
@@ -715,7 +719,8 @@ export class ExportDispatchComponent implements OnInit {
     try {
       const stock = await this.godownService.getStockSummary(this.farmId());
       this.packagingStock.set(stock.filter((item) =>
-        item.category === 'PACKAGING' && item.unit === 'box',
+        (item.category === 'PACKING' || item.category === 'PACKAGING') &&
+        item.unit === 'box',
       ));
     } catch (error) {
       this.showDispatchError(error instanceof Error ? error.message : 'Packaging stock could not be loaded.');

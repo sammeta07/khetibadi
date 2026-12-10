@@ -6,6 +6,40 @@ import { pool } from '../config/db.js';
 const migrationDirectory = dirname(fileURLToPath(import.meta.url));
 const advisoryLockId = 72104619;
 
+async function hasCurrentSchema(client) {
+  const result = await client.query(`
+    SELECT
+      to_regclass('farm_workers') IS NOT NULL
+      AND to_regclass('worker_attendance') IS NOT NULL
+      AND to_regclass('daily_fertilizer_entries') IS NOT NULL
+      AND to_regclass('chunk_plantations') IS NOT NULL
+      AND to_regclass('godown_items') IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'farm_workers'
+          AND column_name = 'id'
+          AND udt_name = 'uuid'
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'farm_workers'
+          AND column_name = 'name'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'farm_workers'
+          AND column_name = 'worker_id'
+      ) AS is_current_schema
+  `);
+  return result.rows[0]?.is_current_schema === true;
+}
+
 export async function runMigrations() {
   const files = (await readdir(migrationDirectory))
     .filter((file) => /^\d+_[\w-]+\.sql$/.test(file))
@@ -22,6 +56,7 @@ export async function runMigrations() {
         applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    const currentSchema = await hasCurrentSchema(client);
 
     for (const file of files) {
       const applied = await client.query(
@@ -30,6 +65,12 @@ export async function runMigrations() {
       );
       if (applied.rowCount) {
         console.info(`Migration already applied: ${file}`);
+        continue;
+      }
+
+      const version = Number(file.slice(0, file.indexOf('_')));
+      if (currentSchema && version < 19) {
+        console.info(`Skipping legacy migration for current schema: ${file}`);
         continue;
       }
 

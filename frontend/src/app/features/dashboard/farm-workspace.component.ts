@@ -4,20 +4,62 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { Fertilizer, Farm, Plot } from '../../shared/models/domain.models';
+import {
+  ChunkAction,
+  ChunkActionCode,
+  Fertilizer,
+  Farm,
+  Plot,
+} from '../../shared/models/domain.models';
 import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
-import { GodownItem, GodownService } from '../farm-workspace/godown/godown.service';
 import {
+  GodownItem,
+  GodownService,
+} from '../farm-workspace/godown/godown.service';
+import {
+  ChunkActionEntry,
   ChunkPlantation,
   FarmWorkspaceService,
   parseChunkCodeInput,
   PlantationInput,
+  SaveChunkActionEntryInput,
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
 const WORKSPACE_SECTIONS = new Set(['entry', 'exports']);
+const ACTIONS_WITH_INVENTORY = new Set<ChunkActionCode>([
+  'SETUP',
+  'IRRIGATION',
+  'FERTILIZER',
+  'SPRAY',
+  'PRUNING',
+  'COVERING',
+  'PACKING',
+  'CLEARING',
+]);
+const ACTIONS_REQUIRING_INVENTORY = new Set<ChunkActionCode>([
+  'FERTILIZER',
+  'SPRAY',
+  'COVERING',
+  'PACKING',
+]);
+const ACTIONS_REQUIRING_NOTES_OR_MATERIAL = new Set<ChunkActionCode>([
+  'SETUP',
+  'PRUNING',
+  'CLEARING',
+]);
+const INVENTORY_CATEGORIES_BY_ACTION: Partial<Record<ChunkActionCode, readonly string[]>> = {
+  SETUP: ['SETUP', 'FIELD_SUPPLY', 'OTHER'],
+  IRRIGATION: ['IRRIGATION', 'FIELD_SUPPLY', 'OTHER'],
+  FERTILIZER: ['FERTILIZER', 'FERTILIZER_PESTICIDE', 'OTHER'],
+  SPRAY: ['SPRAY', 'FERTILIZER_PESTICIDE', 'OTHER'],
+  PRUNING: ['PRUNING', 'FIELD_SUPPLY', 'OTHER'],
+  COVERING: ['COVERING', 'FIELD_SUPPLY', 'OTHER'],
+  PACKING: ['PACKING', 'PACKAGING', 'OTHER'],
+  CLEARING: ['CLEARING', 'FIELD_SUPPLY', 'OTHER'],
+};
 
 @Component({
   selector: 'app-farm-workspace',
@@ -46,6 +88,7 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
   public readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
   public readonly plantations = signal<ChunkPlantation[]>([]);
+  public readonly chunkActionEntries = signal<ChunkActionEntry[]>([]);
   public readonly chunkInputCosts = signal<Array<{ chunkId: string; totalCost: number }>>([]);
   public readonly loading = signal(true);
   public readonly busy = signal(false);
@@ -60,7 +103,13 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly fertilizerRestockQuantity = signal('');
   public readonly fertilizerStockChangingIds = signal<ReadonlySet<string>>(new Set());
   public readonly plantationChunkId = signal('');
-  public readonly plantationMaterials = signal<GodownItem[]>([]);
+  public readonly plantationMaterials = signal<Array<GodownItem & { availableQty: number }>>([]);
+  public readonly plantationMaterialsLoading = signal(false);
+  public readonly plantationMaterialsError = signal('');
+  public readonly activeChunkAction = signal<{ chunk: Plot; action: ChunkAction } | null>(null);
+  public readonly chunkActionMaterials = signal<GodownItem[]>([]);
+  public readonly chunkActionMaterialsLoading = signal(false);
+  public readonly chunkActionMaterialsError = signal('');
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
   public readonly activeChunks = computed(() =>
     this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled),
@@ -87,9 +136,6 @@ export class FarmWorkspaceComponent implements OnInit {
   );
 
   public readonly plantationForm = new FormGroup({
-    plantName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
-    plantCategory: new FormControl<'TREE' | 'PLANT' | 'CROP' | 'HERB'>('TREE', { nonNullable: true }),
-    plantCount: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
     expectedYieldType: new FormControl<
       'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER'
     >('FRUIT', { nonNullable: true }),
@@ -99,9 +145,27 @@ export class FarmWorkspaceComponent implements OnInit {
     materialItemId: new FormControl('', { nonNullable: true }),
     materialQuantity: new FormControl<number | null>(null),
   });
+  public readonly chunkActionForm = new FormGroup({
+    entryDate: new FormControl(getTodayDate(), {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    itemId: new FormControl('', { nonNullable: true }),
+    quantity: new FormControl<number | null>(null),
+    waterQuantity: new FormControl<number | null>(null),
+    waterUnit: new FormControl('litre', { nonNullable: true }),
+    durationMinutes: new FormControl<number | null>(null),
+    plantationId: new FormControl('', { nonNullable: true }),
+    cropName: new FormControl('', { nonNullable: true }),
+    gradeName: new FormControl('Grade A', { nonNullable: true }),
+    totalBoxes: new FormControl<number | null>(null),
+    weightKg: new FormControl<number | null>(null),
+    notes: new FormControl('', { nonNullable: true }),
+  });
 
   private farmId = '';
   private workspaceRequestId = 0;
+  private chunkActionMaterialsRequestId = 0;
 
   async ngOnInit(): Promise<void> {
     this.route.paramMap
@@ -179,6 +243,304 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
+  public handleChunkAction(chunk: Plot, action: ChunkAction): void {
+    if (action.code === 'PLANTATION') {
+      this.openPlantationForm(chunk.id);
+      return;
+    }
+    this.openChunkActionForm(chunk, action);
+  }
+
+  public actionUsesInventory(): boolean {
+    const code = this.activeChunkAction()?.action.code;
+    return code !== undefined && ACTIONS_WITH_INVENTORY.has(code);
+  }
+
+  public actionRequiresInventory(): boolean {
+    const code = this.activeChunkAction()?.action.code;
+    return code !== undefined && ACTIONS_REQUIRING_INVENTORY.has(code);
+  }
+
+  public actionNeedsIrrigationDetails(): boolean {
+    return this.activeChunkAction()?.action.code === 'IRRIGATION';
+  }
+
+  public actionNeedsHarvestDetails(): boolean {
+    return this.activeChunkAction()?.action.code === 'HARVESTING';
+  }
+
+  public actionNeedsWorkNotes(): boolean {
+    const code = this.activeChunkAction()?.action.code;
+    return code !== undefined && ACTIONS_REQUIRING_NOTES_OR_MATERIAL.has(code);
+  }
+
+  public selectedChunkActionMaterial(): GodownItem | null {
+    const itemId = this.chunkActionForm.controls.itemId.value;
+    return this.chunkActionMaterials().find((item) => item.id === itemId) ?? null;
+  }
+
+  public availableChunkActionMaterialQuantity(): number | null {
+    return this.selectedChunkActionMaterial()?.availableQuantity ?? null;
+  }
+
+  public hasAvailableChunkActionMaterials(): boolean {
+    return this.chunkActionMaterials().some((item) =>
+      Number(item.availableQuantity ?? 0) > 0,
+    );
+  }
+
+  public chunkActionMaterialHasStock(item: GodownItem): boolean {
+    return Number(item.availableQuantity ?? 0) > 0;
+  }
+
+  public chunkActionMaterialLabel(item: GodownItem): string {
+    const name = item.variety ? `${item.name} (${item.variety})` : item.name;
+    return `${name} · ${item.availableQuantity ?? 0} ${item.unit} available`;
+  }
+
+  public latestChunkActionEntry(chunkId: string): ChunkActionEntry | null {
+    return this.chunkActionEntries().find((entry) => entry.chunkId === chunkId) ?? null;
+  }
+
+  public chunkActionEntriesFor(chunkId: string, actionCode: ChunkAction['code']): ChunkActionEntry[] {
+    return this.chunkActionEntries()
+      .filter((entry) => entry.chunkId === chunkId && entry.actionCode === actionCode)
+      .sort((a, b) =>
+        b.entryDate.localeCompare(a.entryDate) ||
+        b.createdAt.localeCompare(a.createdAt),
+      );
+  }
+
+  public chunkActionEntrySummary(entry: ChunkActionEntry): string {
+    if (entry.actionCode === 'HARVESTING') {
+      return `${entry.cropName} · ${entry.weightKg} kg`;
+    }
+    if (entry.itemName && entry.quantity !== null) {
+      return `${entry.itemName} · ${this.formatStockQuantity(entry.quantity)} ${entry.unit ?? ''}`.trim();
+    }
+    if (entry.actionCode === 'IRRIGATION') {
+      const water = entry.waterQuantity === null
+        ? ''
+        : `${this.formatStockQuantity(entry.waterQuantity)} ${entry.waterUnit ?? ''}`;
+      const duration = entry.durationMinutes === null
+        ? ''
+        : `${this.formatStockQuantity(entry.durationMinutes)} min`;
+      return [water, duration].filter(Boolean).join(' · ');
+    }
+    return entry.notes ?? 'Recorded';
+  }
+
+  public openChunkActionForm(
+    chunk: Plot,
+    action: ChunkAction,
+  ): void {
+    if (chunk.isDisabled || action.code === 'PLANTATION' || !this.canEdit()) {
+      return;
+    }
+    this.clearMessages();
+    this.activeChunkAction.set({ chunk, action });
+    this.chunkActionMaterials.set([]);
+    this.chunkActionMaterialsError.set('');
+    this.chunkActionForm.reset({
+      entryDate: getTodayDate(),
+      itemId: '',
+      quantity: null,
+      waterQuantity: null,
+      waterUnit: 'litre',
+      durationMinutes: null,
+      plantationId: '',
+      cropName: '',
+      gradeName: 'Grade A',
+      totalBoxes: null,
+      weightKg: null,
+      notes: '',
+    });
+
+    if (action.code === 'HARVESTING') {
+      const plantedCrop = this.plantationsFor(chunk.id)[0];
+      if (plantedCrop) {
+        this.chunkActionForm.patchValue({
+          plantationId: plantedCrop.id,
+          cropName: plantedCrop.plant_name,
+        });
+      }
+    }
+
+    if (ACTIONS_WITH_INVENTORY.has(action.code)) {
+      void this.loadChunkActionMaterials(action.code);
+    }
+  }
+
+  private canEdit(): boolean {
+    return this.role() === 'OWNER' || this.role() === 'SUPERVISOR';
+  }
+
+  public closeChunkActionForm(force = false): void {
+    if (this.busy() && !force) return;
+    this.chunkActionMaterialsRequestId += 1;
+    this.activeChunkAction.set(null);
+    this.chunkActionMaterials.set([]);
+    this.chunkActionMaterialsLoading.set(false);
+    this.chunkActionMaterialsError.set('');
+  }
+
+  public onHarvestPlantationChange(): void {
+    const plantationId = this.chunkActionForm.controls.plantationId.value;
+    const plantation = this.plantations().find((item) => item.id === plantationId);
+    this.chunkActionForm.controls.cropName.setValue(plantation?.plant_name ?? '');
+  }
+
+  public async saveChunkAction(): Promise<void> {
+    const context = this.activeChunkAction();
+    if (!context || this.busy()) return;
+    this.clearMessages();
+    const value = this.chunkActionForm.getRawValue();
+    const actionCode = context.action.code;
+    if (actionCode === 'PLANTATION') return;
+
+    const itemId = value.itemId || null;
+    const quantity = value.quantity;
+    if (this.actionRequiresInventory() && (!itemId || quantity === null || quantity <= 0)) {
+      this.errorMessage.set('Select a Godown item and enter the quantity used.');
+      return;
+    }
+    if ((itemId === null) !== (quantity === null) || (quantity !== null && quantity <= 0)) {
+      this.errorMessage.set('Select a Godown item and enter a positive quantity together.');
+      return;
+    }
+    if (itemId) {
+      const material = this.chunkActionMaterials().find((item) => item.id === itemId);
+      if (!material) {
+        this.errorMessage.set('The selected Godown material is no longer available.');
+        return;
+      }
+      if (quantity !== null && quantity > Number(material.availableQuantity ?? 0)) {
+        this.errorMessage.set(
+          `${material.name} has only ${material.availableQuantity ?? 0} ${material.unit} available.`,
+        );
+        return;
+      }
+    }
+
+    const notes = value.notes.trim();
+    if (
+      this.actionNeedsWorkNotes() &&
+      !notes &&
+      !itemId
+    ) {
+      this.errorMessage.set('Enter work details or record a Godown material used.');
+      return;
+    }
+
+    if (this.actionNeedsIrrigationDetails()) {
+      const waterQuantity = value.waterQuantity;
+      const durationMinutes = value.durationMinutes;
+      if (
+        (waterQuantity !== null && waterQuantity <= 0) ||
+        (durationMinutes !== null && durationMinutes <= 0) ||
+        (waterQuantity === null && durationMinutes === null)
+      ) {
+        this.errorMessage.set('Enter a positive water quantity or irrigation duration.');
+        return;
+      }
+    }
+
+    if (this.actionNeedsHarvestDetails()) {
+      if (
+        !value.cropName.trim() ||
+        !value.gradeName.trim() ||
+        value.totalBoxes === null ||
+        !Number.isSafeInteger(value.totalBoxes) ||
+        value.totalBoxes < 1 ||
+        value.weightKg === null ||
+        value.weightKg <= 0
+      ) {
+        this.errorMessage.set('Enter the crop, grade, positive whole-number boxes, and harvest weight.');
+        return;
+      }
+    }
+
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId) {
+      this.errorMessage.set('Farm ID is invalid.');
+      return;
+    }
+    const input: SaveChunkActionEntryInput = {
+      farmId,
+      chunkId: context.chunk.id,
+      actionCode,
+      entryDate: value.entryDate,
+      itemId,
+      quantity: itemId ? quantity : null,
+      waterQuantity: this.actionNeedsIrrigationDetails() ? value.waterQuantity : null,
+      waterUnit: this.actionNeedsIrrigationDetails() && value.waterQuantity !== null
+        ? value.waterUnit
+        : null,
+      durationMinutes: this.actionNeedsIrrigationDetails() ? value.durationMinutes : null,
+      plantationId: this.actionNeedsHarvestDetails() && value.plantationId
+        ? value.plantationId
+        : null,
+      cropName: this.actionNeedsHarvestDetails() ? value.cropName.trim() : null,
+      gradeName: this.actionNeedsHarvestDetails() ? value.gradeName.trim() : null,
+      totalBoxes: this.actionNeedsHarvestDetails() ? value.totalBoxes : null,
+      weightKg: this.actionNeedsHarvestDetails() ? value.weightKg : null,
+      notes: notes || null,
+    };
+
+    this.busy.set(true);
+    try {
+      const savedEntry = await this.workspaceService.saveChunkActionEntry(input);
+      this.chunkActionEntries.update((entries) =>
+        [savedEntry, ...entries.filter((entry) => entry.id !== savedEntry.id)]
+          .sort((a, b) =>
+            b.entryDate.localeCompare(a.entryDate) ||
+            b.createdAt.localeCompare(a.createdAt),
+          ),
+      );
+      if (savedEntry.materialCost > 0) {
+        this.applyGodownInputCost([{
+          chunkId: savedEntry.chunkId,
+          totalCost: savedEntry.materialCost,
+        }]);
+      }
+      this.closeChunkActionForm(true);
+      this.notifications.success(`${context.action.label} recorded for ${context.chunk.plot_code}.`);
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this chunk action.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async loadChunkActionMaterials(actionCode: ChunkActionCode): Promise<void> {
+    const requestId = ++this.chunkActionMaterialsRequestId;
+    this.chunkActionMaterialsLoading.set(true);
+    try {
+      const items = await this.godownService.getItems(this.requireValidFarmId());
+      if (
+        requestId !== this.chunkActionMaterialsRequestId ||
+        this.activeChunkAction()?.action.code !== actionCode
+      ) {
+        return;
+      }
+      const categories = INVENTORY_CATEGORIES_BY_ACTION[actionCode] ?? [];
+      this.chunkActionMaterials.set(items.filter((item) =>
+        item.isActive &&
+        categories.includes(item.category),
+      ));
+    } catch (error) {
+      if (requestId === this.chunkActionMaterialsRequestId) {
+        this.chunkActionMaterialsError.set(
+          error instanceof Error ? error.message : 'Godown materials could not be loaded.',
+        );
+      }
+    } finally {
+      if (requestId === this.chunkActionMaterialsRequestId) {
+        this.chunkActionMaterialsLoading.set(false);
+      }
+    }
+  }
+
   public openPlantationForm(chunkId: string, plantation?: ChunkPlantation): void {
     if (this.chunks().some((chunk) => chunk.id === chunkId && chunk.isDisabled)) {
       return;
@@ -186,10 +548,8 @@ export class FarmWorkspaceComponent implements OnInit {
     this.clearMessages();
     this.plantationChunkId.set(chunkId);
     this.editingPlantation.set(plantation ?? null);
+    this.setPlantingMaterialValidators(!plantation);
     this.plantationForm.reset({
-      plantName: plantation?.plant_name ?? '',
-      plantCategory: plantation?.plant_category ?? 'TREE',
-      plantCount: plantation?.plant_count ?? 0,
       expectedYieldType: plantation?.expected_yield_type ?? 'FRUIT',
       expectedYieldQty: plantation?.expected_yield_qty ?? 0,
       expectedYieldUnit: plantation?.expected_yield_unit ?? 'kg',
@@ -198,21 +558,50 @@ export class FarmWorkspaceComponent implements OnInit {
       materialQuantity: null,
     });
     if (!plantation) {
-      void this.godownService.getItems(this.requireValidFarmId()).then((items) => {
-        this.plantationMaterials.set(items.filter((item) => item.category === 'PLANTATION' && item.isActive));
+      this.plantationMaterials.set([]);
+      this.plantationMaterialsError.set('');
+      this.plantationMaterialsLoading.set(true);
+      void Promise.all([
+        this.godownService.getItems(this.requireValidFarmId()),
+        this.godownService.getStockSummary(this.requireValidFarmId()),
+      ]).then(([items, stocks]) => {
+        const availableStockByItemId = new Map(
+          stocks.map((stock) => [stock.itemId, stock.availableQty]),
+        );
+        this.plantationMaterials.set(
+          items.flatMap((item) => {
+            const availableQty = availableStockByItemId.get(item.id) ?? 0;
+            return item.category === 'PLANTATION' &&
+              item.isActive &&
+              availableQty > 0
+              ? [{ ...item, availableQty }]
+              : [];
+          }),
+        );
       }).catch((error: unknown) => {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Planting materials could not be loaded.');
-      });
+        this.plantationMaterialsError.set(
+          error instanceof Error ? error.message : 'Planting materials could not be loaded.',
+        );
+      }).finally(() => this.plantationMaterialsLoading.set(false));
     }
+  }
+
+  public availablePlantingMaterialQuantity(): number | null {
+    const itemId = this.plantationForm.controls.materialItemId.value;
+    return this.plantationMaterials().find((item) => item.id === itemId)?.availableQty ?? null;
+  }
+
+  public plantingMaterialLabel(item: GodownItem & { availableQty: number }): string {
+    const itemName = item.variety ? `${item.name} (${item.variety})` : item.name;
+    return `${itemName} (${item.availableQty} ${item.unit} available)`;
   }
 
   public closePlantationForm(): void {
     this.plantationChunkId.set('');
     this.editingPlantation.set(null);
+    this.plantationMaterialsError.set('');
+    this.setPlantingMaterialValidators(false);
     this.plantationForm.reset({
-      plantName: '',
-      plantCategory: 'TREE',
-      plantCount: 0,
       expectedYieldType: 'FRUIT',
       expectedYieldQty: 0,
       expectedYieldUnit: 'kg',
@@ -263,19 +652,33 @@ export class FarmWorkspaceComponent implements OnInit {
       return;
     }
     const value = this.plantationForm.getRawValue();
-    if (
-      !this.editingPlantation() &&
-      ((Boolean(value.materialItemId) && !(Number(value.materialQuantity) > 0)) ||
-        (!value.materialItemId && value.materialQuantity != null && Number(value.materialQuantity) > 0))
-    ) {
-      this.errorMessage.set('Choose a planting material and enter its quantity together.');
-      return;
+    const editingPlantation = this.editingPlantation();
+    let plantName = editingPlantation?.plant_name ?? '';
+    let plantCategory = editingPlantation?.plant_category ?? null;
+    let plantCount = editingPlantation?.plant_count ?? 0;
+    if (!this.editingPlantation()) {
+      const material = this.plantationMaterials().find((item) => item.id === value.materialItemId);
+      const quantity = Number(value.materialQuantity);
+      if (!material || !Number.isFinite(quantity) || quantity <= 0) {
+        this.errorMessage.set('Select a planting material with available Godown stock and enter its quantity.');
+        return;
+      }
+      if (quantity > material.availableQty) {
+        this.errorMessage.set(`${material.name} has only ${material.availableQty} ${material.unit} available in Godown.`);
+        return;
+      }
+      if (!Number.isSafeInteger(quantity)) {
+        this.errorMessage.set('Planting quantity must be a whole number because it also sets the plant count.');
+        return;
+      }
+      plantName = material.name;
+      plantCount = quantity;
     }
     const input: PlantationInput = {
       chunkId: this.plantationChunkId(),
-      plantName: value.plantName.trim(),
-      plantCategory: value.plantCategory,
-      plantCount: value.plantCount,
+      plantName,
+      plantCategory,
+      plantCount,
       expectedYieldType: value.expectedYieldType,
       expectedYieldQty: value.expectedYieldQty,
       expectedYieldUnit: value.expectedYieldUnit.trim(),
@@ -286,7 +689,6 @@ export class FarmWorkspaceComponent implements OnInit {
     };
     this.busy.set(true);
     try {
-      const editingPlantation = this.editingPlantation();
       const savedPlantation = editingPlantation
         ? await this.workspaceService.updatePlantation(this.requireValidFarmId(), editingPlantation.id, input)
         : await this.workspaceService.addPlantation(this.requireValidFarmId(), input);
@@ -311,6 +713,24 @@ export class FarmWorkspaceComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private setPlantingMaterialValidators(required: boolean): void {
+    const materialItemId = this.plantationForm.controls.materialItemId;
+    const materialQuantity = this.plantationForm.controls.materialQuantity;
+    if (required) {
+      materialItemId.setValidators(Validators.required);
+      materialQuantity.setValidators([
+        Validators.required,
+        Validators.min(1),
+        Validators.pattern(/^\d+$/),
+      ]);
+    } else {
+      materialItemId.clearValidators();
+      materialQuantity.clearValidators();
+    }
+    materialItemId.updateValueAndValidity({ emitEvent: false });
+    materialQuantity.updateValueAndValidity({ emitEvent: false });
   }
 
   public async deletePlantation(plantation: ChunkPlantation): Promise<void> {
@@ -510,7 +930,7 @@ export class FarmWorkspaceComponent implements OnInit {
     this.errorMessage.set('');
     this.chunkInputCosts.set([]);
     try {
-      const [masterData, plantations, chunkInputCosts] = await Promise.all([
+      const [masterData, plantations, chunkInputCosts, actionEntries] = await Promise.all([
         this.workspaceService.getMasterData(farmId, (fresh) => {
           if (requestId === this.workspaceRequestId) {
             this.applyMasterData(fresh);
@@ -522,6 +942,7 @@ export class FarmWorkspaceComponent implements OnInit {
           }
         }),
         this.godownService.getChunkInputCosts(farmId),
+        this.workspaceService.getChunkActionEntries(farmId),
       ]);
       if (requestId !== this.workspaceRequestId) {
         return;
@@ -529,6 +950,7 @@ export class FarmWorkspaceComponent implements OnInit {
       this.applyMasterData(masterData);
       this.plantations.set(plantations);
       this.chunkInputCosts.set(chunkInputCosts);
+      this.chunkActionEntries.set(actionEntries);
     } catch (error) {
       if (requestId !== this.workspaceRequestId) {
         return;

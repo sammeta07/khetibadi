@@ -1,19 +1,24 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
+import { ChunkActionCode } from '../../../shared/models/domain.models';
 
 export type GodownCategory =
+  | ChunkActionCode
+  | 'OTHER'
   | 'FERTILIZER_PESTICIDE'
-  | 'PLANTATION'
   | 'FIELD_SUPPLY'
-  | 'PACKAGING'
-  | 'OTHER';
+  | 'PACKAGING';
 
 export interface GodownItem {
   id: string;
   farmId: string;
   name: string;
   category: GodownCategory;
+  variety?: string | null;
   unit: string;
+  isReturnable?: boolean;
+  availableQuantity?: number;
+  issuedQuantity?: number;
   isActive: boolean;
 }
 
@@ -21,7 +26,10 @@ export interface GodownStock {
   itemId: string;
   name: string;
   category: GodownCategory;
+  variety?: string | null;
   unit: string;
+  isReturnable?: boolean;
+  issuedQuantity?: number;
   purchasedQty: number;
   usedQty: number;
   availableQty: number;
@@ -39,6 +47,7 @@ export interface GodownMovement {
   farmId: string;
   itemId: string;
   itemName: string;
+  variety?: string | null;
   unit: string;
   movementType: 'IN' | 'OUT' | 'ADJUSTMENT';
   quantity: number;
@@ -63,6 +72,8 @@ export interface GodownPurchase {
     id: string;
     itemId: string;
     itemName: string;
+    category: GodownCategory;
+    variety?: string | null;
     unit: string;
     quantity: number;
     unitPrice: number;
@@ -84,7 +95,8 @@ export class GodownService {
     const result = await this.graphql.request<{ godownItems: GodownItem[] }>(`
       query($farmId: ID!) {
         godownItems(farmId: $farmId) {
-          id farmId name category unit isActive
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
         }
       }
     `, { farmId });
@@ -95,8 +107,8 @@ export class GodownService {
     const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
       query($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit purchasedQty usedQty
-          availableQty avgUnitCost stockValue
+          itemId name category variety unit isReturnable issuedQuantity
+          purchasedQty usedQty availableQty avgUnitCost stockValue
         }
       }
     `, { farmId });
@@ -124,11 +136,11 @@ export class GodownService {
     }>(`
       query($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit purchasedQty usedQty
-          availableQty avgUnitCost stockValue
+          itemId name category variety unit isReturnable issuedQuantity
+          purchasedQty usedQty availableQty avgUnitCost stockValue
         }
         godownMovements(farmId: $farmId) {
-          id farmId itemId itemName unit movementType quantity unitCost
+          id farmId itemId itemName variety unit movementType quantity unitCost
           referenceType referenceId chunkId movementDate notes createdAt
         }
       }
@@ -143,15 +155,16 @@ export class GodownService {
     return this.graphql.request<GodownDataResponse>(`
       query($farmId: ID!) {
         godownItems(farmId: $farmId) {
-          id farmId name category unit isActive
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
         }
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit purchasedQty usedQty
-          availableQty avgUnitCost stockValue
+          itemId name category variety unit isReturnable issuedQuantity
+          purchasedQty usedQty availableQty avgUnitCost stockValue
         }
         godownPurchases(farmId: $farmId) {
           id purchaseDate supplierName invoiceNo paymentStatus totalAmount notes
-          items { id itemId itemName unit quantity unitPrice totalPrice }
+          items { id itemId itemName category variety unit quantity unitPrice totalPrice }
         }
       }
     `, { farmId });
@@ -160,12 +173,15 @@ export class GodownService {
   async createItem(farmId: string, input: {
     name: string;
     category: GodownCategory;
+    variety?: string | null;
     unit: string;
+    isReturnable?: boolean;
   }): Promise<GodownItem> {
     const result = await this.graphql.request<{ createGodownItem: GodownItem }>(`
       mutation($farmId: ID!, $input: CreateGodownItemInput!) {
         createGodownItem(farmId: $farmId, input: $input) {
-          id farmId name category unit isActive
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
         }
       }
     `, { farmId, input });
@@ -175,16 +191,58 @@ export class GodownService {
   async updateItem(farmId: string, itemId: string, input: {
     name: string;
     category: GodownCategory;
+    variety?: string | null;
     unit: string;
+    isReturnable: boolean;
     isActive: boolean;
-  }): Promise<void> {
-    await this.graphql.request(`
+  }): Promise<GodownItem> {
+    const result = await this.graphql.request<{ updateGodownItem: GodownItem }>(`
       mutation($farmId: ID!, $itemId: ID!, $input: UpdateGodownItemInput!) {
         updateGodownItem(farmId: $farmId, itemId: $itemId, input: $input) {
-          id
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
         }
       }
     `, { farmId, itemId, input });
+    return result.updateGodownItem;
+  }
+
+  async deleteItem(farmId: string, itemId: string): Promise<void> {
+    const result = await this.graphql.request<{ deleteGodownItem: boolean }>(`
+      mutation($farmId: ID!, $itemId: ID!) {
+        deleteGodownItem(farmId: $farmId, itemId: $itemId)
+      }
+    `, { farmId, itemId });
+    if (!result.deleteGodownItem) {
+      throw new Error('Godown item could not be deleted.');
+    }
+  }
+
+  async returnItem(
+    farmId: string,
+    itemId: string,
+    quantity: number,
+    damagedQuantity: number,
+  ): Promise<GodownItem> {
+    const result = await this.graphql.request<{ returnGodownItem: GodownItem }>(`
+      mutation(
+        $farmId: ID!,
+        $itemId: ID!,
+        $quantity: Float!,
+        $damagedQuantity: Float!
+      ) {
+        returnGodownItem(
+          farmId: $farmId,
+          itemId: $itemId,
+          quantity: $quantity,
+          damagedQuantity: $damagedQuantity
+        ) {
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
+        }
+      }
+    `, { farmId, itemId, quantity, damagedQuantity });
+    return result.returnGodownItem;
   }
 
   async createPurchase(input: {
@@ -193,7 +251,6 @@ export class GodownService {
     supplierName: string;
     invoiceNo: string | null;
     paymentStatus: 'PAID' | 'PENDING';
-    notes: string | null;
     items: Array<{ itemId: string; quantity: number; unitPrice: number }>;
   }): Promise<void> {
     await this.graphql.request(`

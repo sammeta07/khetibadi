@@ -24,7 +24,21 @@ export const farmListResolvers = {
       const [chunks, fertilizers, members] = await Promise.all([
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
-                  notes, created_by, is_active, is_disabled AS "isDisabled"
+                  notes, created_by, is_active, is_disabled AS "isDisabled",
+                  COALESCE((
+                    SELECT json_agg(
+                      json_build_object(
+                        'id', action.id,
+                        'code', action.code,
+                        'label', action.label,
+                        'sortOrder', action.sort_order,
+                        'isActive', action.is_active
+                      ) ORDER BY action.sort_order, action.id
+                    )
+                    FROM chunk_actions assigned
+                    JOIN chunk_actions_master action ON action.id = assigned.action_id
+                    WHERE assigned.chunk_id = plots.id AND action.is_active = TRUE
+                  ), '[]'::json) AS actions
            FROM plots
            WHERE farm_id = $1
              AND ($2::int[] IS NULL OR id = ANY($2::int[]))

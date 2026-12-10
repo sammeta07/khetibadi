@@ -4,7 +4,11 @@ export const godownTypeDefs = `
     farmId: ID!
     name: String!
     category: String!
+    variety: String
     unit: String!
+    isReturnable: Boolean!
+    availableQuantity: Float!
+    issuedQuantity: Float!
     isActive: Boolean!
     createdAt: String!
   }
@@ -13,7 +17,10 @@ export const godownTypeDefs = `
     itemId: ID!
     name: String!
     category: String!
+    variety: String
     unit: String!
+    isReturnable: Boolean!
+    issuedQuantity: Float!
     purchasedQty: Float!
     usedQty: Float!
     availableQty: Float!
@@ -30,6 +37,8 @@ export const godownTypeDefs = `
     id: ID!
     itemId: ID!
     itemName: String!
+    category: String!
+    variety: String
     unit: String!
     quantity: Float!
     unitPrice: Float!
@@ -55,6 +64,7 @@ export const godownTypeDefs = `
     farmId: ID!
     itemId: ID!
     itemName: String!
+    variety: String
     unit: String!
     movementType: String!
     quantity: Float!
@@ -70,13 +80,17 @@ export const godownTypeDefs = `
   input CreateGodownItemInput {
     name: String!
     category: String!
+    variety: String
     unit: String!
+    isReturnable: Boolean = false
   }
 
   input UpdateGodownItemInput {
     name: String!
     category: String!
+    variety: String
     unit: String!
+    isReturnable: Boolean!
     isActive: Boolean!
   }
 
@@ -107,6 +121,13 @@ export const godownTypeDefs = `
   extend type Mutation {
     createGodownItem(farmId: ID!, input: CreateGodownItemInput!): GodownItem!
     updateGodownItem(farmId: ID!, itemId: ID!, input: UpdateGodownItemInput!): GodownItem!
+    deleteGodownItem(farmId: ID!, itemId: ID!): Boolean!
+    returnGodownItem(
+      farmId: ID!
+      itemId: ID!
+      quantity: Float!
+      damagedQuantity: Float = 0
+    ): GodownItem!
     createGodownPurchase(input: CreateGodownPurchaseInput!): GodownPurchase!
     markPurchasePaid(farmId: ID!, purchaseId: ID!): GodownPurchase!
   }

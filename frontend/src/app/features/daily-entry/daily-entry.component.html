@@ -114,7 +114,10 @@
                       />
                       <div class="godown-entry-info">
                         <div class="godown-title-row">
-                          <label [for]="'godown-selected-' + control.stock.itemId">{{ control.stock.name }}</label>
+                          <label [for]="'godown-selected-' + control.stock.itemId">{{ godownItemLabel(control.stock) }}</label>
+                          @if (control.stock.isReturnable) {
+                            <span class="godown-returnable-pill">Returnable</span>
+                          }
                           <span class="godown-cat-pill">{{ godownCategoryLabel(control.stock.category) }}</span>
                         </div>
                         <span class="godown-avail-text">
@@ -129,7 +132,7 @@
                         min="0.01"
                         step="0.01"
                         [formControl]="control.quantity"
-                        [attr.aria-label]="'Quantity per chunk in ' + control.stock.unit + ' for ' + control.stock.name"
+                        [attr.aria-label]="'Quantity per chunk in ' + control.stock.unit + ' for ' + godownItemLabel(control.stock)"
                         (input)="refreshFormState()"
                         (focus)="scrollFocusedInputIntoView($event)"
                       />
@@ -176,7 +179,10 @@
                   />
                   <div class="godown-entry-info">
                     <div class="godown-title-row">
-                      <label [for]="'godown-available-' + control.stock.itemId">{{ control.stock.name }}</label>
+                      <label [for]="'godown-available-' + control.stock.itemId">{{ godownItemLabel(control.stock) }}</label>
+                      @if (control.stock.isReturnable) {
+                        <span class="godown-returnable-pill">Returnable</span>
+                      }
                       <span class="godown-cat-pill">{{ godownCategoryLabel(control.stock.category) }}</span>
                     </div>
                     <span class="godown-avail-text">

@@ -137,10 +137,34 @@
                   <button
                     class="button button-primary farm-action-btn"
                     type="submit"
-                    [disabled]="isAddingChunksToFarm(farm.id) || !chunkCodesForFarm(farm.id).trim()"
+                    [disabled]="isAddingChunksToFarm(farm.id) || !chunkCodesForFarm(farm.id).trim() || !selectedChunkActionCodesForFarm(farm.id).length"
                   >
                     {{ isAddingChunksToFarm(farm.id) ? 'Adding…' : '+ Add Chunks' }}
                   </button>
+                  <div class="farm-chunk-action-panel">
+                    <div class="farm-chunk-action-heading">
+                      <span>Chunk Actions ({{ selectedChunkActionCodesForFarm(farm.id).length }} selected)</span>
+                      <button
+                        class="farm-chunk-action-select-all"
+                        type="button"
+                        (click)="selectAllChunkActionsForFarm(farm.id)"
+                      >Select all</button>
+                    </div>
+                    <div class="farm-chunk-action-options">
+                      @for (action of chunkActions(); track action.id) {
+                        <label class="farm-chunk-action-option" [for]="'chunk-action-' + farm.id + '-' + action.code">
+                          <input
+                            type="checkbox"
+                            [id]="'chunk-action-' + farm.id + '-' + action.code"
+                            [checked]="selectedChunkActionCodesForFarm(farm.id).includes(action.code)"
+                            [attr.aria-label]="action.label + ' action for ' + farm.farm_name"
+                            (change)="toggleChunkActionForFarm(farm.id, action.code, $event)"
+                          />
+                          <span>{{ action.label }}</span>
+                        </label>
+                      }
+                    </div>
+                  </div>
                 </form>
               }
             </div>

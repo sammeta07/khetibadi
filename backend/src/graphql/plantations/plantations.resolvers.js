@@ -11,18 +11,15 @@ import { normalizeLower } from '../../utils/sanitize.js';
 
 const yieldUnits = new Set(['kg', 'quintal', 'ton', 'litre', 'pieces', 'crates', 'box']);
 
-function validatePlantationInput(input) {
+function validatePlantationInput(input, { requireMaterial = false } = {}) {
   const plantName = requiredText(normalizeLower(input.plantName), 'Plant name', 100);
-  const plantCount = Number(input.plantCount);
+  const requestedPlantCount = input.plantCount == null ? null : Number(input.plantCount);
   const expectedYieldQty = Number(input.expectedYieldQty);
   const expectedYieldUnit = requiredText(normalizeLower(input.expectedYieldUnit), 'Expected yield unit', 20);
   const plantedDate = input.plantedDate == null || input.plantedDate.trim() === ''
     ? null
     : input.plantedDate;
 
-  if (!Number.isSafeInteger(plantCount) || plantCount < 0) {
-    throw fail('Plant count must be a non-negative whole number.');
-  }
   if (
     !Number.isFinite(expectedYieldQty) ||
     expectedYieldQty < 0 ||
@@ -44,6 +41,9 @@ function validatePlantationInput(input) {
   if ((materialItemId === null) !== (materialQuantity === null)) {
     throw fail('Select a planting material and enter its quantity together.');
   }
+  if (requireMaterial && materialItemId === null) {
+    throw fail('Planting material must be selected from available Godown stock.');
+  }
   if (
     materialQuantity !== null &&
     (!Number.isFinite(materialQuantity) || materialQuantity <= 0 ||
@@ -52,10 +52,17 @@ function validatePlantationInput(input) {
   ) {
     throw fail('Planting material quantity must be greater than zero with at most two decimal places.');
   }
+  if (requireMaterial && !Number.isSafeInteger(materialQuantity)) {
+    throw fail('Planting quantity must be a whole number because it also sets the plant count.');
+  }
+  const plantCount = requireMaterial ? materialQuantity : requestedPlantCount;
+  if (!Number.isSafeInteger(plantCount) || plantCount < 0) {
+    throw fail('Plant count must be a non-negative whole number.');
+  }
   return {
     chunkId: positiveId(input.chunkId, 'Chunk ID'),
     plantName,
-    plantCategory: input.plantCategory,
+    plantCategory: input.plantCategory ?? null,
     plantCount,
     expectedYieldType: input.expectedYieldType,
     expectedYieldQty,
@@ -68,7 +75,8 @@ function validatePlantationInput(input) {
 
 async function loadPlantation(client, farmId, plantationId) {
   const result = await client.query(
-    `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
+    `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name,
+            cp.plant_category, cp.plant_count,
             expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
             expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
             cp.material_item_id,
@@ -134,7 +142,8 @@ export const plantationResolvers = {
         }
       }
       const result = await pool.query(
-        `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.plant_category, cp.plant_count,
+        `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name,
+                cp.plant_category, cp.plant_count,
                 expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
                 expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
                 cp.material_item_id,
@@ -159,7 +168,7 @@ export const plantationResolvers = {
     addChunkPlantation: async (_, { farmId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       const user = requireFarmSupervisorOrOwner(context, id);
-      const values = validatePlantationInput(input);
+      const values = validatePlantationInput(input, { requireMaterial: true });
       const plantationId = await withTransaction(async (client) => {
         const chunk = await client.query(
           `SELECT id FROM plots
@@ -171,13 +180,17 @@ export const plantationResolvers = {
         let unitCost = 0;
         if (values.materialItemId !== null) {
           const itemResult = await client.query(
-            `SELECT id, name, unit FROM godown_items
+            `SELECT id, name, unit, is_returnable AS "isReturnable"
+             FROM godown_items
              WHERE id = $1 AND farm_id = $2 AND category = 'PLANTATION' AND is_active = TRUE
              FOR UPDATE`,
             [values.materialItemId, id],
           );
           const item = itemResult.rows[0];
           if (!item) throw fail('Selected planting material is unavailable for this farm.', 'NOT_FOUND');
+          if (normalizeLower(item.name) !== values.plantName) {
+            throw fail('Plant name must match the selected item in Godown.');
+          }
           const stockResult = await client.query(
             `SELECT COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0)
                     - COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'OUT'), 0)
@@ -195,6 +208,14 @@ export const plantationResolvers = {
             throw fail(`${item.name} has ${stock.available} ${item.unit} available.`, 'INSUFFICIENT_GODOWN_STOCK');
           }
           unitCost = Number(stock.average_cost);
+          if (item.isReturnable) {
+            await client.query(
+              `UPDATE godown_items
+               SET issued_quantity = issued_quantity + $3
+               WHERE farm_id = $1 AND id = $2`,
+              [id, values.materialItemId, values.materialQuantity],
+            );
+          }
         }
 
         const materialCost = Math.round(values.materialQuantity * unitCost * 100) / 100;
