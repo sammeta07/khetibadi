@@ -5,7 +5,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, map } from 'rxjs';
 import { FarmWorkspaceComponent } from './farm-workspace.component';
-import { DailyEntryComponent } from '../daily-entry/daily-entry.component';
 import { ReportComponent } from '../reports/report.component';
 import { ExportDispatchComponent } from './export-dispatch.component';
 import { FarmAnalyticsComponent } from './farm-analytics.component';
@@ -20,7 +19,7 @@ import { ChunkPlantation } from './farm-workspace.service';
 import { Fertilizer } from '../../shared/models/domain.models';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
-type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' | 'workers' | 'analytics';
+type WorkspaceTab = 'entry' | 'chunks' | 'reports' | 'exports' | 'workers' | 'analytics';
 
 @Component({
   selector: 'app-farm-workspace-tab',
@@ -29,7 +28,6 @@ type WorkspaceTab = 'entry' | 'chunks' | 'fertilizers' | 'reports' | 'exports' |
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    DailyEntryComponent,
     ReportComponent,
     ExportDispatchComponent,
     FarmAnalyticsComponent,
@@ -137,10 +135,6 @@ export class FarmWorkspaceTabComponent implements OnInit {
   addFertilizerStock = (fertilizer: Fertilizer, event: SubmitEvent): Promise<void> =>
     this.workspace.addFertilizerStock(fertilizer, event);
   formatStockQuantity = (value: number): string => this.workspace.formatStockQuantity(value);
-  applyStockConsumption = (items: Array<{ fertilizerId: string; quantity: number }>): void =>
-    this.workspace.applyFertilizerConsumption(items);
-  applyGodownInputCost = (items: Array<{ chunkId: string; totalCost: number }>): void =>
-    this.workspace.applyGodownInputCost(items);
   setFertilizerActive = (fertilizer: Fertilizer, isActive: boolean): Promise<void> =>
     this.workspace.setFertilizerActive(fertilizer, isActive);
   setFertilizerActiveFromCheckbox = (fertilizer: Fertilizer, event: Event): Promise<void> =>

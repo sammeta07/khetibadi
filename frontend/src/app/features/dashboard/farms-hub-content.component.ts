@@ -6,7 +6,8 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
 import { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
-import { FarmsHubComponent } from './dashboard.component';
+import { FarmCardChunk, FarmsHubComponent } from './dashboard.component';
+import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 
 type FarmsHubTab = 'owned' | 'invitations';
 
@@ -18,6 +19,7 @@ type FarmsHubTab = 'owned' | 'invitations';
     EmptyStateComponent,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
+    NormalizeTextDirective,
   ],
   templateUrl: './farms-hub-content.component.html',
   styleUrl: './dashboard.component.scss',
@@ -84,6 +86,14 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.statsFor(farmId);
   }
 
+  protected isFarmCardChunkChanging(farmId: string, chunkId: string): boolean {
+    return this.hub.isFarmCardChunkChanging(farmId, chunkId);
+  }
+
+  protected toggleFarmCardChunk(farm: Farm, chunk: FarmCardChunk, event: Event): Promise<void> {
+    return this.hub.toggleFarmCardChunk(farm, chunk, event);
+  }
+
   protected openAddFarm(): void {
     this.hub.openAddFarm();
   }
@@ -102,6 +112,22 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected openFarm(farm: Farm): void {
     this.hub.openFarm(farm);
+  }
+
+  protected chunkCodesForFarm(farmId: string): string {
+    return this.hub.chunkCodesForFarm(farmId);
+  }
+
+  protected setChunkCodesForFarm(farmId: string, event: Event): void {
+    this.hub.setChunkCodesForFarm(farmId, (event.target as HTMLInputElement).value);
+  }
+
+  protected isAddingChunksToFarm(farmId: string): boolean {
+    return this.hub.isAddingChunksToFarm(farmId);
+  }
+
+  protected addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {
+    return this.hub.addChunksToFarm(farm, event);
   }
 
   protected selectInvitationSubTab(tab: 'received' | 'sent'): void {

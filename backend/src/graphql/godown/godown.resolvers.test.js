@@ -10,6 +10,9 @@ test('Godown schema compiles into the executable GraphQL schema', () => {
   assert.ok(schema.getQueryType().getFields().godownStockSummary);
   assert.ok(schema.getQueryType().getFields().godownChunkInputCosts);
   assert.ok(schema.getMutationType().getFields().createGodownPurchase);
+  assert.equal(schema.getType('GodownItem').getFields().lowStockThreshold, undefined);
+  assert.equal(schema.getType('GodownStockSummary').getFields().isLowStock, undefined);
+  assert.equal(schema.getType('CreateGodownItemInput').getFields().lowStockThreshold, undefined);
 });
 
 test('godownStockSummary returns a farm-scoped non-null array', async () => {

@@ -5,7 +5,8 @@ export type GodownCategory =
   | 'FERTILIZER_PESTICIDE'
   | 'PLANTATION'
   | 'FIELD_SUPPLY'
-  | 'PACKAGING';
+  | 'PACKAGING'
+  | 'OTHER';
 
 export interface GodownItem {
   id: string;
@@ -13,7 +14,6 @@ export interface GodownItem {
   name: string;
   category: GodownCategory;
   unit: string;
-  lowStockThreshold: number;
   isActive: boolean;
 }
 
@@ -22,13 +22,11 @@ export interface GodownStock {
   name: string;
   category: GodownCategory;
   unit: string;
-  lowStockThreshold: number;
   purchasedQty: number;
   usedQty: number;
   availableQty: number;
   avgUnitCost: number;
   stockValue: number;
-  isLowStock: boolean;
 }
 
 export interface GodownChunkInputCost {
@@ -86,7 +84,7 @@ export class GodownService {
     const result = await this.graphql.request<{ godownItems: GodownItem[] }>(`
       query($farmId: ID!) {
         godownItems(farmId: $farmId) {
-          id farmId name category unit lowStockThreshold isActive
+          id farmId name category unit isActive
         }
       }
     `, { farmId });
@@ -97,8 +95,8 @@ export class GodownService {
     const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
       query($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit lowStockThreshold purchasedQty usedQty
-          availableQty avgUnitCost stockValue isLowStock
+          itemId name category unit purchasedQty usedQty
+          availableQty avgUnitCost stockValue
         }
       }
     `, { farmId });
@@ -126,8 +124,8 @@ export class GodownService {
     }>(`
       query($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit lowStockThreshold purchasedQty usedQty
-          availableQty avgUnitCost stockValue isLowStock
+          itemId name category unit purchasedQty usedQty
+          availableQty avgUnitCost stockValue
         }
         godownMovements(farmId: $farmId) {
           id farmId itemId itemName unit movementType quantity unitCost
@@ -145,11 +143,11 @@ export class GodownService {
     return this.graphql.request<GodownDataResponse>(`
       query($farmId: ID!) {
         godownItems(farmId: $farmId) {
-          id farmId name category unit lowStockThreshold isActive
+          id farmId name category unit isActive
         }
         godownStockSummary(farmId: $farmId) {
-          itemId name category unit lowStockThreshold purchasedQty usedQty
-          availableQty avgUnitCost stockValue isLowStock
+          itemId name category unit purchasedQty usedQty
+          availableQty avgUnitCost stockValue
         }
         godownPurchases(farmId: $farmId) {
           id purchaseDate supplierName invoiceNo paymentStatus totalAmount notes
@@ -163,12 +161,11 @@ export class GodownService {
     name: string;
     category: GodownCategory;
     unit: string;
-    lowStockThreshold: number;
   }): Promise<GodownItem> {
     const result = await this.graphql.request<{ createGodownItem: GodownItem }>(`
       mutation($farmId: ID!, $input: CreateGodownItemInput!) {
         createGodownItem(farmId: $farmId, input: $input) {
-          id farmId name category unit lowStockThreshold isActive
+          id farmId name category unit isActive
         }
       }
     `, { farmId, input });
@@ -179,7 +176,6 @@ export class GodownService {
     name: string;
     category: GodownCategory;
     unit: string;
-    lowStockThreshold: number;
     isActive: boolean;
   }): Promise<void> {
     await this.graphql.request(`

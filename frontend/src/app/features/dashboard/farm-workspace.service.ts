@@ -53,6 +53,38 @@ export interface PlantationInput {
   materialQuantity?: number | null;
 }
 
+export function parseChunkCodeInput(raw: string): string[] {
+  const input = raw.trim().toUpperCase();
+  if (!input) {
+    throw new Error('Enter one or more chunk codes.');
+  }
+  const range = /^([A-Z]+)(\d+)\s+TO\s+([A-Z]+)(\d+)$/.exec(input);
+  let codes: string[];
+  if (range) {
+    if (range[1] !== range[3]) {
+      throw new Error('Chunk range prefixes must match, such as C1 to C10.');
+    }
+    const start = Number(range[2]);
+    const end = Number(range[4]);
+    if (end < start || end - start >= 200) {
+      throw new Error('Use an ascending chunk range of no more than 200 chunks.');
+    }
+    const width = Math.max(range[2].length, range[4].length);
+    codes = Array.from({ length: end - start + 1 }, (_, index) =>
+      `${range[1]}${String(start + index).padStart(width, '0')}`,
+    );
+  } else {
+    codes = [...new Set(input.split(',').map((code) => code.trim()).filter(Boolean))];
+    if (codes.some((code) => !/^[A-Z]+\d+$/.test(code))) {
+      throw new Error('Use chunk codes like C1, C2 or a range like C1 to C10.');
+    }
+  }
+  if (codes.length > 200) {
+    throw new Error('Add no more than 200 chunks at a time.');
+  }
+  return codes;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FarmWorkspaceService {
   private readonly graphql = inject(GraphqlService);

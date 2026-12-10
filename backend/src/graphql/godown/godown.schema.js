@@ -5,7 +5,6 @@ export const godownTypeDefs = `
     name: String!
     category: String!
     unit: String!
-    lowStockThreshold: Float!
     isActive: Boolean!
     createdAt: String!
   }
@@ -15,13 +14,11 @@ export const godownTypeDefs = `
     name: String!
     category: String!
     unit: String!
-    lowStockThreshold: Float!
     purchasedQty: Float!
     usedQty: Float!
     availableQty: Float!
     avgUnitCost: Float!
     stockValue: Float!
-    isLowStock: Boolean!
   }
 
   type GodownChunkInputCost {
@@ -74,14 +71,12 @@ export const godownTypeDefs = `
     name: String!
     category: String!
     unit: String!
-    lowStockThreshold: Float = 0
   }
 
   input UpdateGodownItemInput {
     name: String!
     category: String!
     unit: String!
-    lowStockThreshold: Float!
     isActive: Boolean!
   }
 

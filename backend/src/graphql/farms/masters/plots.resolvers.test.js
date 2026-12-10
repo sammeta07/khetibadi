@@ -18,6 +18,66 @@ const supervisorContext = {
   supervisorFarmIds: new Set([farmId]),
 };
 
+test('setupFarmMasters inserts new chunks disabled by default', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.startsWith('INSERT INTO plots')) {
+        return { rows: [{ chunk_code: 'c9' }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  });
+
+  try {
+    await plotsResolvers.Mutation.setupFarmMasters(
+      null,
+      { farmId: String(farmId), chunkCodes: ['C9'], fertilizers: [] },
+      supervisorContext,
+    );
+    const insert = calls.find(({ sql }) => sql.startsWith('INSERT INTO plots'));
+    assert.match(insert.sql, /created_by, is_disabled/);
+    assert.match(insert.sql, /SELECT \$1, input\.chunk_code, \$3, TRUE/);
+    assert.deepEqual(insert.values, [farmId, ['c9'], supervisorContext.user.id]);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
+test('setupFarmMasters rejects a chunk code that already exists', async () => {
+  const originalConnect = pool.connect;
+  let insertCalled = false;
+  pool.connect = async () => ({
+    query: async (sql) => {
+      if (sql.startsWith('SELECT chunk_code')) {
+        return { rows: [{ chunk_code: 'c9' }] };
+      }
+      if (sql.startsWith('INSERT INTO plots')) {
+        insertCalled = true;
+      }
+      return { rows: [] };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plotsResolvers.Mutation.setupFarmMasters(
+        null,
+        { farmId: String(farmId), chunkCodes: ['C9'], fertilizers: [] },
+        supervisorContext,
+      ),
+      /Chunk C9 already added\./,
+    );
+    assert.equal(insertCalled, false);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
 test('toggleChunkStatus allows owners and supervisors and returns the updated state', async () => {
   const originalQuery = pool.query;
   const calls = [];

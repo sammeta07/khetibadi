@@ -5,13 +5,13 @@
 
   <nav class="godown-tabs segmented-tabs" aria-label="Godown sections">
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">
-      Stock
+      Stock In
     </button>
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
       Purchases
     </button>
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">
-      Items Master
+      Items List
     </button>
   </nav>
 
@@ -31,22 +31,9 @@
     @if (activeTab() === 'stock') {
       <div class="godown-content">
         <div class="kpi-grid">
-          <article class="kpi-card">
+          <article class="kpi-card stock-value-card">
             <span>Total Godown Value</span>
             <strong>₹{{ totalStockValue | number:'1.0-0' }}</strong>
-            <small>{{ stocks().length }} {{ stocks().length === 1 ? 'item' : 'items' }} tracked</small>
-          </article>
-          <article
-            class="kpi-card kpi-alert"
-            [class.active-filter]="lowStockOnly()"
-            role="button"
-            tabindex="0"
-            (click)="toggleLowStockFilter()"
-            (keydown.enter)="toggleLowStockFilter()"
-          >
-            <span>Low Stock Alerts</span>
-            <strong class="alert-value">{{ lowStockCount }} {{ lowStockCount === 1 ? 'Item' : 'Items' }} Low</strong>
-            <small>{{ lowStockOnly() ? 'Showing low stock (tap to reset)' : 'Tap to filter low stock' }}</small>
           </article>
         </div>
 
@@ -73,42 +60,11 @@
 
         <div class="stock-list">
           @for (stock of filteredStocks; track stock.itemId) {
-            <article class="stock-card" [class.low-stock-card]="stock.isLowStock">
+            <article class="stock-card">
               <div class="stock-title">
                 <div class="stock-name-wrap">
                   <h3>{{ stock.name }}</h3>
-                  <span class="category-badge">{{ categoryLabel(stock.category) }}</span>
-                </div>
-                @if (stock.isLowStock) {
-                  <span class="low-stock-pill">Low Stock</span>
-                }
-              </div>
-
-              <div class="stock-balance-row">
-                <p class="stock-balance">
-                  <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> / {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }}
-                </p>
-                <span class="stock-percent">{{ stockPercent(stock) | number:'1.0-0' }}%</span>
-              </div>
-
-              <div
-                class="stock-progress"
-                role="progressbar"
-                [attr.aria-valuenow]="stockPercent(stock)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <span
-                  [class.low-bar]="stock.isLowStock"
-                  [style.width.%]="stockPercent(stock)"
-                ></span>
-              </div>
-
-              <div class="stock-footer-row">
-                <div class="stock-details">
-                  <span>Last Rate: <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</strong></span>
-                  <span>·</span>
-                  <span>Value: <strong>₹{{ stock.stockValue | number:'1.0-0' }}</strong></span>
+                  <span class="stock-percent">{{ stockPercent(stock) | number:'1.0-0' }}%</span>
                 </div>
                 <button
                   type="button"
@@ -118,12 +74,33 @@
                   + Buy More
                 </button>
               </div>
+
+              <div
+                class="stock-progress"
+                role="progressbar"
+                [attr.aria-valuenow]="stockPercent(stock)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <span [style.width.%]="stockPercent(stock)"></span>
+              </div>
+
+              <div class="stock-footer-row">
+                <div class="stock-details">
+                  <span>Rate: <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</strong></span>
+                  <span>·</span>
+                  <span>Value: <strong>₹{{ stock.stockValue | number:'1.0-0' }}</strong></span>
+                </div>
+                <p class="stock-balance">
+                  <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> / {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }}
+                </p>
+              </div>
             </article>
           } @empty {
             <div class="empty-state">
               <h3>No stock items in this view</h3>
               <p>Add a catalog item and record its first supplier purchase bill to track stock.</p>
-              <button type="button" class="primary-button" (click)="activeTab.set('items')">+ Add Catalog Item</button>
+              <button type="button" class="primary-button" (click)="activeTab.set('items')">+ Add Item to List</button>
             </div>
           }
         </div>
@@ -267,7 +244,7 @@
             </button>
 
             @if (!activeItems.length) {
-              <p class="helper-text">Create an item in Items Master before saving a purchase bill.</p>
+              <p class="helper-text">Create an item in Items List before saving a purchase bill.</p>
             }
 
             <label>
@@ -349,26 +326,25 @@
     @if (activeTab() === 'items') {
       <div class="godown-content">
         <form class="item-form" (submit)="saveItem($event)">
-          <h3>Add Godown Catalog Item</h3>
-          <div class="form-grid">
+          <div class="form-grid item-form-grid">
+            <label class="item-category-field">
+              Category *
+              <select name="category" [(ngModel)]="itemForm.category">
+                @for (category of categories; track category.value) {
+                  <option [value]="category.value">{{ category.label }}</option>
+                }
+              </select>
+            </label>
             <label>
               Item Name *
               <input
                 type="text"
                 name="itemName"
                 [(ngModel)]="itemForm.name"
-                placeholder="e.g. Fruit Cover (Non-Woven)"
+                placeholder="Item Name"
                 maxlength="120"
                 required
               />
-            </label>
-            <label>
-              Category &amp; Where Used *
-              <select name="category" [(ngModel)]="itemForm.category">
-                @for (category of categories; track category.value) {
-                  <option [value]="category.value">{{ category.label }} · Used in {{ category.use }}</option>
-                }
-              </select>
             </label>
             <label>
               Unit *
@@ -378,36 +354,23 @@
                 }
               </select>
             </label>
-            <label>
-              Low-Stock Alert Threshold
-              <input
-                type="number"
-                name="threshold"
-                [(ngModel)]="itemForm.lowStockThreshold"
-                min="0"
-                step="0.01"
-                required
-              />
-            </label>
           </div>
           <button class="primary-button" type="submit" [disabled]="saving()">
-            {{ saving() ? 'Saving…' : '+ Add Item to Catalog' }}
+            {{ saving() ? 'Saving…' : '+ Add Item to List' }}
           </button>
         </form>
 
         <div class="master-list">
-          @for (item of items(); track item.id) {
-            @let stock = stockForItem(item.id);
-            <article class="master-card">
+          @for (item of catalogItems; track item.id; let index = $index) {
+            @if (!item.isActive && index === activeItems.length) {
+              <h3 class="inactive-items-heading">Inactive Items</h3>
+            }
+            <article class="master-card" [class.inactive-item]="!item.isActive">
               <div class="master-info">
                 <h3>{{ item.name }}</h3>
-                <p>{{ categoryLabel(item.category) }} · Stock: <strong>{{ (stock?.availableQty ?? 0) | number:'1.0-2' }} {{ item.unit }}</strong> · Alert at {{ item.lowStockThreshold }} {{ item.unit }}</p>
-                <span class="consumption-tag">Used in {{ consumptionLabel(item.category) }}</span>
+                <p>{{ categoryLabel(item.category) }} · Stock: <strong>{{ (stockForItem(item.id)?.availableQty ?? 0) | number:'1.0-2' }} {{ item.unit }}</strong></p>
               </div>
               <div class="master-card-actions">
-                <span class="status-pill" [class.paid]="item.isActive">
-                  {{ item.isActive ? 'Active' : 'Inactive' }}
-                </span>
                 <button type="button" class="text-button" [disabled]="saving()" (click)="toggleItem(item)">
                   {{ item.isActive ? 'Deactivate' : 'Activate' }}
                 </button>
@@ -415,7 +378,7 @@
             </article>
           } @empty {
             <div class="empty-state">
-              <h3>Your item catalog is empty</h3>
+              <h3>Your item list is empty</h3>
               <p>Add fertilizers, pesticides, saplings, fruit covers, or boxes used on this farm.</p>
             </div>
           }

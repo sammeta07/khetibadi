@@ -40,6 +40,7 @@ test('initializeDatabase creates the base schema before compatibility and index 
   ]) {
     assert.match(statements[1], new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
   }
+  assert.match(statements[1], /category IN \('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING', 'OTHER'\)/);
   assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS harvest_batches') <
     statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches'));
   assert.ok(statements[1].indexOf('CREATE TABLE IF NOT EXISTS export_dispatches') <

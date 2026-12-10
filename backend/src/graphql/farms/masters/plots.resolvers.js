@@ -21,13 +21,32 @@ export const plotsResolvers = {
 
       await withTransaction(async (client) => {
         if (normalizedChunks.length > 0) {
-          await client.query(
-            `INSERT INTO plots (farm_id, chunk_code, created_by)
-             SELECT $1, input.chunk_code, $3
+          const existingChunks = await client.query(
+            `SELECT chunk_code
+             FROM plots
+             WHERE farm_id = $1 AND LOWER(chunk_code) = ANY($2::text[])`,
+            [id, normalizedChunks],
+          );
+          if (existingChunks.rows.length > 0) {
+            const chunkCode = existingChunks.rows[0].chunk_code;
+            throw fail(`Chunk ${chunkCode.charAt(0).toUpperCase()}${chunkCode.slice(1).toLowerCase()} already added.`);
+          }
+
+          const insertedChunks = await client.query(
+            `INSERT INTO plots (farm_id, chunk_code, created_by, is_disabled)
+             SELECT $1, input.chunk_code, $3, TRUE
              FROM unnest($2::text[]) AS input(chunk_code)
-             ON CONFLICT (farm_id, chunk_code) DO NOTHING`,
+             ON CONFLICT (farm_id, chunk_code) DO NOTHING
+             RETURNING chunk_code`,
             [id, normalizedChunks, user.id],
           );
+          const insertedCodes = new Set(
+            insertedChunks.rows.map((chunk) => chunk.chunk_code.toLowerCase()),
+          );
+          const duplicateCode = normalizedChunks.find((code) => !insertedCodes.has(code));
+          if (duplicateCode) {
+            throw fail(`Chunk ${duplicateCode.charAt(0).toUpperCase()}${duplicateCode.slice(1).toLowerCase()} already added.`);
+          }
         }
         await insertFarmFertilizers(client, id, fertilizers);
       });
@@ -48,8 +67,8 @@ export const plotsResolvers = {
         ? null
         : requiredText(normalizeText(notes), 'Notes', 1000);
       const result = await pool.query(
-        `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by, is_disabled)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
          ON CONFLICT (farm_id, chunk_code)
          DO UPDATE SET is_active = TRUE, area_size = EXCLUDED.area_size,
                        notes = EXCLUDED.notes

@@ -77,39 +77,63 @@ export class DashboardService {
 
   async getFarmCardStats(
     farmId: string,
-    onRefresh?: (stats: { chunksCount: number; activeSupervisorCount: number; godownStockValue: number }) => void,
-  ): Promise<{ chunksCount: number; activeSupervisorCount: number; godownStockValue: number }> {
+    onRefresh?: (stats: {
+      chunksCount: number;
+      activeSupervisorCount: number;
+      workersCount: number;
+      godownStockValue: number;
+      chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean }>;
+    }) => void,
+  ): Promise<{
+    chunksCount: number;
+    activeSupervisorCount: number;
+    workersCount: number;
+    godownStockValue: number;
+    chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean }>;
+  }> {
     const toStats = (masterData: {
-      chunks: Array<{ id: string; is_active: boolean; isDisabled: boolean }>;
+      chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean }>;
       members: Array<{ role: string; is_active: boolean }>;
+      workers: Array<{ id: string }>;
       stock: Array<{ stockValue: number }>;
-    }): { chunksCount: number; activeSupervisorCount: number; godownStockValue: number } => ({
-      chunksCount: masterData.chunks.filter((chunk) => chunk.is_active && !chunk.isDisabled).length,
+    }) => ({
+      chunksCount: masterData.chunks.length,
       activeSupervisorCount: masterData.members.filter(
         (member) => member.role === 'SUPERVISOR' && member.is_active,
       ).length,
+      workersCount: masterData.workers.length,
       godownStockValue: masterData.stock.reduce((total, item) => total + item.stockValue, 0),
+      chunks: masterData.chunks.map((chunk) => ({
+        id: chunk.id,
+        chunkCode: chunk.chunk_code,
+        is_active: chunk.is_active,
+        isDisabled: chunk.isDisabled,
+      })),
     });
     const result = await this.graphql.request<{
       getFarmMasterData: {
-        chunks: Array<{ id: string; is_active: boolean; isDisabled: boolean }>;
+        chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean }>;
         members: Array<{ role: string; is_active: boolean }>;
       };
+      farmWorkers: Array<{ id: string }>;
       godownStockSummary: Array<{ stockValue: number }>;
     }>(`
       query($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
-          chunks { id is_active isDisabled }
+          chunks { id chunk_code is_active isDisabled }
           members { role is_active }
         }
+        farmWorkers(farmId: $farmId) { id }
         godownStockSummary(farmId: $farmId) { stockValue }
       }
     `, { farmId }, (fresh) => onRefresh?.(toStats({
       ...fresh.getFarmMasterData,
+      workers: fresh.farmWorkers ?? [],
       stock: fresh.godownStockSummary ?? [],
     })));
     return toStats({
       ...result.getFarmMasterData,
+      workers: result.farmWorkers ?? [],
       stock: result.godownStockSummary ?? [],
     });
   }

@@ -15,9 +15,6 @@
             <div class="farm-card-top">
               <div class="farm-card-title-group">
                 <h3>{{ farm.farm_name | smartTitleCase }}</h3>
-                <p class="farm-location">
-                  📍 {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}
-                </p>
               </div>
 
               <div class="farm-card-badges">
@@ -60,26 +57,59 @@
             </div>
 
             <div class="farm-card-meta">
-              <span class="farm-meta-pill">{{ formatArea(farm.total_area) }} Acres</span>
+              <span class="farm-meta-pill">
+                📍 {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}
+              </span>
+              <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
               <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
               <span class="farm-meta-pill">
                 {{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }}
                 {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}
+              </span>
+              <span class="farm-meta-pill">
+                {{ statsFor(farm.id)?.workersCount ?? 0 }}
+                {{ statsFor(farm.id)?.workersCount === 1 ? 'Worker' : 'Workers' }}
               </span>
               <span class="farm-meta-pill godown-pill">
                 Godown Stock: ₹{{ (statsFor(farm.id)?.godownStockValue ?? 0) | number:'1.0-0' }}
               </span>
             </div>
 
-            <div class="farm-card-actions">
-              <button
-                class="button button-primary farm-action-btn"
-                type="button"
-                (click)="$event.stopPropagation(); openFarm(farm)"
+            @if (statsFor(farm.id)?.chunks?.length) {
+              <div
+                class="farm-card-chunks"
+                role="group"
+                [attr.aria-label]="'Toggle chunks for ' + farm.farm_name"
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
               >
-                Open Workspace
-              </button>
+                @for (chunk of statsFor(farm.id)?.chunks ?? []; track chunk.id) {
+                  <button
+                    class="farm-chunk-chip"
+                    type="button"
+                    [class.active]="!chunk.isDisabled"
+                    [class.inactive]="chunk.isDisabled"
+                    [disabled]="isFarmCardChunkChanging(farm.id, chunk.id)"
+                    [attr.aria-pressed]="!chunk.isDisabled"
+                    [attr.aria-label]="(chunk.chunkCode | titlecase) + (chunk.isDisabled ? ' inactive' : ' active')"
+                    [title]="chunk.isDisabled ? 'Activate ' + (chunk.chunkCode | titlecase) : 'Deactivate ' + (chunk.chunkCode | titlecase)"
+                    (click)="toggleFarmCardChunk(farm, chunk, $event)"
+                  >
+                    {{ chunk.chunkCode | titlecase }}
+                  </button>
+                }
+              </div>
+            }
+
+            <div class="farm-card-actions">
               @if (isFarmOwner(farm)) {
+                <button
+                  class="button button-primary farm-action-btn"
+                  type="button"
+                  (click)="$event.stopPropagation(); openFarm(farm)"
+                >
+                  Open Workspace
+                </button>
                 <button
                   class="button button-secondary farm-action-btn"
                   type="button"
@@ -89,6 +119,29 @@
                 >
                   Invite Supervisor
                 </button>
+              } @else {
+                <form
+                  class="farm-add-chunks-form"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                  (submit)="addChunksToFarm(farm, $event)"
+                >
+                  <input
+                    type="text"
+                    appNormalizeText
+                    [value]="chunkCodesForFarm(farm.id)"
+                    (input)="setChunkCodesForFarm(farm.id, $event)"
+                    placeholder="Add chunks: C1, C2, C3..."
+                    [attr.aria-label]="'Add chunks to ' + farm.farm_name"
+                  />
+                  <button
+                    class="button button-primary farm-action-btn"
+                    type="submit"
+                    [disabled]="isAddingChunksToFarm(farm.id) || !chunkCodesForFarm(farm.id).trim()"
+                  >
+                    {{ isAddingChunksToFarm(farm.id) ? 'Adding…' : '+ Add Chunks' }}
+                  </button>
+                </form>
               }
             </div>
           </article>

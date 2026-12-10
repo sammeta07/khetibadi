@@ -9,8 +9,9 @@ const categories = new Set([
   'PLANTATION',
   'FIELD_SUPPLY',
   'PACKAGING',
+  'OTHER',
 ]);
-const units = new Set(['kg', 'litre', 'bag', 'pcs', 'roll', 'box']);
+const units = new Set(['kg', 'litre', 'bag', 'pcs', 'roll', 'box', 'Other']);
 const paymentStatuses = new Set(['PAID', 'PENDING']);
 const moneyOrQuantity = (value, label, { allowZero = false } = {}) => {
   const number = Number(value);
@@ -33,7 +34,6 @@ function validateItem(input) {
     name,
     category: input.category,
     unit: input.unit,
-    lowStockThreshold: moneyOrQuantity(input.lowStockThreshold ?? 0, 'Low-stock threshold', { allowZero: true }),
   };
 }
 
@@ -67,7 +67,6 @@ export const godownResolvers = {
       requireFarmMember(context, id);
       const result = await pool.query(
         `SELECT id, farm_id AS "farmId", name, category, unit,
-                low_stock_threshold::float8 AS "lowStockThreshold",
                 is_active AS "isActive", created_at AS "createdAt"
          FROM godown_items WHERE farm_id = $1 ORDER BY is_active DESC, name`,
         [id],
@@ -80,7 +79,6 @@ export const godownResolvers = {
       requireFarmMember(context, id);
       const result = await pool.query(
         `SELECT gi.id AS "itemId", gi.name, gi.category, gi.unit,
-                gi.low_stock_threshold::float8 AS "lowStockThreshold",
                 COALESCE(SUM(m.quantity) FILTER (WHERE m.movement_type = 'IN'), 0)::float8 AS "purchasedQty",
                 COALESCE(SUM(m.quantity) FILTER (WHERE m.movement_type = 'OUT'), 0)::float8 AS "usedQty",
                 GREATEST(
@@ -105,16 +103,7 @@ export const godownResolvers = {
                       / NULLIF(SUM(m.quantity) FILTER (WHERE m.movement_type = 'IN'), 0),
                     0
                   )
-                )::float8 AS "stockValue",
-                (
-                  gi.low_stock_threshold > 0 AND
-                  GREATEST(
-                    COALESCE(SUM(m.quantity) FILTER (WHERE m.movement_type = 'IN'), 0)
-                    - COALESCE(SUM(m.quantity) FILTER (WHERE m.movement_type = 'OUT'), 0)
-                    + COALESCE(SUM(m.quantity) FILTER (WHERE m.movement_type = 'ADJUSTMENT'), 0),
-                    0
-                  ) <= gi.low_stock_threshold
-                ) AS "isLowStock"
+                )::float8 AS "stockValue"
          FROM godown_items gi
          LEFT JOIN godown_stock_movements m ON m.item_id = gi.id AND m.farm_id = gi.farm_id
          WHERE gi.farm_id = $1 AND gi.is_active = TRUE
@@ -194,12 +183,11 @@ export const godownResolvers = {
       requireFarmSupervisorOrOwner(context, id);
       const item = validateItem(input);
       const result = await pool.query(
-        `INSERT INTO godown_items (farm_id, name, category, unit, low_stock_threshold)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO godown_items (farm_id, name, category, unit)
+         VALUES ($1, $2, $3, $4)
          RETURNING id, farm_id AS "farmId", name, category, unit,
-                   low_stock_threshold::float8 AS "lowStockThreshold",
                    is_active AS "isActive", created_at AS "createdAt"`,
-        [id, item.name, item.category, item.unit, item.lowStockThreshold],
+        [id, item.name, item.category, item.unit],
       );
       return result.rows[0];
     },
@@ -211,12 +199,11 @@ export const godownResolvers = {
       const item = validateItem(input);
       const result = await pool.query(
         `UPDATE godown_items
-         SET name = $3, category = $4, unit = $5, low_stock_threshold = $6, is_active = $7
+         SET name = $3, category = $4, unit = $5, is_active = $6
          WHERE farm_id = $1 AND id = $2
          RETURNING id, farm_id AS "farmId", name, category, unit,
-                   low_stock_threshold::float8 AS "lowStockThreshold",
                    is_active AS "isActive", created_at AS "createdAt"`,
-        [id, selectedItemId, item.name, item.category, item.unit, item.lowStockThreshold, input.isActive],
+        [id, selectedItemId, item.name, item.category, item.unit, input.isActive],
       );
       if (!result.rows[0]) throw fail('Godown item was not found for this farm.', 'NOT_FOUND');
       return result.rows[0];

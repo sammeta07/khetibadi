@@ -12,11 +12,12 @@ import { GodownItem, GodownService } from '../farm-workspace/godown/godown.servi
 import {
   ChunkPlantation,
   FarmWorkspaceService,
+  parseChunkCodeInput,
   PlantationInput,
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-const WORKSPACE_SECTIONS = new Set(['entry', 'chunks', 'fertilizers', 'exports']);
+const WORKSPACE_SECTIONS = new Set(['entry', 'exports']);
 
 @Component({
   selector: 'app-farm-workspace',
@@ -61,7 +62,9 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly plantationChunkId = signal('');
   public readonly plantationMaterials = signal<GodownItem[]>([]);
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
-  public readonly activeChunks = computed(() => this.chunks().filter((chunk) => !chunk.isDisabled));
+  public readonly activeChunks = computed(() =>
+    this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled),
+  );
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
   );
@@ -585,40 +588,12 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   private parseChunkCodes(raw: string): string[] | null {
-    const input = raw.trim().toUpperCase();
-    if (!input) {
-      this.errorMessage.set('Enter one or more chunk codes.');
+    try {
+      return parseChunkCodeInput(raw);
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Use valid chunk codes.');
       return null;
     }
-    const range = /^([A-Z]+)(\d+)\s+TO\s+([A-Z]+)(\d+)$/.exec(input);
-    let codes: string[];
-    if (range) {
-      if (range[1] !== range[3]) {
-        this.errorMessage.set('Chunk range prefixes must match, such as C1 to C10.');
-        return null;
-      }
-      const start = Number(range[2]);
-      const end = Number(range[4]);
-      if (end < start || end - start >= 200) {
-        this.errorMessage.set('Use an ascending chunk range of no more than 200 chunks.');
-        return null;
-      }
-      const width = Math.max(range[2].length, range[4].length);
-      codes = Array.from({ length: end - start + 1 }, (_, index) =>
-        `${range[1]}${String(start + index).padStart(width, '0')}`,
-      );
-    } else {
-      codes = [...new Set(input.split(',').map((code) => code.trim()).filter(Boolean))];
-      if (codes.some((code) => !/^[A-Z]+\d+$/.test(code))) {
-        this.errorMessage.set('Use chunk codes like C1, C2 or a range like C1 to C10.');
-        return null;
-      }
-    }
-    if (codes.length > 200) {
-      this.errorMessage.set('Add no more than 200 chunks at a time.');
-      return null;
-    }
-    return codes;
   }
 
   private clearMessages(): void {

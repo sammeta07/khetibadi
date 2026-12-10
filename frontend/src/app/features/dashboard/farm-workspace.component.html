@@ -15,10 +15,6 @@
     @if (showWorkspaceTabs) {
       <nav class="workspace-tabs segmented-tabs" aria-label="Farm workspace sections">
         <a class="segmented-tab" routerLink="workspace/entry" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Entry</a>
-        <a class="segmented-tab" routerLink="workspace/chunks" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Chunks</a>
-        @if (role() === 'SUPERVISOR') {
-          <a class="segmented-tab" routerLink="workspace/fertilizers" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Fertilizers</a>
-        }
         <a class="segmented-tab" routerLink="workspace/exports" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dispatch</a>
       </nav>
     }

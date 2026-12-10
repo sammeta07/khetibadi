@@ -46,7 +46,6 @@
 .purchase-header,
 .purchase-total,
 .stock-title,
-.stock-balance-row,
 .stock-footer-row,
 .bill-items-header,
 .purchase-line-top,
@@ -93,7 +92,7 @@
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -133,20 +132,38 @@
     color: #6b7d72;
     font-size: 0.7rem;
   }
+}
 
-  &.kpi-alert {
-    background: #fffcf7;
-    cursor: pointer;
+.stock-value-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-    .alert-value {
-      color: #b45309;
-    }
+.godown-page .category-pills {
+  gap: 14px;
+  border-bottom: 1px solid #dce5dc;
+}
 
-    &.active-filter {
-      border-color: #b45309;
-      background: #fff4e0;
-    }
-  }
+.godown-page .category-pills .segmented-tab {
+  height: 36px;
+  min-height: 36px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: #5c7064;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.godown-page .category-pills .segmented-tab.active {
+  border-bottom-color: #1b5e20;
+  background: transparent;
+  color: #1b5e20;
+  font-weight: 750;
 }
 
 .stock-list,
@@ -156,17 +173,26 @@
   gap: 10px;
 }
 
+.stock-list,
+.purchase-list,
+.master-list {
+  height: min(32dvh, 240px);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
 .stock-card {
   display: grid;
   gap: 8px;
-
-  &.low-stock-card {
-    border-color: #f3d4a0;
-  }
 }
 
 .stock-name-wrap {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
@@ -181,9 +207,7 @@
   }
 }
 
-.category-badge,
-.status-pill,
-.low-stock-pill {
+.status-pill {
   flex: 0 0 auto;
   border-radius: 999px;
   padding: 3px 9px;
@@ -191,12 +215,6 @@
   font-weight: 750;
 }
 
-.category-badge {
-  background: #eef4ed;
-  color: #355b3b;
-}
-
-.low-stock-pill,
 .status-pill {
   background: #fff3d6;
   color: #8a5700;
@@ -208,9 +226,12 @@
 }
 
 .stock-balance {
+  flex: 0 0 auto;
   margin: 0;
+  margin-left: 0;
   color: #5e6f62;
   font-size: 0.86rem;
+  white-space: nowrap;
 
   strong {
     color: #173a2a;
@@ -243,17 +264,21 @@
 }
 
 .stock-footer-row {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  gap: 6px;
   padding-top: 2px;
 }
 
 .stock-details {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   color: #5c7064;
-  font-size: 0.78rem;
+  font-size: clamp(0.68rem, 3vw, 0.78rem);
+  white-space: nowrap;
 
   strong {
     color: #173a2a;
@@ -355,6 +380,14 @@
   gap: 10px;
 }
 
+.item-form .item-form-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 0.55fr);
+}
+
+.item-form .item-category-field {
+  grid-column: 1 / -1;
+}
+
 label,
 .payment-toggle-group {
   display: grid;
@@ -384,6 +417,23 @@ textarea {
     border-color: #1b5e20;
     box-shadow: 0 0 0 3px rgba(27, 94, 32, 0.12);
   }
+}
+
+.godown-page select {
+  min-height: 44px;
+  padding: 10px 36px 10px 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.godown-page select option {
+  padding: 8px 10px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .segmented-control {
@@ -566,6 +616,22 @@ textarea {
   gap: 12px;
 }
 
+.master-card.inactive-item {
+  border-style: dashed;
+  background: #f5f7f4;
+
+  .master-info {
+    opacity: 0.55;
+  }
+}
+
+.inactive-items-heading {
+  margin: 4px 2px 0;
+  color: #68766b;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
 .master-info {
   min-width: 0;
   display: grid;
@@ -583,16 +649,6 @@ textarea {
     font-size: 0.8rem;
     line-height: 1.35;
   }
-}
-
-.consumption-tag {
-  width: fit-content;
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: #e8f3e8;
-  color: #1b5e20;
-  font-size: 0.7rem;
-  font-weight: 700;
 }
 
 .master-card-actions {

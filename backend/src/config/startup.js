@@ -142,9 +142,9 @@ const startupSql = `
     farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     category TEXT NOT NULL CHECK (
-      category IN ('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING')
+      category IN ('FERTILIZER_PESTICIDE', 'PLANTATION', 'FIELD_SUPPLY', 'PACKAGING', 'OTHER')
     ),
-    unit TEXT NOT NULL CHECK (unit IN ('kg', 'litre', 'bag', 'pcs', 'roll', 'box')),
+    unit TEXT NOT NULL CHECK (unit IN ('kg', 'litre', 'bag', 'pcs', 'roll', 'box', 'Other')),
     low_stock_threshold NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

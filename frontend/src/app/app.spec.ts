@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { appRoutes } from './app.routes';
 import { AuthStateService } from './core/auth/auth-state.service';
+import { NotificationService } from './core/notifications/notification.service';
 import { apiErrorInterceptor } from './core/interceptors/api-error.interceptor';
 import { authHeaderInterceptor } from './core/interceptors/auth-header.interceptor';
 import { graphqlEndpointInterceptor } from './core/interceptors/graphql-endpoint.interceptor';
@@ -52,10 +53,10 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
     expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
-    expect(fixture.nativeElement.querySelector('app-toast-notifications')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-toast-notifications')).not.toBeNull();
   });
 
-  it('renders only the login route when no authenticated session is ready', async () => {
+  it('shows login error notifications without an authenticated session', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/login');
     fixture.detectChanges();
@@ -66,6 +67,10 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
     expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
+    TestBed.inject(NotificationService).error('Email/mobile or password is incorrect.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.toast-error .toast-message')?.textContent)
+      .toContain('Email/mobile or password is incorrect.');
   });
 
   it('should render title', async () => {

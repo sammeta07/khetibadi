@@ -9,11 +9,21 @@ import { InviteSupervisorModalComponent } from './invite-supervisor-modal.compon
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
+import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
 
 export interface FarmCardStats {
   chunksCount: number;
   activeSupervisorCount: number;
+  workersCount: number;
   godownStockValue: number;
+  chunks: FarmCardChunk[];
+}
+
+export interface FarmCardChunk {
+  id: string;
+  chunkCode: string;
+  is_active: boolean;
+  isDisabled: boolean;
 }
 
 @Component({
@@ -35,10 +45,11 @@ export class FarmsHubComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
+  private readonly farmWorkspaceService = inject(FarmWorkspaceService);
 
   public receivedInvitations: FarmInvitation[] = [];
   public sentInvitations: FarmInvitation[] = [];
-  public farmStats: Record<string, FarmCardStats> = {};
+  public readonly farmStats = signal<Record<string, FarmCardStats>>({});
   public addFarmOpen = false;
   public farmToEdit: Farm | null = null;
   public farmToDelete: Farm | null = null;
@@ -48,6 +59,9 @@ export class FarmsHubComponent implements OnInit {
   public readonly loading = signal(true);
   public invitationAction: { id: string; action: 'accept' | 'reject' } | null = null;
   public sentInvitationActionId: string | null = null;
+  public readonly chunkCodesByFarm = signal<Record<string, string>>({});
+  public readonly addingChunksFarmIds = signal<ReadonlySet<string>>(new Set());
+  public readonly changingFarmCardChunkKeys = signal<ReadonlySet<string>>(new Set());
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
@@ -124,7 +138,7 @@ export class FarmsHubComponent implements OnInit {
           farm.id,
           await this.dashboardService.getFarmCardStats(farm.id, (fresh) => {
             if (isCurrentSession()) {
-              this.farmStats = { ...this.farmStats, [farm.id]: fresh };
+              this.farmStats.update((stats) => ({ ...stats, [farm.id]: fresh }));
             }
           }),
         ] as const),
@@ -132,7 +146,7 @@ export class FarmsHubComponent implements OnInit {
       if (!isCurrentSession()) {
         return;
       }
-      this.farmStats = Object.fromEntries(stats);
+      this.farmStats.set(Object.fromEntries(stats));
     } catch (error) {
       if (!isCurrentSession()) {
         return;
@@ -149,7 +163,64 @@ export class FarmsHubComponent implements OnInit {
   }
 
   public statsFor(farmId: string): FarmCardStats | null {
-    return this.farmStats[farmId] ?? null;
+    return this.farmStats()[farmId] ?? null;
+  }
+
+  public isFarmCardChunkChanging(farmId: string, chunkId: string): boolean {
+    return this.changingFarmCardChunkKeys().has(`${farmId}:${chunkId}`);
+  }
+
+  public async toggleFarmCardChunk(farm: Farm, chunk: FarmCardChunk, event: Event): Promise<void> {
+    event.stopPropagation();
+    const farmId = normalizeFarmId(farm.id);
+    if (!farmId) {
+      this.notifications.error('Farm ID is invalid.');
+      return;
+    }
+
+    const key = `${farmId}:${chunk.id}`;
+    if (this.changingFarmCardChunkKeys().has(key)) {
+      return;
+    }
+    const existingChunk = this.farmStats()[farmId]?.chunks.find((item) => item.id === chunk.id);
+    if (!existingChunk) {
+      return;
+    }
+
+    const nextIsDisabled = !existingChunk.isDisabled;
+    this.changingFarmCardChunkKeys.update((keys) => new Set(keys).add(key));
+    this.updateFarmCardChunkStatus(farmId, chunk.id, nextIsDisabled);
+    try {
+      const updatedChunk = await this.farmWorkspaceService.toggleChunkStatus(chunk.id, nextIsDisabled);
+      this.updateFarmCardChunkStatus(farmId, chunk.id, updatedChunk.isDisabled);
+    } catch (error) {
+      this.updateFarmCardChunkStatus(farmId, chunk.id, existingChunk.isDisabled);
+      this.notifications.error(error instanceof Error ? error.message : 'Could not update this chunk.');
+    } finally {
+      this.changingFarmCardChunkKeys.update((keys) => {
+        const remaining = new Set(keys);
+        remaining.delete(key);
+        return remaining;
+      });
+    }
+  }
+
+  private updateFarmCardChunkStatus(farmId: string, chunkId: string, isDisabled: boolean): void {
+    const stats = this.farmStats()[farmId];
+    if (!stats) {
+      return;
+    }
+    const chunks = stats.chunks.map((chunk) =>
+      chunk.id === chunkId ? { ...chunk, isDisabled } : chunk,
+    );
+    this.farmStats.update((currentStats) => ({
+      ...currentStats,
+      [farmId]: {
+        ...stats,
+        chunks,
+        chunksCount: chunks.length,
+      },
+    }));
   }
 
   public openAddFarm(): void {
@@ -232,6 +303,75 @@ export class FarmsHubComponent implements OnInit {
     }
     this.dashboardService.selectFarm(normalizedFarmId);
     void this.router.navigate(['/farms', farmId, 'workspace', 'entry']);
+  }
+
+  public chunkCodesForFarm(farmId: string): string {
+    return this.chunkCodesByFarm()[farmId] ?? '';
+  }
+
+  public setChunkCodesForFarm(farmId: string, value: string): void {
+    this.chunkCodesByFarm.update((codes) => ({ ...codes, [farmId]: value }));
+  }
+
+  public isAddingChunksToFarm(farmId: string): boolean {
+    return this.addingChunksFarmIds().has(farmId);
+  }
+
+  public async addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {
+    const form = event.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
+    event.preventDefault();
+    event.stopPropagation();
+    const farmId = normalizeFarmId(farm.id);
+    if (!farmId || this.isAddingChunksToFarm(farmId)) {
+      if (!farmId) {
+        this.notifications.error('Farm ID is invalid.');
+      }
+      return;
+    }
+
+    let chunkCodes: string[];
+    try {
+      chunkCodes = parseChunkCodeInput(this.chunkCodesForFarm(farmId));
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Use valid chunk codes.');
+      return;
+    }
+    const existingCodes = new Set(
+      (this.farmStats()[farmId]?.chunks ?? []).map((chunk) => chunk.chunkCode.toUpperCase()),
+    );
+    const duplicateCode = chunkCodes.find((code) => existingCodes.has(code.toUpperCase()));
+    if (duplicateCode) {
+      this.notifications.error(`Chunk ${duplicateCode.toUpperCase()} already added.`);
+      return;
+    }
+
+    this.addingChunksFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
+    try {
+      await this.farmWorkspaceService.addChunks(farmId, chunkCodes);
+      this.setChunkCodesForFarm(farmId, '');
+      form?.reset();
+      this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Could not add chunks.');
+      return;
+    } finally {
+      this.addingChunksFarmIds.update((farmIds) => {
+        const updatingFarmIds = new Set(farmIds);
+        updatingFarmIds.delete(farmId);
+        return updatingFarmIds;
+      });
+    }
+
+    try {
+      const freshStats = await this.dashboardService.getFarmCardStats(farmId);
+      this.farmStats.update((stats) => ({ ...stats, [farmId]: freshStats }));
+    } catch (error) {
+      this.notifications.error(
+        error instanceof Error
+          ? `Chunks were added, but farm stats could not be refreshed: ${error.message}`
+          : 'Chunks were added, but farm stats could not be refreshed.',
+      );
+    }
   }
 
   public async respondToInvitation(invitation: FarmInvitation, accept: boolean): Promise<void> {

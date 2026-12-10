@@ -20,6 +20,7 @@ const categoryOptions: Array<{ value: GodownCategory; label: string; use: string
   { value: 'PLANTATION', label: 'Plantation', use: 'Chunks Plantation' },
   { value: 'FIELD_SUPPLY', label: 'Field Supplies', use: 'Entry Tab' },
   { value: 'PACKAGING', label: 'Packaging', use: 'Exports Dispatch' },
+  { value: 'OTHER', label: 'Other', use: 'Other' },
 ];
 
 @Component({
@@ -37,7 +38,6 @@ export class GodownComponent implements OnInit {
   readonly farmId = signal('');
   readonly activeTab = signal<GodownTab>('stock');
   readonly categoryFilter = signal<CategoryFilter>('ALL');
-  readonly lowStockOnly = signal(false);
   readonly items = signal<GodownItem[]>([]);
   readonly stocks = signal<GodownStock[]>([]);
   readonly purchases = signal<GodownPurchase[]>([]);
@@ -47,9 +47,9 @@ export class GodownComponent implements OnInit {
   readonly quickAddFromPurchase = signal(false);
   readonly error = signal('');
   readonly categories = categoryOptions;
-  readonly units = ['kg', 'litre', 'bag', 'pcs', 'roll', 'box'];
+  readonly units = ['kg', 'litre', 'bag', 'pcs', 'roll', 'box', 'Other'];
 
-  itemForm = { name: '', category: 'FERTILIZER_PESTICIDE' as GodownCategory, unit: 'kg', lowStockThreshold: 0 };
+  itemForm = { name: '', category: 'FERTILIZER_PESTICIDE' as GodownCategory, unit: 'kg' };
   purchaseForm = {
     purchaseDate: new Date().toISOString().slice(0, 10),
     supplierName: '',
@@ -79,17 +79,12 @@ export class GodownComponent implements OnInit {
   get filteredStocks(): GodownStock[] {
     return this.stocks().filter((stock) => {
       const categoryOk = this.categoryFilter() === 'ALL' || stock.category === this.categoryFilter();
-      const lowOk = !this.lowStockOnly() || stock.isLowStock;
-      return categoryOk && lowOk;
+      return categoryOk;
     });
   }
 
   get totalStockValue(): number {
     return this.stocks().reduce((sum, stock) => sum + stock.stockValue, 0);
-  }
-
-  get lowStockCount(): number {
-    return this.stocks().filter((stock) => stock.isLowStock).length;
   }
 
   get purchaseTotal(): number {
@@ -101,6 +96,14 @@ export class GodownComponent implements OnInit {
 
   get activeItems(): GodownItem[] {
     return this.items().filter((item) => item.isActive);
+  }
+
+  get inactiveItems(): GodownItem[] {
+    return this.items().filter((item) => !item.isActive);
+  }
+
+  get catalogItems(): GodownItem[] {
+    return [...this.activeItems, ...this.inactiveItems];
   }
 
   categoryLabel(category: string): string {
@@ -115,10 +118,6 @@ export class GodownComponent implements OnInit {
     return stock.purchasedQty > 0
       ? Math.min(100, Math.max(0, (stock.availableQty / stock.purchasedQty) * 100))
       : 0;
-  }
-
-  toggleLowStockFilter(): void {
-    this.lowStockOnly.update((current) => !current);
   }
 
   buyMoreForItem(itemId: string): void {
@@ -160,9 +159,8 @@ export class GodownComponent implements OnInit {
     try {
       await this.service.createItem(this.farmId(), {
         ...this.itemForm,
-        lowStockThreshold: Number(this.itemForm.lowStockThreshold),
       });
-      this.itemForm = { name: '', category: 'FERTILIZER_PESTICIDE', unit: 'kg', lowStockThreshold: 0 };
+      this.itemForm = { name: '', category: 'FERTILIZER_PESTICIDE', unit: 'kg' };
       await this.reload();
       if (this.quickAddFromPurchase()) {
         this.quickAddFromPurchase.set(false);
@@ -242,7 +240,6 @@ export class GodownComponent implements OnInit {
         name: item.name,
         category: item.category,
         unit: item.unit,
-        lowStockThreshold: item.lowStockThreshold,
         isActive: !item.isActive,
       });
       await this.reload();

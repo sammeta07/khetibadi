@@ -3,7 +3,6 @@ import { RedirectFunction, Routes } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
 import {
   guestGuard,
-  ownerWorkspaceSectionGuard,
   signedInGuard,
   validFarmIdGuard,
 } from './core/guards/app.guards';
@@ -84,20 +83,8 @@ export const appRoutes: Routes = [
           },
           {
             path: 'chunks',
-            data: { workspaceTab: 'chunks' },
-            loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab.component').then(
-                (module) => module.FarmWorkspaceTabComponent,
-              ),
-          },
-          {
-            path: 'fertilizers',
-            canActivate: [ownerWorkspaceSectionGuard],
-            data: { workspaceTab: 'fertilizers' },
-            loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab.component').then(
-                (module) => module.FarmWorkspaceTabComponent,
-              ),
+            pathMatch: 'full',
+            redirectTo: '../../chunks',
           },
           {
             path: 'exports',
@@ -133,6 +120,14 @@ export const appRoutes: Routes = [
           ),
       },
       {
+        path: 'chunks',
+        data: { workspaceTab: 'chunks' },
+        loadComponent: () =>
+          import('./features/dashboard/farm-workspace-tab.component').then(
+            (module) => module.FarmWorkspaceTabComponent,
+          ),
+      },
+      {
         path: 'analytics',
         data: { workspaceTab: 'analytics' },
         loadComponent: () =>
@@ -141,8 +136,6 @@ export const appRoutes: Routes = [
           ),
       },
       { path: 'entry', pathMatch: 'full', redirectTo: 'workspace/entry' },
-      { path: 'chunks', pathMatch: 'full', redirectTo: 'workspace/chunks' },
-      { path: 'fertilizers', pathMatch: 'full', redirectTo: 'workspace/fertilizers' },
       { path: 'exports', pathMatch: 'full', redirectTo: 'workspace/exports' },
     ],
   },

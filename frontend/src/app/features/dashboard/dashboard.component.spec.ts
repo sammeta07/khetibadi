@@ -6,8 +6,179 @@ import { NotificationService } from '../../core/notifications/notification.servi
 import { AppUser, Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { DashboardService } from './dashboard.service';
 import { DashboardComponent } from './dashboard.component';
+import { FarmWorkspaceService } from './farm-workspace.service';
 
 describe('DashboardComponent', () => {
+  it('toggles farm card chunk status without changing the total chunk count', async () => {
+    const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
+    const user: AppUser = {
+      id: '3',
+      name: 'Owner',
+      mobile: '1234567890',
+      email: null,
+      ownedFarms: [farm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    const chunk = { id: '10', chunkCode: 'C1', is_active: true, isDisabled: false };
+    const dashboardService = {
+      getDashboardData: vi.fn().mockResolvedValue({
+        user,
+        receivedInvitations: [],
+        sentInvitations: [],
+      }),
+      getFarmCardStats: vi.fn().mockResolvedValue({
+        chunksCount: 1,
+        activeSupervisorCount: 0,
+        workersCount: 0,
+        godownStockValue: 0,
+        chunks: [chunk],
+      }),
+    };
+    const farmWorkspaceService = {
+      toggleChunkStatus: vi.fn().mockResolvedValue({ id: chunk.id, isDisabled: true }),
+    };
+    const authState = {
+      user: () => user,
+      accessToken: 'signed-token',
+      setUser: vi.fn(),
+      setPendingInvitationCount: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({ tab: 'farms' })),
+            snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.farmStats.set({
+      [farm.id]: {
+        chunksCount: 1,
+        activeSupervisorCount: 0,
+        workersCount: 0,
+        godownStockValue: 0,
+        chunks: [chunk],
+      },
+    });
+
+    const stopPropagation = vi.fn();
+    await fixture.componentInstance.toggleFarmCardChunk(farm, chunk, { stopPropagation } as unknown as Event);
+
+    expect(stopPropagation).toHaveBeenCalledOnce();
+    expect(farmWorkspaceService.toggleChunkStatus).toHaveBeenCalledWith(chunk.id, true);
+    expect(fixture.componentInstance.statsFor(farm.id)?.chunks[0].isDisabled).toBe(true);
+    expect(fixture.componentInstance.statsFor(farm.id)?.chunksCount).toBe(1);
+  });
+
+  it('refreshes farm card chunks and count after adding chunks', async () => {
+    const farm: Farm = { id: '1', farm_name: 'Managed Farm', location: null };
+    const user: AppUser = {
+      id: '3',
+      name: 'Supervisor',
+      mobile: '1234567890',
+      email: null,
+      ownedFarms: [],
+      managedFarms: [farm],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    const existingChunk = { id: '10', chunkCode: 'C1', is_active: true, isDisabled: false };
+    const addedChunk = { id: '11', chunkCode: 'C2', is_active: true, isDisabled: true };
+    const currentStats = {
+      chunksCount: 1,
+      activeSupervisorCount: 1,
+      workersCount: 0,
+      godownStockValue: 0,
+      chunks: [existingChunk],
+    };
+    const refreshedStats = {
+      ...currentStats,
+      chunksCount: 2,
+      chunks: [existingChunk, addedChunk],
+    };
+    const dashboardService = {
+      getDashboardData: vi.fn().mockResolvedValue({
+        user,
+        receivedInvitations: [],
+        sentInvitations: [],
+      }),
+      getFarmCardStats: vi.fn()
+        .mockResolvedValue(currentStats),
+    };
+    const farmWorkspaceService = {
+      addChunks: vi.fn().mockResolvedValue(undefined),
+    };
+    const notifications = { success: vi.fn(), error: vi.fn() };
+    const authState = {
+      user: () => null,
+      accessToken: '',
+      setUser: vi.fn(),
+      setPendingInvitationCount: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({ tab: 'farms' })),
+            snapshot: { queryParamMap: convertToParamMap({ tab: 'farms' }) },
+          },
+        },
+        { provide: NotificationService, useValue: notifications },
+      ],
+    });
+    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    dashboardService.getFarmCardStats.mockResolvedValue(refreshedStats);
+    fixture.componentInstance.farmStats.set({ [farm.id]: currentStats });
+    fixture.componentInstance.setChunkCodesForFarm(farm.id, 'C2');
+
+    const event = {
+      currentTarget: null,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as SubmitEvent;
+    await fixture.componentInstance.addChunksToFarm(farm, event);
+
+    expect(farmWorkspaceService.addChunks).toHaveBeenCalledWith(farm.id, ['C2']);
+    expect(fixture.componentInstance.statsFor(farm.id)?.chunks).toHaveLength(2);
+    expect(fixture.componentInstance.statsFor(farm.id)?.chunksCount).toBe(2);
+
+    fixture.componentInstance.setChunkCodesForFarm(farm.id, 'c2');
+    await fixture.componentInstance.addChunksToFarm(farm, event);
+
+    expect(farmWorkspaceService.addChunks).toHaveBeenCalledOnce();
+    expect(notifications.error).toHaveBeenCalledWith('Chunk C2 already added.');
+  });
+
   it('shows sent invitations and supports cancelling a pending outgoing invitation', async () => {
     const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
     const user: AppUser = {

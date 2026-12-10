@@ -78,7 +78,7 @@
                       [attr.aria-label]="'Add plantation to ' + chunk.plot_code"
                       [title]="'Add plantation to ' + chunk.plot_code"
                       (click)="openPlantationForm(chunk.id)"
-                    >+ Plantation</button>
+                    ><span aria-hidden="true">+</span></button>
                     <label class="chunk-enable-toggle" [attr.title]="chunk.isDisabled ? 'Enable chunk' : 'Disable chunk'">
                       <input
                         type="checkbox"
@@ -93,7 +93,6 @@
 
                 <div class="chunk-summary-row">
                   <span>Total Input Cost: <strong>{{ formatMoney(inputCostForChunk(chunk.id)) }}</strong></span>
-                  <a class="history-link" [routerLink]="['/farms', farmId(), 'reports']" [queryParams]="{ chunkId: chunk.id }">View History →</a>
                 </div>
 
                 <div class="chunk-card-content">
@@ -158,11 +157,34 @@
         <app-skeleton-loader variant="daily" />
       </section>
     } @else {
-      <app-daily-entry
-        [farmFertilizers]="fertilizers()"
-        (stockConsumed)="applyStockConsumption($event)"
-        (godownInputCostConsumed)="applyGodownInputCost($event)"
-      />
+      <section class="workspace-panel entry-operations-panel">
+        @if (activeChunks().length) {
+          <div class="entry-chunk-list chunk-grid">
+            @for (chunk of activeChunks(); track chunk.id) {
+              <fieldset class="entry-chunk-field">
+                <legend>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</legend>
+                <div class="entry-chunk-operations" aria-label="Chunk operations">
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Plantation</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Fertilisers</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Pest Control</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Harvest</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Packing</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Dispatch</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Other Activity</button>
+                  <button class="workspace-button secondary-button" type="button" disabled title="Coming soon">Close Crop Cycle</button>
+                </div>
+              </fieldset>
+            }
+          </div>
+        } @else {
+          <app-empty-state
+            title="No active chunks"
+            subtitle="Activate chunks to see them here."
+            [compact]="true"
+          />
+        }
+
+      </section>
     }
   }
 
