@@ -37,6 +37,10 @@ const chunkActionEntriesSql = await readFile(
   new URL('../migrations/026_chunk_action_entries.sql', import.meta.url),
   'utf8',
 );
+const stockInCatalogSql = await readFile(
+  new URL('../migrations/027_stock_in_catalog.sql', import.meta.url),
+  'utf8',
+);
 
 const startupSql = `
   ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
@@ -266,7 +270,7 @@ const startupSql = `
 export async function initializeDatabase(db = pool) {
   await db.query(schemaSql);
   await db.query(
-    `${startupSql}\n${nullablePlantationCategorySql}\n${chunkActionsSql}\n${godownActionCategoriesSql}\n${categorySpecificGodownUnitsSql}\n${godownItemVarietySql}\n${chunkActionEntriesSql}`,
+    `${startupSql}\n${nullablePlantationCategorySql}\n${chunkActionsSql}\n${godownActionCategoriesSql}\n${categorySpecificGodownUnitsSql}\n${godownItemVarietySql}\n${chunkActionEntriesSql}\n${stockInCatalogSql}`,
   );
   await db.query(plantationMaterialSql);
   await db.query(supervisorChunkAccessSql);

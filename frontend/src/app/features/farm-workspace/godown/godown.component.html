@@ -10,9 +10,6 @@
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
       Purchases
     </button>
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">
-      Items List
-    </button>
   </nav>
 
   @if (activeTab() === 'purchases' && !showPurchaseForm()) {
@@ -46,57 +43,105 @@
 
         <div class="stock-list category-list">
           @for (group of stockGroups; track group.category) {
-            <section class="category-group">
-              <button
-                type="button"
-                class="category-group-toggle"
-                [attr.aria-expanded]="!isStockCategoryCollapsed(group.category)"
-                [attr.aria-controls]="stockCategoryPanelId(group.category)"
-                (click)="toggleStockCategory(group.category)"
-              >
-                <svg
-                  class="category-chevron"
-                  [class.collapsed]="isStockCategoryCollapsed(group.category)"
-                  viewBox="0 0 16 16"
-                  aria-hidden="true"
+            <section class="category-group" [class.catalog-open]="openCatalogCategory() === group.category">
+              <div class="stock-category-header">
+                <button
+                  type="button"
+                  class="category-group-toggle stock-category-toggle"
+                  [attr.aria-expanded]="!isStockCategoryCollapsed(group.category)"
+                  [attr.aria-controls]="stockCategoryPanelId(group.category)"
+                  (click)="toggleStockCategory(group.category)"
                 >
-                  <path d="m3 6 5 5 5-5"></path>
-                </svg>
-                <span>{{ group.label }}</span>
-                <small>{{ group.stocks.length }} items</small>
-              </button>
+                  <svg
+                    class="category-chevron"
+                    [class.collapsed]="isStockCategoryCollapsed(group.category)"
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path d="m3 6 5 5 5-5"></path>
+                  </svg>
+                  <span>{{ group.label }}</span>
+                  <small>{{ stockInCategory(group.category)?.selectedItems?.length ?? 0 }} items</small>
+                </button>
+                <div class="catalog-header-control">
+                  <button
+                    type="button"
+                    class="catalog-dropdown-toggle"
+                    [attr.aria-expanded]="openCatalogCategory() === group.category"
+                    [attr.aria-label]="'Choose ' + group.label + ' items'"
+                    (click)="toggleCatalogDropdown(group.category, $event)"
+                  >
+                    Add items
+                    <span class="catalog-selected-count">
+                      {{ selectedCatalogCount(stockInCategory(group.category)) }}
+                    </span>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"></path></svg>
+                  </button>
+                  @if (openCatalogCategory() === group.category) {
+                    <div class="catalog-dropdown-panel" (click)="$event.stopPropagation()">
+                      <label class="catalog-search">
+                        <span class="visually-hidden">Search {{ group.label }} items</span>
+                        <input
+                          type="search"
+                          [value]="catalogSearch()[group.category] ?? ''"
+                          (input)="setCatalogSearch(group.category, $any($event.target).value)"
+                          placeholder="Search items"
+                        />
+                      </label>
+                      <div class="catalog-option-list">
+                        @for (option of catalogOptionsFor(stockInCategory(group.category)); track option.catalogItemId) {
+                          <label class="catalog-option" [class.catalog-option-locked]="option.isLocked">
+                            <input
+                              type="checkbox"
+                              [checked]="option.isSelected"
+                              [disabled]="saving() || (option.isSelected && option.isLocked)"
+                              (change)="toggleCatalogOption(option, $event)"
+                            />
+                            <span>{{ option.name }}</span>
+                            <small>{{ option.unit }}</small>
+                            @if (option.isLocked) {
+                              <span class="catalog-lock-hint">History</span>
+                            }
+                          </label>
+                        } @empty {
+                          <p class="catalog-empty">No matching catalog items.</p>
+                        }
+                      </div>
+                      <button
+                        type="button"
+                        class="catalog-custom-add"
+                        (click)="openAddItemForm(group.category); openCatalogCategory.set(null)"
+                      >+ Add custom item</button>
+                    </div>
+                  }
+                </div>
+              </div>
               @if (!isStockCategoryCollapsed(group.category)) {
                 <div class="category-group-items" [id]="stockCategoryPanelId(group.category)">
-                  @for (stock of group.stocks; track stock.itemId) {
-                    <article class="stock-card compact-stock-card">
+                  @for (stock of stockInCategory(group.category)?.selectedItems ?? []; track stock.itemId) {
+                    <article class="stock-card compact-stock-card stock-in-item-card">
                       <div class="stock-title">
                         <div class="stock-name-wrap">
-                          <h3>{{ itemLabel(stock) }}</h3>
-                          <span class="stock-percent">{{ stockPercent(stock) | number:'1.0-0' }}%</span>
+                          <h3>{{ stock.name }}</h3>
                           @if (stock.isReturnable) {
-                            <span class="returnable-item-badge">Returnable · In Use: {{ (stock.issuedQuantity ?? 0) | number:'1.0-2' }}</span>
+                            <span class="returnable-item-badge">Returnable · In Use: {{ stock.issuedQuantity | number:'1.0-2' }}</span>
                           }
                         </div>
-                        <button
-                          type="button"
-                          class="buy-more-btn"
-                          (click)="buyMoreForItem(stock.itemId)"
-                        >
-                          + Buy More
-                        </button>
+                        <div class="stock-item-actions">
+                          <button type="button" class="buy-more-btn" (click)="buyMoreForItem(stock.itemId)">+ Buy More</button>
+                          @if (stock.canRemove) {
+                            <button
+                              type="button"
+                              class="catalog-remove-button"
+                              [disabled]="saving()"
+                              [attr.aria-label]="'Remove ' + stock.name"
+                              (click)="removeSelectedItem(stock)"
+                            >Remove</button>
+                          } @else {
+                            <span class="catalog-history-hint">History retained</span>
+                          }
+                        </div>
                       </div>
-
-                      <div
-                        class="stock-progress"
-                        [style.--stock-progress-hue]="stockPercent(stock) * 1.2"
-                        role="progressbar"
-                        [attr.aria-valuenow]="stockPercent(stock)"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                      >
-                        <span [style.width.%]="stockPercent(stock)"></span>
-                      </div>
-
                       <div class="stock-footer-row">
                         <div class="stock-details">
                           <span>Rate: <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</strong></span>
@@ -104,19 +149,25 @@
                           <span>Value: <strong>₹{{ stock.stockValue | number:'1.0-0' }}</strong></span>
                         </div>
                         <p class="stock-balance">
-                          <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> / {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }}
+                          <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> available · {{ stock.purchasedQty | number:'1.0-2' }} purchased {{ stock.unit }}
                         </p>
                       </div>
                     </article>
                   }
+                  @if (!(stockInCategory(group.category)?.selectedItems?.length)) {
+                    <div class="category-empty-prompt">
+                      <p>No items selected in {{ group.label }}.</p>
+                      <span>Choose an item from the category menu above.</span>
+                    </div>
+                  }
                 </div>
               }
+
             </section>
           } @empty {
             <div class="empty-state">
-              <h3>No stock items in this view</h3>
-              <p>Add a catalog item and record its first supplier purchase bill to track stock.</p>
-              <button type="button" class="primary-button" (click)="activeTab.set('items')">+ Add Item to List</button>
+              <h3>No active categories for this farm</h3>
+              <p>Enable chunk actions in My Farms to see matching Stock In categories.</p>
             </div>
           }
         </div>
@@ -285,7 +336,7 @@
               </button>
 
               @if (!activeItems.length) {
-                <p class="helper-text">Create an item in Items List before saving a purchase bill.</p>
+                <p class="helper-text">Choose an item from Stock In or add a custom item before saving a purchase bill.</p>
               }
             </section>
 
@@ -492,14 +543,14 @@
       </div>
     }
 
-    @if (activeTab() === 'items') {
+    <!-- Items List was removed; legacy markup below is intentionally inactive.
       <div class="godown-content">
         <button class="primary-button item-add-button" type="button" (click)="openAddItemForm()">
           + Add Item
         </button>
 
         @if (activeItemGroups.length || inactiveItemGroups.length) {
-          <div class="category-list-controls" role="group" aria-label="Items List category controls">
+          <div class="category-list-controls" role="group" aria-label="Legacy catalog category controls">
             <button type="button" class="category-control-button" (click)="expandAllItemCategories()">Expand all</button>
             <button type="button" class="category-control-button" (click)="collapseAllItemCategories()">Collapse all</button>
           </div>
@@ -641,7 +692,7 @@
 
           @if (!catalogItems.length) {
             <div class="empty-state">
-              <h3>Your item list is empty</h3>
+              <h3>No custom catalog items</h3>
               <p>Add fertilizers, pesticides, saplings, fruit covers, or boxes used on this farm.</p>
             </div>
           }
@@ -741,7 +792,7 @@
               </form>
 
               @if (editingItem(); as item) {
-                @if (item.isReturnable && (item.issuedQuantity ?? 0) > 0) {
+                @if (item !== null && item.isReturnable && (item.issuedQuantity ?? 0) > 0) {
                   <div class="item-return-panel">
                     <span class="returnable-item-badge">Returnable · In Use: {{ (item.issuedQuantity ?? 0) | number:'1.0-2' }}</span>
                     @if (returningItemId() === item.id) {
@@ -766,7 +817,7 @@
                               name="damagedQuantity"
                               [(ngModel)]="returnForm.damagedQuantity"
                               min="0"
-                              [max]="returnForm.quantity ?? item.issuedQuantity ?? null"
+                              [max]="returnForm.quantity ?? item?.issuedQuantity ?? null"
                               step="0.01"
                             />
                           </label>
@@ -789,12 +840,162 @@
                   </div>
                 }
               }
+
+              @if (showItemForm()) {
+                <div class="item-sheet-backdrop" role="presentation" (click)="closeItemForm()">
+                  <section
+                    class="item-sheet"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="item-sheet-title"
+                    (click)="$event.stopPropagation()"
+                    (keydown.escape)="closeItemForm()"
+                  >
+                    <div class="section-title item-sheet-header">
+                      <div>
+                        <p class="eyebrow">Custom item</p>
+                        <h3 id="item-sheet-title">Add to {{ categoryLabel(itemForm.category) }}</h3>
+                      </div>
+                      <button
+                        type="button"
+                        class="close-pill-btn"
+                        aria-label="Close"
+                        [disabled]="saving()"
+                        (click)="closeItemForm()"
+                      >×</button>
+                    </div>
+
+                    @if (error()) {
+                      <div class="error-banner" role="alert">{{ error() }}</div>
+                    }
+
+                    <form class="item-form item-sheet-form" (submit)="saveItem($event)">
+                      <div class="form-grid item-form-grid">
+                        <div class="item-category-field custom-item-category">
+                          <span>Category</span>
+                          <strong>{{ categoryLabel(itemForm.category) }}</strong>
+                        </div>
+                        <label class="item-name-field">
+                          Item Name *
+                          <input
+                            type="text"
+                            name="customItemName"
+                            [(ngModel)]="itemForm.name"
+                            placeholder="Enter item name"
+                            maxlength="120"
+                            required
+                          />
+                        </label>
+                        <label class="item-unit-field">
+                          Unit *
+                          <select name="customItemUnit" [(ngModel)]="itemForm.unit">
+                            @for (unit of units; track unit) {
+                              <option [value]="unit">{{ unit }}</option>
+                            }
+                          </select>
+                        </label>
+                      </div>
+                      <div class="payment-toggle-group item-type-toggle-group">
+                        <span class="field-caption">Item Type</span>
+                        <div class="segmented-control" role="group" aria-label="Item type">
+                          <button
+                            type="button"
+                            [class.active]="!itemForm.isReturnable"
+                            [attr.aria-pressed]="!itemForm.isReturnable"
+                            (click)="itemForm.isReturnable = false"
+                          >Consumable</button>
+                          <button
+                            type="button"
+                            [class.active]="itemForm.isReturnable"
+                            [attr.aria-pressed]="itemForm.isReturnable"
+                            (click)="itemForm.isReturnable = true"
+                          >Returnable</button>
+                        </div>
+                      </div>
+                      <button class="primary-button button-full" type="submit" [disabled]="saving()">
+                        {{ saving() ? 'Saving…' : 'Save Custom Item' }}
+                      </button>
+                    </form>
+                  </section>
+                </div>
+              }
             </section>
 
           </div>
         }
       </div>
-    }
+    -->
+  }
+
+  @if (showItemForm()) {
+    <div class="item-sheet-backdrop" role="presentation" (click)="closeItemForm()">
+      <section
+        class="item-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stock-in-custom-item-title"
+        (click)="$event.stopPropagation()"
+        (keydown.escape)="closeItemForm()"
+      >
+        <div class="section-title item-sheet-header">
+          <div>
+            <p class="eyebrow">Custom item</p>
+            <h3 id="stock-in-custom-item-title">Add to {{ categoryLabel(itemForm.category) }}</h3>
+          </div>
+          <button type="button" class="close-pill-btn" aria-label="Close" [disabled]="saving()" (click)="closeItemForm()">×</button>
+        </div>
+        @if (error()) {
+          <div class="error-banner" role="alert">{{ error() }}</div>
+        }
+        <form class="item-form item-sheet-form" (submit)="saveItem($event)">
+          <div class="form-grid item-form-grid">
+            <div class="item-category-field custom-item-category">
+              <span>Category</span>
+              <strong>{{ categoryLabel(itemForm.category) }}</strong>
+            </div>
+            <label class="item-name-field">
+              Item Name *
+              <input
+                type="text"
+                name="stockInCustomItemName"
+                [(ngModel)]="itemForm.name"
+                placeholder="Enter item name"
+                maxlength="120"
+                required
+              />
+            </label>
+            <label class="item-unit-field">
+              Unit *
+              <select name="stockInCustomItemUnit" [(ngModel)]="itemForm.unit">
+                @for (unit of units; track unit) {
+                  <option [value]="unit">{{ unit }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <div class="payment-toggle-group item-type-toggle-group">
+            <span class="field-caption">Item Type</span>
+            <div class="segmented-control" role="group" aria-label="Item type">
+              <button
+                type="button"
+                [class.active]="!itemForm.isReturnable"
+                [attr.aria-pressed]="!itemForm.isReturnable"
+                (click)="itemForm.isReturnable = false"
+              >Consumable</button>
+              <button
+                type="button"
+                [class.active]="itemForm.isReturnable"
+                [attr.aria-pressed]="itemForm.isReturnable"
+                (click)="itemForm.isReturnable = true"
+              >Returnable</button>
+            </div>
+          </div>
+          <button class="primary-button button-full" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save Custom Item' }}
+          </button>
+        </form>
+      </section>
+    </div>
   }
 </section>
 

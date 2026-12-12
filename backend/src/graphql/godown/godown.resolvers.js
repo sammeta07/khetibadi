@@ -111,8 +111,192 @@ async function loadPurchase(client, farmId, purchaseId) {
   return { ...purchase, items: lines.rows };
 }
 
+async function loadStockInOverview(farmId) {
+  const categoriesResult = await pool.query(
+    `WITH visible_categories AS (
+       SELECT action.code AS category
+       FROM chunk_actions assigned
+       JOIN plots plot ON plot.id = assigned.chunk_id
+       JOIN chunk_actions_master action ON action.id = assigned.action_id
+       WHERE plot.farm_id = $1 AND action.is_active = TRUE
+
+       UNION
+
+       SELECT item.category
+       FROM godown_items item
+       WHERE item.farm_id = $1
+     )
+     SELECT category.category, COALESCE(action.label,
+              INITCAP(REPLACE(category.category, '_', ' '))) AS label
+     FROM visible_categories category
+     LEFT JOIN chunk_actions_master action ON action.code = category.category
+     ORDER BY action.sort_order NULLS LAST, category.category`,
+    [farmId],
+  );
+  if (categoriesResult.rowCount === 0) {
+    return [];
+  }
+
+  const [catalogResult, itemsResult] = await Promise.all([
+    pool.query(
+      `SELECT catalog.id AS "catalogItemId", catalog.category, catalog.name,
+              catalog.default_unit AS unit, catalog.item_type AS "itemType",
+              COALESCE(item.is_active OR COALESCE(item."isLocked", FALSE), FALSE) AS "isSelected",
+              COALESCE(item."isLocked", FALSE) AS "isLocked"
+       FROM catalog_items_master catalog
+       JOIN (
+         SELECT DISTINCT action.code AS category
+         FROM chunk_actions assigned
+         JOIN plots plot ON plot.id = assigned.chunk_id
+         JOIN chunk_actions_master action ON action.id = assigned.action_id
+         WHERE plot.farm_id = $1 AND action.is_active = TRUE
+         UNION
+         SELECT godown_item.category
+         FROM godown_items godown_item
+         WHERE godown_item.farm_id = $1
+       ) visible ON visible.category = catalog.category
+       LEFT JOIN LATERAL (
+         SELECT selected.id, selected.is_active,
+                (
+                  selected.issued_quantity > 0
+                  OR EXISTS (
+                    SELECT 1 FROM godown_purchase_items purchase_item
+                    WHERE purchase_item.item_id = selected.id
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM godown_stock_movements movement
+                    WHERE movement.farm_id = selected.farm_id AND movement.item_id = selected.id
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM chunk_action_entries entry WHERE entry.item_id = selected.id
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM chunk_plantations plantation
+                    WHERE plantation.material_item_id = selected.id
+                  )
+                ) AS "isLocked"
+         FROM godown_items selected
+         WHERE selected.farm_id = $1 AND selected.catalog_item_id = catalog.id
+         ORDER BY selected.is_active DESC, selected.id
+         LIMIT 1
+       ) item ON TRUE
+       WHERE catalog.is_active = TRUE
+       ORDER BY catalog.category, catalog.name`,
+      [farmId],
+    ),
+    pool.query(
+      `SELECT item.id AS "itemId", item.catalog_item_id AS "catalogItemId",
+              item.category, item.name, item.unit,
+              item.is_returnable AS "isReturnable",
+              item.issued_quantity::float8 AS "issuedQuantity",
+              COALESCE(movement.purchased_qty, 0)::float8 AS "purchasedQty",
+              GREATEST(
+                COALESCE(movement.purchased_qty, 0)
+                - COALESCE(movement.used_qty, 0)
+                + COALESCE(movement.adjustment_qty, 0),
+                0
+              )::float8 AS "availableQty",
+              COALESCE(movement.avg_unit_cost, 0)::float8 AS "avgUnitCost",
+              (
+                GREATEST(
+                  COALESCE(movement.purchased_qty, 0)
+                  - COALESCE(movement.used_qty, 0)
+                  + COALESCE(movement.adjustment_qty, 0),
+                  0
+                ) * COALESCE(movement.avg_unit_cost, 0)
+              )::float8 AS "stockValue",
+              (
+                item.issued_quantity > 0
+                OR EXISTS (
+                  SELECT 1 FROM godown_purchase_items purchase_item
+                  WHERE purchase_item.item_id = item.id
+                )
+                OR EXISTS (
+                  SELECT 1 FROM godown_stock_movements history
+                  WHERE history.farm_id = item.farm_id AND history.item_id = item.id
+                )
+                OR EXISTS (
+                  SELECT 1 FROM chunk_action_entries entry WHERE entry.item_id = item.id
+                )
+                OR EXISTS (
+                  SELECT 1 FROM chunk_plantations plantation
+                  WHERE plantation.material_item_id = item.id
+                )
+              ) AS "isLocked"
+       FROM godown_items item
+       LEFT JOIN LATERAL (
+         SELECT
+           COALESCE(SUM(movement.quantity) FILTER (
+             WHERE movement.movement_type = 'IN'
+           ), 0) AS purchased_qty,
+           COALESCE(SUM(movement.quantity) FILTER (
+             WHERE movement.movement_type = 'OUT'
+           ), 0) AS used_qty,
+           COALESCE(SUM(movement.quantity) FILTER (
+             WHERE movement.movement_type = 'ADJUSTMENT'
+           ), 0) AS adjustment_qty,
+           COALESCE(
+             SUM(movement.quantity * movement.unit_cost) FILTER (
+               WHERE movement.movement_type = 'IN'
+             ) / NULLIF(SUM(movement.quantity) FILTER (
+               WHERE movement.movement_type = 'IN'
+             ), 0),
+             0
+           ) AS avg_unit_cost
+         FROM godown_stock_movements movement
+         WHERE movement.farm_id = item.farm_id AND movement.item_id = item.id
+       ) movement ON TRUE
+       WHERE item.farm_id = $1
+         AND (
+           item.is_active = TRUE
+           OR item.issued_quantity > 0
+           OR EXISTS (
+             SELECT 1 FROM godown_purchase_items purchase_item
+             WHERE purchase_item.item_id = item.id
+           )
+           OR EXISTS (
+             SELECT 1 FROM godown_stock_movements history
+             WHERE history.farm_id = item.farm_id AND history.item_id = item.id
+           )
+           OR EXISTS (
+             SELECT 1 FROM chunk_action_entries entry WHERE entry.item_id = item.id
+           )
+           OR EXISTS (
+             SELECT 1 FROM chunk_plantations plantation
+             WHERE plantation.material_item_id = item.id
+           )
+         )
+       ORDER BY item.category, item.name`,
+      [farmId],
+    ),
+  ]);
+  const categories = categoriesResult.rows.map((category) => ({
+    ...category,
+    catalogOptions: [],
+    selectedItems: [],
+  }));
+  const categoriesByCode = new Map(categories.map((category) => [category.category, category]));
+  for (const option of catalogResult.rows) {
+    categoriesByCode.get(option.category)?.catalogOptions.push(option);
+  }
+  for (const item of itemsResult.rows) {
+    const category = categoriesByCode.get(item.category);
+    if (category) {
+      item.canRemove = !item.isLocked;
+      category.selectedItems.push(item);
+    }
+  }
+  return categories;
+}
+
 export const godownResolvers = {
   Query: {
+    stockInOverview: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      return loadStockInOverview(id);
+    },
+
     godownCategories: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
@@ -290,6 +474,169 @@ export const godownResolvers = {
   },
 
   Mutation: {
+    toggleCatalogItem: async (_, { farmId, catalogItemId, checked }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const selectedCatalogId = positiveId(catalogItemId, 'Catalog item ID');
+
+      return withTransaction(async (client) => {
+        const catalogResult = await client.query(
+          `SELECT id, category, name, default_unit AS unit,
+                  item_type AS "itemType"
+           FROM catalog_items_master
+           WHERE id = $1 AND is_active = TRUE`,
+          [selectedCatalogId],
+        );
+        const catalog = catalogResult.rows[0];
+        if (!catalog) throw fail('Catalog item was not found.', 'NOT_FOUND');
+
+        if (checked) {
+          const visibleCategory = await client.query(
+            `SELECT EXISTS (
+               SELECT 1
+               FROM chunk_actions assigned
+               JOIN plots plot ON plot.id = assigned.chunk_id
+               JOIN chunk_actions_master action ON action.id = assigned.action_id
+               WHERE plot.farm_id = $1 AND action.code = $2 AND action.is_active = TRUE
+             ) OR EXISTS (
+               SELECT 1 FROM godown_items item
+               WHERE item.farm_id = $1 AND item.category = $2
+             ) AS visible`,
+            [id, catalog.category],
+          );
+          if (!visibleCategory.rows[0].visible) {
+            throw fail('This category is not enabled for the farm.');
+          }
+          const existing = await client.query(
+            `SELECT id FROM godown_items
+             WHERE farm_id = $1 AND catalog_item_id = $2
+             FOR UPDATE`,
+            [id, selectedCatalogId],
+          );
+          if (existing.rows[0]) {
+            await client.query(
+              'UPDATE godown_items SET is_active = TRUE WHERE farm_id = $1 AND id = $2',
+              [id, existing.rows[0].id],
+            );
+          } else {
+            const matching = await client.query(
+              `SELECT id FROM godown_items
+               WHERE farm_id = $1 AND category = $2
+                 AND LOWER(name) = LOWER($3)
+                 AND COALESCE(LOWER(variety), '') = ''
+               FOR UPDATE`,
+              [id, catalog.category, catalog.name],
+            );
+            if (matching.rows[0]) {
+              await client.query(
+                `UPDATE godown_items
+                 SET catalog_item_id = $3, unit = $4, is_returnable = $5, is_active = TRUE
+                 WHERE farm_id = $1 AND id = $2`,
+                [
+                  id,
+                  matching.rows[0].id,
+                  selectedCatalogId,
+                  catalog.unit,
+                  catalog.itemType === 'RETURNABLE',
+                ],
+              );
+            } else {
+              await client.query(
+                `INSERT INTO godown_items
+                   (farm_id, catalog_item_id, name, category, unit, is_returnable)
+                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                [
+                  id,
+                  selectedCatalogId,
+                  catalog.name,
+                  catalog.category,
+                  catalog.unit,
+                  catalog.itemType === 'RETURNABLE',
+                ],
+              );
+            }
+          }
+          return true;
+        }
+
+        const selected = await client.query(
+          `SELECT id, issued_quantity
+           FROM godown_items
+           WHERE farm_id = $1 AND catalog_item_id = $2
+           FOR UPDATE`,
+          [id, selectedCatalogId],
+        );
+        if (!selected.rows[0]) return true;
+        const history = await client.query(
+          `SELECT EXISTS (
+             SELECT 1 FROM godown_purchase_items WHERE item_id = $2
+           ) OR EXISTS (
+             SELECT 1 FROM godown_stock_movements
+             WHERE farm_id = $1 AND item_id = $2
+           ) OR EXISTS (
+             SELECT 1 FROM chunk_action_entries WHERE item_id = $2
+           ) OR EXISTS (
+             SELECT 1 FROM chunk_plantations WHERE material_item_id = $2
+           ) AS "hasHistory"`,
+          [id, selected.rows[0].id],
+        );
+        if (Number(selected.rows[0].issued_quantity) > 0 || history.rows[0].hasHistory) {
+          throw fail('Cannot remove item with existing purchase or usage history.');
+        }
+        await client.query(
+          'DELETE FROM godown_items WHERE farm_id = $1 AND id = $2',
+          [id, selected.rows[0].id],
+        );
+        return true;
+      });
+    },
+
+    addCustomStockItem: async (_, { farmId, input }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const name = requiredText(input.name, 'Item name', 120);
+      const unit = requiredText(input.unit, 'Item unit', 20);
+      const itemType = input.itemType ?? 'CONSUMABLE';
+      if (!units.has(unit)) throw fail('Choose a valid Godown item unit.');
+      if (!['CONSUMABLE', 'RETURNABLE'].includes(itemType)) {
+        throw fail('Choose Consumable or Returnable item type.');
+      }
+      const category = requiredText(input.category, 'Category', 40).toUpperCase();
+      const action = await pool.query(
+        `SELECT 1 FROM chunk_actions_master action
+         WHERE action.code = $2 AND action.is_active = TRUE
+           AND EXISTS (
+             SELECT 1
+             FROM chunk_actions assigned
+             JOIN plots plot ON plot.id = assigned.chunk_id
+             WHERE plot.farm_id = $1 AND assigned.action_id = action.id
+           )`,
+        [id, category],
+      );
+      const existingCategory = await pool.query(
+        'SELECT 1 FROM godown_items WHERE farm_id = $1 AND category = $2 LIMIT 1',
+        [id, category],
+      );
+      if (action.rowCount === 0 && existingCategory.rowCount === 0) {
+        throw fail('Choose an active farm category.');
+      }
+      try {
+        const result = await pool.query(
+          `INSERT INTO godown_items
+             (farm_id, name, category, unit, is_returnable, is_active)
+           VALUES ($1, $2, $3, $4, $5, TRUE)
+           RETURNING id`,
+          [id, name, category, unit, itemType === 'RETURNABLE'],
+        );
+        return loadGodownItem(pool, id, result.rows[0].id);
+      } catch (error) {
+        if (error?.code === '23505') {
+          throw fail('An item with this name already exists in this category.', 'DUPLICATE_ITEM');
+        }
+        throw error;
+      }
+    },
+
     createGodownItem: async (_, { farmId, input }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);

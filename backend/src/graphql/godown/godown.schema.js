@@ -82,6 +82,44 @@ export const godownTypeDefs = `
     label: String!
   }
 
+  type StockInCatalogOption {
+    catalogItemId: ID!
+    name: String!
+    unit: String!
+    itemType: String!
+    isSelected: Boolean!
+    isLocked: Boolean!
+  }
+
+  type StockInSelectedItem {
+    itemId: ID!
+    catalogItemId: ID
+    name: String!
+    unit: String!
+    isReturnable: Boolean!
+    issuedQuantity: Float!
+    availableQty: Float!
+    purchasedQty: Float!
+    avgUnitCost: Float!
+    stockValue: Float!
+    canRemove: Boolean!
+    isLocked: Boolean!
+  }
+
+  type StockInCategory {
+    category: String!
+    label: String!
+    catalogOptions: [StockInCatalogOption!]!
+    selectedItems: [StockInSelectedItem!]!
+  }
+
+  input AddCustomStockItemInput {
+    category: String!
+    name: String!
+    unit: String!
+    itemType: String! = "CONSUMABLE"
+  }
+
   input CreateGodownItemInput {
     name: String!
     category: String!
@@ -122,12 +160,15 @@ export const godownTypeDefs = `
     godownPurchases(farmId: ID!): [GodownPurchase!]!
     godownMovements(farmId: ID!, itemId: ID): [GodownMovement!]!
     godownCategories(farmId: ID!): [GodownCategoryOption!]!
+    stockInOverview(farmId: ID!): [StockInCategory!]!
   }
 
   extend type Mutation {
     createGodownItem(farmId: ID!, input: CreateGodownItemInput!): GodownItem!
     updateGodownItem(farmId: ID!, itemId: ID!, input: UpdateGodownItemInput!): GodownItem!
     deleteGodownItem(farmId: ID!, itemId: ID!): Boolean!
+    toggleCatalogItem(farmId: ID!, catalogItemId: ID!, checked: Boolean!): Boolean!
+    addCustomStockItem(farmId: ID!, input: AddCustomStockItemInput!): GodownItem!
     returnGodownItem(
       farmId: ID!
       itemId: ID!

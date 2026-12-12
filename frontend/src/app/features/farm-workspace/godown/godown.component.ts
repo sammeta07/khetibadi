@@ -12,9 +12,12 @@ import {
   GodownPurchase,
   GodownService,
   GodownStock,
+  StockInCategory,
+  StockInCatalogOption,
+  StockInSelectedItem,
 } from './godown.service';
 
-type GodownTab = 'stock' | 'purchases' | 'items';
+type GodownTab = 'stock' | 'purchases';
 interface GodownStockGroup {
   category: GodownCategory;
   label: string;
@@ -83,6 +86,7 @@ export class GodownComponent implements OnInit {
   readonly items = signal<GodownItem[]>([]);
   readonly stocks = signal<GodownStock[]>([]);
   readonly purchases = signal<GodownPurchase[]>([]);
+  readonly stockInCategories = signal<StockInCategory[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showItemForm = signal(false);
@@ -98,6 +102,8 @@ export class GodownComponent implements OnInit {
   readonly error = signal('');
   readonly categories = signal<GodownCategoryOption[]>([]);
   readonly returningItemId = signal<string | null>(null);
+  readonly openCatalogCategory = signal<GodownCategory | null>(null);
+  readonly catalogSearch = signal<Record<string, string>>({});
 
   itemForm = {
     name: '',
@@ -146,7 +152,7 @@ export class GodownComponent implements OnInit {
     }
   }
 
-  openAddItemForm(): void {
+  openAddItemForm(category?: GodownCategory): void {
     this.error.set('');
     this.editingItem.set(null);
     this.closeReturnForm();
@@ -155,6 +161,7 @@ export class GodownComponent implements OnInit {
       name: '',
       variety: '',
       isReturnable: false,
+      category: category ?? this.itemForm.category,
     };
     this.onItemCategoryChange(this.itemForm.category);
     this.showItemForm.set(true);
@@ -190,9 +197,74 @@ export class GodownComponent implements OnInit {
   }
 
   quickAddItemFromPurchase(): void {
+    const category = this.purchaseLines[0]?.category ||
+      this.stockInCategories()[0]?.category ||
+      'OTHER';
     this.quickAddFromPurchase.set(true);
-    this.activeTab.set('items');
-    this.openAddItemForm();
+    this.openAddItemForm(category);
+  }
+
+  catalogOptionsFor(category: StockInCategory | undefined): StockInCatalogOption[] {
+    if (!category) return [];
+    const search = (this.catalogSearch()[category.category] ?? '').trim().toLocaleLowerCase();
+    return category.catalogOptions.filter((option) =>
+      !search || option.name.toLocaleLowerCase().includes(search),
+    );
+  }
+
+  selectedCatalogCount(category: StockInCategory | undefined): number {
+    return category?.catalogOptions.filter((option) => option.isSelected).length ?? 0;
+  }
+
+  stockInCategory(category: GodownCategory): StockInCategory | undefined {
+    return this.stockInCategories().find((item) => item.category === category);
+  }
+
+  setCatalogSearch(category: GodownCategory, value: string): void {
+    this.catalogSearch.update((search) => ({ ...search, [category]: value }));
+  }
+
+  toggleCatalogDropdown(category: GodownCategory, event: Event): void {
+    event.stopPropagation();
+    this.openCatalogCategory.update((current) => current === category ? null : category);
+  }
+
+  async toggleCatalogOption(
+    option: StockInCatalogOption,
+    event: Event,
+  ): Promise<void> {
+    event.stopPropagation();
+    const checked = (event.target as HTMLInputElement).checked;
+    if (!checked && option.isLocked) return;
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      await this.service.toggleCatalogItem(this.farmId(), option.catalogItemId, checked);
+      await this.reload();
+    } catch (error) {
+      await this.reload();
+      this.error.set(error instanceof Error ? error.message : 'Catalog item could not be updated.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async removeSelectedItem(item: StockInSelectedItem): Promise<void> {
+    if (!item.canRemove || this.saving()) return;
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      if (item.catalogItemId) {
+        await this.service.toggleCatalogItem(this.farmId(), item.catalogItemId, false);
+      } else {
+        await this.service.deleteItem(this.farmId(), item.itemId);
+      }
+      await this.reload();
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Item could not be removed.');
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   itemLabel(item: { name?: string; itemName?: string; variety?: string | null }): string {
@@ -216,7 +288,11 @@ export class GodownComponent implements OnInit {
   }
 
   get stockGroups(): GodownStockGroup[] {
-    return this.groupStocksByCategory(this.stocks());
+    return this.stockInCategories().map((category) => ({
+      category: category.category,
+      label: category.label,
+      stocks: [],
+    }));
   }
 
   get purchaseGroups(): GodownPurchaseGroup[] {
@@ -282,7 +358,13 @@ export class GodownComponent implements OnInit {
   }
 
   get totalStockValue(): number {
-    return this.stocks().reduce((sum, stock) => sum + stock.stockValue, 0);
+    return this.stockInCategories().reduce(
+      (sum, category) => sum + category.selectedItems.reduce(
+        (categorySum, item) => categorySum + item.stockValue,
+        0,
+      ),
+      0,
+    );
   }
 
   get purchaseTotal(): number {
@@ -627,11 +709,14 @@ export class GodownComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [data, categories] = await Promise.all([
-        this.service.load(this.farmId()),
-        this.service.getCategories(this.farmId()),
-      ]);
+      const data = await this.service.load(this.farmId());
+      const overview = data.stockInOverview ?? [];
+      const categories: GodownCategoryOption[] = overview.map((category) => ({
+        value: category.category,
+        label: category.label,
+      }));
       this.categories.set(categories);
+      this.stockInCategories.set(overview);
       if (!categories.some((category) => category.value === this.itemForm.category)) {
         const category = categories.find((option) => option.value !== 'OTHER')?.value ?? 'OTHER';
         this.itemForm.category = category;
@@ -652,26 +737,16 @@ export class GodownComponent implements OnInit {
     event.preventDefault();
     const category = this.itemForm.category;
     const unit = this.itemForm.unit;
-    const itemToUpdate = this.editingItem();
     const quickAddFromPurchase = this.quickAddFromPurchase();
     this.saving.set(true);
     this.error.set('');
     try {
-      const input = {
-        name: this.itemForm.name.trim(),
+      const createdItem = await this.service.addCustomItem(this.farmId(), {
         category,
-        variety: category === 'PLANTATION' ? this.itemForm.variety.trim() || null : null,
+        name: this.itemForm.name.trim(),
         unit,
-        isReturnable: this.itemForm.isReturnable,
-      };
-      if (itemToUpdate) {
-        await this.service.updateItem(this.farmId(), itemToUpdate.id, {
-          ...input,
-          isActive: itemToUpdate.isActive,
-        });
-      } else {
-        await this.service.createItem(this.farmId(), input);
-      }
+        itemType: this.itemForm.isReturnable ? 'RETURNABLE' : 'CONSUMABLE',
+      });
       this.itemForm = {
         name: '',
         category,
@@ -680,10 +755,14 @@ export class GodownComponent implements OnInit {
         isReturnable: false,
       };
       this.showItemForm.set(false);
-      this.editingItem.set(null);
       this.closeReturnForm();
       await this.reload();
       if (quickAddFromPurchase) {
+        this.purchaseLines[0] = {
+          ...this.purchaseLines[0],
+          category,
+          itemId: createdItem.id,
+        };
         this.quickAddFromPurchase.set(false);
         this.activeTab.set('purchases');
         this.showPurchaseForm.set(true);

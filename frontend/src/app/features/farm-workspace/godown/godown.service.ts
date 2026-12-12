@@ -16,9 +16,9 @@ export interface GodownItem {
   category: GodownCategory;
   variety?: string | null;
   unit: string;
-  isReturnable?: boolean;
+  isReturnable: boolean;
   availableQuantity?: number;
-  issuedQuantity?: number;
+  issuedQuantity: number;
   isActive: boolean;
 }
 
@@ -85,11 +85,43 @@ interface GodownDataResponse {
   godownItems: GodownItem[];
   godownStockSummary: GodownStock[];
   godownPurchases: GodownPurchase[];
+  stockInOverview: StockInCategory[];
 }
 
 export interface GodownCategoryOption {
   value: GodownCategory;
   label: string;
+}
+
+export interface StockInCatalogOption {
+  catalogItemId: string;
+  name: string;
+  unit: string;
+  itemType: 'CONSUMABLE' | 'RETURNABLE';
+  isSelected: boolean;
+  isLocked: boolean;
+}
+
+export interface StockInSelectedItem {
+  itemId: string;
+  catalogItemId: string | null;
+  name: string;
+  unit: string;
+  isReturnable: boolean;
+  issuedQuantity: number;
+  availableQty: number;
+  purchasedQty: number;
+  avgUnitCost: number;
+  stockValue: number;
+  canRemove: boolean;
+  isLocked: boolean;
+}
+
+export interface StockInCategory {
+  category: GodownCategory;
+  label: string;
+  catalogOptions: StockInCatalogOption[];
+  selectedItems: StockInSelectedItem[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -106,19 +138,6 @@ export class GodownService {
       }
     `, { farmId });
     return result.godownItems ?? [];
-  }
-
-  async getCategories(farmId: string): Promise<GodownCategoryOption[]> {
-    const result = await this.graphql.request<{
-      godownCategories: GodownCategoryOption[];
-    }>(`
-      query($farmId: ID!) {
-        godownCategories(farmId: $farmId) {
-          value label
-        }
-      }
-    `, { farmId });
-    return result.godownCategories ?? [];
   }
 
   async getStockSummary(farmId: string): Promise<GodownStock[]> {
@@ -184,8 +203,48 @@ export class GodownService {
           id purchaseDate supplierName invoiceNo paymentStatus totalAmount notes
           items { id itemId itemName category variety unit quantity unitPrice totalPrice }
         }
+        stockInOverview(farmId: $farmId) {
+          category label
+          catalogOptions { catalogItemId name unit itemType isSelected isLocked }
+          selectedItems {
+            itemId catalogItemId name unit isReturnable issuedQuantity availableQty
+            purchasedQty avgUnitCost stockValue canRemove isLocked
+          }
+        }
       }
     `, { farmId });
+  }
+
+  async toggleCatalogItem(
+    farmId: string,
+    catalogItemId: string,
+    checked: boolean,
+  ): Promise<void> {
+    const result = await this.graphql.request<{ toggleCatalogItem: boolean }>(`
+      mutation($farmId: ID!, $catalogItemId: ID!, $checked: Boolean!) {
+        toggleCatalogItem(farmId: $farmId, catalogItemId: $catalogItemId, checked: $checked)
+      }
+    `, { farmId, catalogItemId, checked });
+    if (!result.toggleCatalogItem) {
+      throw new Error('Catalog item selection could not be updated.');
+    }
+  }
+
+  async addCustomItem(farmId: string, input: {
+    category: GodownCategory;
+    name: string;
+    unit: string;
+    itemType: 'CONSUMABLE' | 'RETURNABLE';
+  }): Promise<GodownItem> {
+    const result = await this.graphql.request<{ addCustomStockItem: GodownItem }>(`
+      mutation($farmId: ID!, $input: AddCustomStockItemInput!) {
+        addCustomStockItem(farmId: $farmId, input: $input) {
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
+        }
+      }
+    `, { farmId, input });
+    return result.addCustomStockItem;
   }
 
   async createItem(farmId: string, input: {
