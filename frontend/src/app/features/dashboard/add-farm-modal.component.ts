@@ -61,7 +61,7 @@ import { DashboardService } from './dashboard.service';
               type="number"
               min="0.01"
               step="0.01"
-              placeholder="5"
+              placeholder="0"
               required
               [attr.aria-invalid]="form.controls.totalArea.touched && form.controls.totalArea.invalid"
               [attr.aria-describedby]="form.controls.totalArea.touched && form.controls.totalArea.invalid ? 'farm-area-error' : null"

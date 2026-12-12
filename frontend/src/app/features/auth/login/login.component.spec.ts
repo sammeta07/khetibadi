@@ -87,6 +87,31 @@ describe('LoginComponent', () => {
     expect(submitButton.textContent).toContain('Sign In');
   });
 
+  it('resets the sign-in button when the API returns no login payload', async () => {
+    const loginService = {
+      login: vi.fn().mockResolvedValue({ login: null }),
+      registerAccount: vi.fn(),
+    };
+    const fixture = await createFixture(loginService);
+    const component = fixture.componentInstance;
+    component['form'].setValue({
+      emailOrMobile: 'person@example.com',
+      password: 'password',
+      rememberMe: false,
+    });
+
+    await component['onLogin']();
+    fixture.detectChanges();
+
+    const submitButton = fixture.nativeElement.querySelector(
+      'form button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(component['errorMessage']).toBe('Email/mobile or password is incorrect.');
+    expect(component['isSubmitting']).toBe(false);
+    expect(submitButton.disabled).toBe(false);
+    expect(submitButton.textContent).toContain('Sign In');
+  });
+
   it('shows an invalid-credentials notification when sign-in is rejected', async () => {
     const notifications = { success: vi.fn(), error: vi.fn() };
     const fixture = await createFixture({

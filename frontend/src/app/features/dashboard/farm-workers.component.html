@@ -228,69 +228,14 @@
             </button>
           }
 
-          <button class="workers-secondary-button register-grid-toggle" type="button" (click)="toggleRegisterGrid()">
-            {{ registerGridOpen() ? 'Hide' : 'Edit' }} Daily Attendance Register
+          <button class="workers-secondary-button register-grid-toggle" type="button" (click)="openRegisterGrid()">
+            Edit Daily Attendance Register
           </button>
 
-          @if (registerGridOpen()) {
-            <div class="attendance-register-scroll" role="region" aria-label="Monthly attendance register" tabindex="0">
-              @if (monthAttendanceLoading()) {
-                <div class="register-loading" role="status">Loading register…</div>
-              }
-              <table class="attendance-register-table">
-                <thead>
-                  <tr>
-                    <th class="register-worker-sticky register-corner" scope="col">Worker</th>
-                    @for (day of registerDays(); track day.date) {
-                      <th
-                        class="register-day-header"
-                        [class.col-saturday]="day.dayOfWeek === 5"
-                        [class.col-sunday]="day.dayOfWeek === 6"
-                        scope="col"
-                      >
-                        <span>{{ day.number }}</span>
-                        <small>{{ day.name }}</small>
-                      </th>
-                    }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (worker of workers(); track worker.id) {
-                    <tr>
-                      <th class="register-worker-sticky register-worker-cell" scope="row">
-                        <strong>{{ worker.name | smartTitleCase }}</strong>
-                        <small>{{ registerMonthSummary(worker.id) }}</small>
-                      </th>
-                      @for (day of registerDays(); track day.date) {
-                        <td
-                          [class.col-saturday]="day.dayOfWeek === 5"
-                          [class.col-sunday]="day.dayOfWeek === 6"
-                        >
-                          <button
-                            type="button"
-                            class="attendance-register-cell"
-                            [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
-                            [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
-                            [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
-                            [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
-                            [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
-                            (click)="cycleRegisterAttendance(worker, day.date)"
-                          >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
-                        </td>
-                      }
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
         } @else {
           <div class="worker-empty">
             <strong>No workers added</strong>
-            <span>Add workers to view the monthly attendance register.</span>
-            @if (!readOnly) {
-              <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
-            }
+            <span>Add workers from the Workers tab to view the monthly attendance register.</span>
           </div>
         }
 
@@ -311,6 +256,93 @@
             </section>
           </div>
         }
+
+        @if (registerGridOpen()) {
+          <div class="attendance-register-backdrop" (click)="registerGridOpen.set(false)">
+            <section
+              class="attendance-register-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="attendance-register-title"
+              (click)="$event.stopPropagation()"
+              (keydown.escape)="registerGridOpen.set(false)"
+            >
+              <div class="attendance-register-sheet-header">
+                <div class="attendance-register-sheet-title-row">
+                  <div class="attendance-register-heading-group">
+                    <h2 id="attendance-register-title">Daily Attendance</h2>
+                    <span class="attendance-register-month">{{ attendanceMonthLabel() }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="modal-close-button"
+                    aria-label="Close attendance register"
+                    (click)="registerGridOpen.set(false)"
+                  >×</button>
+                </div>
+                <div class="attendance-register-sheet-meta-row">
+                  <div class="attendance-register-legend" aria-label="Attendance legend">
+                    <span><b class="legend-present">P</b> Present</span>
+                    <span><b class="legend-half-day">H</b> Half Day</span>
+                    <span><b class="legend-absent">A</b> Absent</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="attendance-register-scroll" role="region" aria-label="Monthly attendance register" tabindex="0">
+                @if (monthAttendanceLoading()) {
+                  <div class="register-loading" role="status">Loading register…</div>
+                }
+                <table class="attendance-register-table">
+                  <thead>
+                    <tr>
+                      <th class="register-worker-sticky register-corner" scope="col">Worker</th>
+                      @for (day of registerDays(); track day.date) {
+                        <th
+                          class="register-day-header"
+                          [id]="'attendance-register-day-' + day.date"
+                          [class.col-saturday]="day.dayOfWeek === 5"
+                          [class.col-sunday]="day.dayOfWeek === 6"
+                          scope="col"
+                        >
+                          <span>{{ day.number }}</span>
+                          <small>{{ day.name }}</small>
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (worker of workers(); track worker.id) {
+                      <tr>
+                        <th class="register-worker-sticky register-worker-cell" scope="row">
+                          <strong>{{ worker.name | smartTitleCase }}</strong>
+                          <small>{{ registerMonthSummary(worker.id) }}</small>
+                        </th>
+                        @for (day of registerDays(); track day.date) {
+                          <td
+                            [class.col-saturday]="day.dayOfWeek === 5"
+                            [class.col-sunday]="day.dayOfWeek === 6"
+                          >
+                            <button
+                              type="button"
+                              class="attendance-register-cell"
+                              [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
+                              [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
+                              [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
+                              [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
+                              [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
+                              (click)="cycleRegisterAttendance(worker, day.date)"
+                            >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        }
       </section>
     }
 
@@ -322,9 +354,6 @@
             <button type="button" [class.active]="ledgerFilter() === 'WEEKLY'" (click)="ledgerFilter.set('WEEKLY')">Weekly</button>
             <button type="button" [class.active]="ledgerFilter() === 'MONTHLY'" (click)="ledgerFilter.set('MONTHLY')">Monthly</button>
           </div>
-          @if (!readOnly) {
-            <button class="workers-primary-button" type="button" [disabled]="!workers().length" (click)="openPaymentForm('ADVANCE')">+ Advance / Pay</button>
-          }
         </div>
 
         @if (filteredLedger().length) {
@@ -358,10 +387,7 @@
         } @else {
           <div class="worker-empty">
             <strong>No workers in this payment cycle</strong>
-            <span>Add a worker or choose another cycle.</span>
-            @if (!readOnly) {
-              <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
-            }
+            <span>Add workers in the Workers tab or choose another cycle.</span>
           </div>
         }
       </section>
@@ -372,7 +398,7 @@
         <div class="workers-list-heading">
           <strong>Farm Workers <span>({{ workers().length }})</span></strong>
           @if (!readOnly) {
-            <button class="workers-primary-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
+            <button class="workers-primary-button workers-add-button" type="button" (click)="openNewWorkerForm()">+ Add Worker</button>
           }
         </div>
         @if (workers().length) {
@@ -447,22 +473,67 @@
         </div>
         <label>
           Daily Wage (₹) *
-          <input formControlName="dailyWage" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" required />
+          <input formControlName="dailyWage" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" placeholder="0" required />
         </label>
         <label>
           Mobile (Optional)
           <input formControlName="mobile" type="tel" inputmode="tel" autocomplete="off" />
         </label>
-        <label>
-          Work Type (Optional)
-          <select formControlName="roleTag">
-            <option value="">Not specified</option>
-            <option value="Harvesting">Harvesting</option>
-            <option value="Spraying">Spraying</option>
-            <option value="Plucking">Plucking</option>
-            <option value="General">General</option>
-          </select>
-        </label>
+        <div class="worker-role-field">
+          <span>Work Type (Optional)</span>
+          <div
+            class="worker-role-dropdown"
+            [class.is-open]="workerRoleDropdownOpen()"
+            (keydown.escape)="closeWorkerRoleDropdown()"
+          >
+            <button
+              type="button"
+              class="worker-role-trigger"
+              [attr.aria-expanded]="workerRoleDropdownOpen()"
+              aria-haspopup="true"
+              aria-label="Select work type"
+              (click)="toggleWorkerRoleDropdown($event)"
+            >
+              <span>{{ selectedWorkerRoleTagLabel() }}</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            @if (workerRoleDropdownOpen()) {
+              <button
+                type="button"
+                class="worker-role-backdrop"
+                aria-label="Close work type options"
+                (click)="closeWorkerRoleDropdown()"
+              ></button>
+              <div
+                class="worker-role-options"
+                aria-label="Work type options"
+                [style.top.px]="workerRoleDropdownPosition()?.top"
+                [style.left.px]="workerRoleDropdownPosition()?.left"
+                [style.width.px]="workerRoleDropdownPosition()?.width"
+                [style.max-height.px]="workerRoleDropdownPosition()?.maxHeight"
+              >
+                <button
+                  type="button"
+                  class="worker-role-option"
+                  [class.selected]="!workerForm.controls.roleTag.value"
+                  [attr.aria-current]="!workerForm.controls.roleTag.value ? 'true' : null"
+                  (click)="selectWorkerRoleTag('')"
+                >Not specified</button>
+                @for (roleTag of workerRoleTagOptions; track roleTag) {
+                  <button
+                    type="button"
+                    class="worker-role-option"
+                    [class.selected]="workerForm.controls.roleTag.value === roleTag"
+                    [attr.aria-current]="workerForm.controls.roleTag.value === roleTag ? 'true' : null"
+                    (click)="selectWorkerRoleTag(roleTag)"
+                  >{{ roleTag }}</button>
+                }
+              </div>
+            }
+          </div>
+        </div>
         <div class="worker-modal-actions">
           <button type="button" class="workers-secondary-button" [disabled]="workerSaving()" (click)="closeWorkerForm()">Cancel</button>
           <button type="submit" class="workers-primary-button" [disabled]="workerForm.invalid || workerSaving()">
@@ -492,7 +563,7 @@
         </label>
         <label>
           Amount (₹) *
-          <input formControlName="amount" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" required />
+          <input formControlName="amount" appDigitsOnly [allowDecimal]="true" type="number" min="0.01" step="0.01" placeholder="0" required />
         </label>
         <label>
           Mode

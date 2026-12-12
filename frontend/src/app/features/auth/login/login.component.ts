@@ -1,6 +1,7 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, defer, finalize, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService, isJwtExpired } from '../../../core/auth/biometric-auth.service';
 import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
@@ -9,6 +10,7 @@ import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.dire
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/domain.models';
 import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge.component';
+import type { LoginResponse } from './login.models';
 import { LoginService } from './login.service';
 import { DashboardService } from '../../dashboard/dashboard.service';
 
@@ -35,6 +37,7 @@ export class LoginComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly invitationEmail = this.route.snapshot.queryParamMap.get('email') ?? '';
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
@@ -102,36 +105,59 @@ export class LoginComponent implements OnInit {
     }
 
     this.isSubmitting = true;
-    try {
-      const value = this.form.getRawValue();
-      const loginIdentifier = value.emailOrMobile.trim();
-      this.authState.setRememberedLogin(loginIdentifier, value.rememberMe);
-      const { login } = await this.loginService.login(
-        loginIdentifier,
-        value.password,
-      );
-      if (value.rememberMe) {
-        try {
-          await this.credentialStorage.save({
-            identifier: loginIdentifier,
-            password: value.password,
-            rememberMe: true,
-          });
-        } catch (error) {
-          console.error('Could not securely save remembered sign-in credentials.', error);
-        }
-      } else {
-        await this.credentialStorage.clear();
+    const value = this.form.getRawValue();
+    const loginIdentifier = value.emailOrMobile.trim();
+    this.authState.setRememberedLogin(loginIdentifier, value.rememberMe);
+
+    await firstValueFrom(
+      defer(() => this.loginService.login(loginIdentifier, value.password)).pipe(
+        tap((response) => {
+          if (!response?.login) {
+            throw new Error(invalidCredentialsMessage);
+          }
+        }),
+        switchMap(({ login }) =>
+          this.finishLogin(login, loginIdentifier, value.password, value.rememberMe),
+        ),
+        catchError((error: unknown) => {
+          this.isSubmitting = false;
+          this.errorMessage = error instanceof Error
+            ? error.message
+            : 'Could not connect to the server.';
+          if (this.errorMessage === invalidCredentialsMessage) {
+            this.notifications.error(invalidCredentialsMessage);
+          }
+          this.changeDetector.detectChanges();
+          return of(undefined);
+        }),
+        finalize(() => {
+          this.isSubmitting = false;
+          this.changeDetector.markForCheck();
+        }),
+      ),
+    );
+  }
+
+  private async finishLogin(
+    login: LoginResponse['login'],
+    loginIdentifier: string,
+    password: string,
+    rememberMe: boolean,
+  ): Promise<void> {
+    if (rememberMe) {
+      try {
+        await this.credentialStorage.save({
+          identifier: loginIdentifier,
+          password,
+          rememberMe: true,
+        });
+      } catch (error) {
+        console.error('Could not securely save remembered sign-in credentials.', error);
       }
-      await this.applyAuthenticatedUser(login.token, login.user, value.rememberMe);
-    } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not connect to the server.';
-      if (this.errorMessage === invalidCredentialsMessage) {
-        this.notifications.error(invalidCredentialsMessage);
-      }
-    } finally {
-      this.isSubmitting = false;
+    } else {
+      await this.credentialStorage.clear();
     }
+    await this.applyAuthenticatedUser(login.token, login.user, rememberMe);
   }
 
   protected async registerAccount(): Promise<void> {

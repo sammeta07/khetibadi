@@ -55,6 +55,7 @@ export class FarmsHubComponent implements OnInit {
   public sentInvitations: FarmInvitation[] = [];
   public readonly farmStats = signal<Record<string, FarmCardStats>>({});
   public readonly chunkActions = signal<ChunkAction[]>([]);
+  public readonly farmListTab = signal<'owned' | 'supervised'>('owned');
   public readonly chunkActionCodesByFarm = signal<Record<string, string[]>>({});
   public addFarmOpen = false;
   public farmToEdit: Farm | null = null;
@@ -81,15 +82,24 @@ export class FarmsHubComponent implements OnInit {
   }
 
   public get ownedFarms(): Farm[] {
-    return this.authState.user()?.ownedFarms ?? [];
+    return [...(this.authState.user()?.ownedFarms ?? [])]
+      .sort((left, right) => Number(left.id) - Number(right.id));
   }
 
-  public get allFarms(): Farm[] {
-    const user = this.authState.user();
-    return [...new Map([
-      ...(user?.ownedFarms ?? []),
-      ...(user?.managedFarms ?? []),
-    ].map((farm) => [farm.id, farm])).values()];
+  public get supervisedFarms(): Farm[] {
+    return [...(this.authState.user()?.managedFarms ?? [])]
+      .sort((left, right) => Number(left.id) - Number(right.id));
+  }
+
+  public get activeFarmListTab(): 'owned' | 'supervised' {
+    const selectedTab = this.farmListTab();
+    if (selectedTab === 'owned' && this.ownedFarms.length === 0 && this.supervisedFarms.length > 0) {
+      return 'supervised';
+    }
+    if (selectedTab === 'supervised' && this.supervisedFarms.length === 0 && this.ownedFarms.length > 0) {
+      return 'owned';
+    }
+    return selectedTab;
   }
 
   public isFarmOwner(farm: Farm): boolean {
@@ -98,6 +108,16 @@ export class FarmsHubComponent implements OnInit {
 
   public get pendingInvitations(): FarmInvitation[] {
     return this.receivedInvitations.filter((invitation) => invitation.status === 'PENDING');
+  }
+
+  public selectFarmListTab(tab: 'owned' | 'supervised'): void {
+    if (tab === 'owned' && this.ownedFarms.length === 0) {
+      return;
+    }
+    if (tab === 'supervised' && this.supervisedFarms.length === 0) {
+      return;
+    }
+    this.farmListTab.set(tab);
   }
 
   public selectInvitationSubTab(tab: 'received' | 'sent'): void {
@@ -332,6 +352,17 @@ export class FarmsHubComponent implements OnInit {
     return selectedCodes.filter((code) => activeCodes.has(code));
   }
 
+  public allChunkActionsSelectedForFarm(farmId: string): boolean {
+    const activeCodes = this.chunkActions().map((action) => action.code);
+    const selectedCodes = new Set(this.selectedChunkActionCodesForFarm(farmId));
+    return activeCodes.length > 0 && activeCodes.every((code) => selectedCodes.has(code));
+  }
+
+  public someChunkActionsSelectedForFarm(farmId: string): boolean {
+    const selectedCount = this.selectedChunkActionCodesForFarm(farmId).length;
+    return selectedCount > 0 && !this.allChunkActionsSelectedForFarm(farmId);
+  }
+
   public async toggleChunkActionForFarm(
     farmId: string,
     code: string,
@@ -384,12 +415,12 @@ export class FarmsHubComponent implements OnInit {
     }
   }
 
-  public async selectAllChunkActionsForFarm(farmId: string): Promise<void> {
+  public async selectAllChunkActionsForFarm(farmId: string, checked: boolean): Promise<void> {
     if (this.syncingChunkActionFarmIds().has(farmId)) {
       return;
     }
     const previousCodes = this.selectedChunkActionCodesForFarm(farmId);
-    const actionCodes = this.chunkActions().map((action) => action.code);
+    const actionCodes = checked ? this.chunkActions().map((action) => action.code) : [];
     this.chunkActionCodesByFarm.update((codesByFarm) => ({
       ...codesByFarm,
       [farmId]: actionCodes,
@@ -462,10 +493,6 @@ export class FarmsHubComponent implements OnInit {
       return;
     }
     const actionCodes = this.selectedChunkActionCodesForFarm(farmId);
-    if (actionCodes.length === 0) {
-      this.notifications.error('Select at least one action for the new chunks.');
-      return;
-    }
 
     this.addingChunksFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
     try {

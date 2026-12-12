@@ -20,6 +20,16 @@ import { GodownItem } from '../farm-workspace/godown/godown.service';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
 type WorkspaceTab = 'entry' | 'chunks' | 'reports' | 'exports' | 'workers' | 'analytics';
+type WorkspaceDropdown =
+  | 'plantingMaterial'
+  | 'yieldType'
+  | 'yieldUnit'
+  | 'chunkMaterial'
+  | 'irrigationUnit'
+  | 'harvestPlantation';
+type ExpectedYieldType = 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
+type WorkspaceDropdownPosition = { top: number; left: number; width: number; maxHeight: number };
+type HarvestGrade = 'Grade A' | 'Grade B' | 'Grade C';
 
 @Component({
   selector: 'app-farm-workspace-tab',
@@ -75,6 +85,30 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly plantationChunkId = this.workspace.plantationChunkId;
   readonly editingPlantation = this.workspace.editingPlantation;
   readonly plantationMaterials = this.workspace.plantationMaterials;
+  readonly activeWorkspaceDropdown = signal<WorkspaceDropdown | null>(null);
+  readonly workspaceDropdownPosition = signal<WorkspaceDropdownPosition | null>(null);
+  readonly expectedYieldTypeOptions: Array<{ value: ExpectedYieldType; label: string }> = [
+    { value: 'FRUIT', label: 'Fruit' },
+    { value: 'GRAIN', label: 'Grain' },
+    { value: 'FLOWER', label: 'Flower' },
+    { value: 'VEGETABLE', label: 'Vegetable' },
+    { value: 'TIMBER', label: 'Timber' },
+    { value: 'OTHER', label: 'Other' },
+  ];
+  readonly expectedYieldUnitOptions = [
+    { value: 'kg', label: 'kg' },
+    { value: 'quintal', label: 'Quintal' },
+    { value: 'ton', label: 'Ton' },
+    { value: 'litre', label: 'Litre' },
+    { value: 'pieces', label: 'Pieces' },
+    { value: 'crates', label: 'Crates' },
+    { value: 'box', label: 'Box' },
+  ];
+  readonly irrigationUnitOptions = [
+    { value: 'litre', label: 'Litre' },
+    { value: 'ml', label: 'ml' },
+  ];
+  readonly harvestGradeOptions: HarvestGrade[] = ['Grade A', 'Grade B', 'Grade C'];
   readonly plantationMaterialsLoading = this.workspace.plantationMaterialsLoading;
   readonly plantationMaterialsError = this.workspace.plantationMaterialsError;
   readonly plantationForm = this.workspace.plantationForm;
@@ -130,8 +164,10 @@ export class FarmWorkspaceTabComponent implements OnInit {
     event: Event,
   ): Promise<void> =>
     this.toggleChunkStatus(chunk, !(event.target as HTMLInputElement).checked);
-  openPlantationForm = (chunkId: string, plantation?: ChunkPlantation): void =>
+  openPlantationForm = (chunkId: string, plantation?: ChunkPlantation): void => {
+    this.closeWorkspaceDropdown();
     this.workspace.openPlantationForm(chunkId, plantation);
+  };
   openPlantationDetails = (chunk: Plot): void => this.viewingPlantationsChunk.set(chunk);
   closePlantationDetails = (): void => this.viewingPlantationsChunk.set(null);
   openChunkActionDetails = (chunk: Plot, action: ChunkAction): void =>
@@ -157,9 +193,14 @@ export class FarmWorkspaceTabComponent implements OnInit {
   latestChunkActionEntry = (chunkId: string) => this.workspace.latestChunkActionEntry(chunkId);
   chunkActionEntrySummary = (entry: Parameters<FarmWorkspaceComponent['chunkActionEntrySummary']>[0]): string =>
     this.workspace.chunkActionEntrySummary(entry);
-  openChunkActionForm = (chunk: Plot, action: ChunkAction): void =>
+  openChunkActionForm = (chunk: Plot, action: ChunkAction): void => {
+    this.closeWorkspaceDropdown();
     this.workspace.openChunkActionForm(chunk, action);
-  closeChunkActionForm = (): void => this.workspace.closeChunkActionForm();
+  };
+  closeChunkActionForm = (): void => {
+    this.closeWorkspaceDropdown();
+    this.workspace.closeChunkActionForm();
+  };
   onHarvestPlantationChange = (): void => this.workspace.onHarvestPlantationChange();
   saveChunkAction = (): Promise<void> => this.workspace.saveChunkAction();
   requestPlantationDelete = (plantation: ChunkPlantation): void => this.plantationToDelete.set(plantation);
@@ -168,7 +209,10 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.plantationToDelete.set(null);
     void this.workspace.deletePlantation(plantation);
   };
-  closePlantationForm = (): void => this.workspace.closePlantationForm();
+  closePlantationForm = (): void => {
+    this.closeWorkspaceDropdown();
+    this.workspace.closePlantationForm();
+  };
   savePlantation = (): Promise<void> => this.workspace.savePlantation();
   addFertilizer = (event: SubmitEvent): Promise<void> => this.workspace.addFertilizer(event);
   openFertilizerRestock = (fertilizer: Fertilizer): void => this.workspace.openFertilizerRestock(fertilizer);
@@ -178,6 +222,127 @@ export class FarmWorkspaceTabComponent implements OnInit {
   formatStockQuantity = (value: number): string => this.workspace.formatStockQuantity(value);
   plantingMaterialLabel = (item: GodownItem & { availableQty: number }): string =>
     this.workspace.plantingMaterialLabel(item);
+  selectedPlantingMaterialLabel = (): string => {
+    const itemId = this.plantationForm.controls.materialItemId.value;
+    const item = this.plantationMaterials().find((material) => material.id === itemId);
+    return item ? this.plantingMaterialLabel(item) : 'Select available Godown stock';
+  };
+  selectedExpectedYieldTypeLabel = (): string =>
+    this.expectedYieldTypeOptions.find(
+      (option) => option.value === this.plantationForm.controls.expectedYieldType.value,
+    )?.label ?? this.plantationForm.controls.expectedYieldType.value;
+  selectedExpectedYieldUnitLabel = (): string =>
+    this.expectedYieldUnitOptions.find(
+      (option) => option.value === this.plantationForm.controls.expectedYieldUnit.value,
+    )?.label ?? this.plantationForm.controls.expectedYieldUnit.value;
+  selectedIrrigationUnitLabel = (): string =>
+    this.irrigationUnitOptions.find(
+      (option) => option.value === this.chunkActionForm.controls.waterUnit.value,
+    )?.label ?? this.chunkActionForm.controls.waterUnit.value;
+  selectedChunkActionMaterialLabel = (): string => {
+    const itemId = this.chunkActionForm.controls.itemId.value;
+    if (!itemId) {
+      return this.actionRequiresInventory() ? 'Choose an item' : 'No item used';
+    }
+    const item = this.chunkActionMaterials().find((material) => material.id === itemId);
+    return item ? this.chunkActionMaterialLabel(item) : 'Choose an item';
+  };
+  selectedHarvestPlantationLabel = (): string => {
+    const plantationId = this.chunkActionForm.controls.plantationId.value;
+    const plantations = this.plantationsFor(this.activeChunkAction()?.chunk.id ?? '');
+    return plantations.find((plantation) => plantation.id === plantationId)?.plant_name ??
+      'Other / enter crop name';
+  };
+  toggleWorkspaceDropdown = (dropdown: WorkspaceDropdown, event: Event): void => {
+    if (this.activeWorkspaceDropdown() === dropdown) {
+      this.closeWorkspaceDropdown();
+      return;
+    }
+
+    const trigger = event.currentTarget as HTMLElement;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const optionCount = dropdown === 'plantingMaterial'
+      ? this.plantationMaterials().length
+      : dropdown === 'yieldType'
+        ? this.expectedYieldTypeOptions.length
+        : dropdown === 'yieldUnit'
+          ? this.expectedYieldUnitOptions.length
+          : dropdown === 'irrigationUnit'
+            ? this.irrigationUnitOptions.length
+            : dropdown === 'harvestPlantation'
+              ? this.plantationsFor(this.activeChunkAction()?.chunk.id ?? '').length + 1
+              : this.chunkActionMaterials().length + 1;
+    const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
+    const availableHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = opensAbove
+      ? Math.max(viewportPadding, rect.top - availableHeight - 4)
+      : Math.min(rect.bottom + 4, window.innerHeight - availableHeight - viewportPadding);
+
+    this.workspaceDropdownPosition.set({ top, left, width, maxHeight: availableHeight });
+    this.activeWorkspaceDropdown.set(dropdown);
+  };
+  closeWorkspaceDropdown = (): void => {
+    this.activeWorkspaceDropdown.set(null);
+    this.workspaceDropdownPosition.set(null);
+  };
+  selectPlantingMaterial = (itemId: string): void => {
+    const control = this.plantationForm.controls.materialItemId;
+    control.setValue(itemId);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkspaceDropdown();
+  };
+  selectChunkActionMaterial = (itemId: string): void => {
+    const control = this.chunkActionForm.controls.itemId;
+    control.setValue(itemId);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkspaceDropdown();
+  };
+  selectExpectedYieldType = (value: ExpectedYieldType): void => {
+    const control = this.plantationForm.controls.expectedYieldType;
+    control.setValue(value);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkspaceDropdown();
+  };
+  selectExpectedYieldUnit = (value: string): void => {
+    const control = this.plantationForm.controls.expectedYieldUnit;
+    control.setValue(value);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkspaceDropdown();
+  };
+  selectIrrigationUnit = (value: string): void => {
+    const control = this.chunkActionForm.controls.waterUnit;
+    control.setValue(value);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkspaceDropdown();
+  };
+  selectHarvestPlantation = (plantationId: string): void => {
+    const control = this.chunkActionForm.controls.plantationId;
+    control.setValue(plantationId);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.onHarvestPlantationChange();
+    this.closeWorkspaceDropdown();
+  };
+  selectHarvestGrade = (grade: HarvestGrade): void => {
+    const control = this.chunkActionForm.controls.gradeName;
+    control.setValue(grade);
+    control.markAsDirty();
+    control.markAsTouched();
+  };
   availablePlantingMaterialQuantity = (): number | null =>
     this.workspace.availablePlantingMaterialQuantity();
   setFertilizerActive = (fertilizer: Fertilizer, isActive: boolean): Promise<void> =>

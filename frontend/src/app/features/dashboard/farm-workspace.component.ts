@@ -83,6 +83,8 @@ export class FarmWorkspaceComponent implements OnInit {
   private readonly godownService = inject(GodownService);
 
   public readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
+  public readonly switchableFarms = this.authState.farms;
+  public readonly farmSwitcherOpen = signal(false);
   public readonly role = signal<WorkspaceRole | null>(null);
   public readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
   public readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
@@ -139,7 +141,7 @@ export class FarmWorkspaceComponent implements OnInit {
     expectedYieldType: new FormControl<
       'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER'
     >('FRUIT', { nonNullable: true }),
-    expectedYieldQty: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    expectedYieldQty: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(0)] }),
     expectedYieldUnit: new FormControl('kg', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     plantedDate: new FormControl('', { nonNullable: true }),
     materialItemId: new FormControl('', { nonNullable: true }),
@@ -191,6 +193,27 @@ export class FarmWorkspaceComponent implements OnInit {
       normalizeFarmId(segments[1]) !== null &&
       segments[2] === 'workspace' &&
       WORKSPACE_SECTIONS.has(segments[3]);
+  }
+
+  public toggleFarmSwitcher(): void {
+    this.farmSwitcherOpen.update((isOpen) => !isOpen);
+  }
+
+  public closeFarmSwitcher(): void {
+    this.farmSwitcherOpen.set(false);
+  }
+
+  public switchFarm(farmId: string): void {
+    const selectedFarmId = normalizeFarmId(farmId);
+    this.closeFarmSwitcher();
+    if (!selectedFarmId || selectedFarmId === this.farmId) {
+      return;
+    }
+
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    const currentSection = segments[3] ?? '';
+    const section = WORKSPACE_SECTIONS.has(currentSection) ? currentSection : 'entry';
+    void this.router.navigate(['/farms', selectedFarmId, 'workspace', section]);
   }
 
   public navigateToDashboard(): void {
@@ -551,7 +574,7 @@ export class FarmWorkspaceComponent implements OnInit {
     this.setPlantingMaterialValidators(!plantation);
     this.plantationForm.reset({
       expectedYieldType: plantation?.expected_yield_type ?? 'FRUIT',
-      expectedYieldQty: plantation?.expected_yield_qty ?? 0,
+      expectedYieldQty: plantation?.expected_yield_qty ?? null,
       expectedYieldUnit: plantation?.expected_yield_unit ?? 'kg',
       plantedDate: plantation?.planted_date ?? getTodayDate(),
       materialItemId: '',
@@ -603,7 +626,7 @@ export class FarmWorkspaceComponent implements OnInit {
     this.setPlantingMaterialValidators(false);
     this.plantationForm.reset({
       expectedYieldType: 'FRUIT',
-      expectedYieldQty: 0,
+      expectedYieldQty: null,
       expectedYieldUnit: 'kg',
       plantedDate: getTodayDate(),
       materialItemId: '',
@@ -652,6 +675,10 @@ export class FarmWorkspaceComponent implements OnInit {
       return;
     }
     const value = this.plantationForm.getRawValue();
+    if (value.expectedYieldQty === null) {
+      this.plantationForm.controls.expectedYieldQty.markAsTouched();
+      return;
+    }
     const editingPlantation = this.editingPlantation();
     let plantName = editingPlantation?.plant_name ?? '';
     let plantCategory = editingPlantation?.plant_category ?? null;

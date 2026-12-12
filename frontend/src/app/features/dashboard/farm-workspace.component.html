@@ -2,10 +2,51 @@
   @if (farm(); as activeFarm) {
     <header class="workspace-heading">
       <div class="workspace-farm-info">
-        <h1>{{ activeFarm.farm_name | smartTitleCase }}</h1>
+        <div
+          class="workspace-farm-switcher"
+          [class.is-open]="farmSwitcherOpen()"
+          (keydown.escape)="closeFarmSwitcher()"
+        >
+          <button
+            type="button"
+            class="workspace-farm-select"
+            [attr.aria-expanded]="farmSwitcherOpen()"
+            aria-haspopup="true"
+            aria-label="Switch farm"
+            (click)="toggleFarmSwitcher()"
+          >
+            <span>{{ activeFarm.farm_name | smartTitleCase }}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          @if (farmSwitcherOpen()) {
+            <button
+              type="button"
+              class="farm-switcher-backdrop"
+              aria-label="Close farm options"
+              (click)="closeFarmSwitcher()"
+            ></button>
+            <div class="workspace-farm-options" aria-label="Available farms">
+              @for (farmOption of switchableFarms(); track farmOption.id) {
+                <button
+                  type="button"
+                  class="workspace-farm-option"
+                  [class.selected]="farmOption.id === activeFarm.id"
+                  [attr.aria-current]="farmOption.id === activeFarm.id ? 'true' : null"
+                  (click)="switchFarm(farmOption.id)"
+                >
+                  <span class="workspace-farm-option-name">{{ farmOption.farm_name | smartTitleCase }}</span>
+                  @if (farmOption.location) {
+                    <span class="workspace-farm-option-location">{{ farmOption.location | smartTitleCase }}</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+        </div>
         <p>{{ activeFarm.location ? (activeFarm.location | smartTitleCase) : 'Location not set' }}</p>
       </div>
-      <span class="workspace-role">{{ role() }}</span>
     </header>
 
     @if (errorMessage()) {

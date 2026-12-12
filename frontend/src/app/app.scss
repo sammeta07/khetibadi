@@ -55,7 +55,9 @@ button:disabled {
 
 select {
   max-width: 100%;
-  text-overflow: clip;
+  min-height: 44px;
+  font-size: 16px;
+  text-overflow: ellipsis;
 }
 
 /* Fixed Full-Viewport App Shell */
@@ -143,20 +145,6 @@ select {
   }
 }
 
-.topbar-role {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--green-100);
-  color: var(--green-800);
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .profile-settings-icon {
   width: 18px;
   height: 18px;
@@ -212,6 +200,11 @@ select {
   margin: 0 auto;
   padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
+}
+
+.dashboard:has(app-farms-hub) {
+  margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  padding: 0;
 }
 
 .auth-screen {
@@ -297,7 +290,22 @@ select {
 }
 
 select option {
-  white-space: nowrap;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #ffffff;
+  color: #173a2a;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+select option:checked {
+  background: #e8f2e9;
+  color: #173a2a;
+}
+
+select option:disabled {
+  color: #68756c;
 }
 
 .context-chips::-webkit-scrollbar {
@@ -583,13 +591,6 @@ select option {
     padding: 0;
     border: 0;
     background: transparent;
-  }
-
-  .topbar-role {
-    height: 22px;
-    padding: 0 6px;
-    font-size: 0.58rem;
-    letter-spacing: 0.02em;
   }
 
   .user-chip-name {

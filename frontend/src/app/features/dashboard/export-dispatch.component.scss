@@ -573,6 +573,13 @@ textarea {
   }
 }
 
+select {
+  min-height: 44px;
+  padding: 8px 36px 8px 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
 textarea {
   min-height: 60px;
   resize: vertical;

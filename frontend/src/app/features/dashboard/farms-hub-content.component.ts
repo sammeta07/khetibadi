@@ -30,8 +30,13 @@ export class FarmsHubContentComponent implements OnInit {
   private readonly hub = inject(FarmsHubComponent);
 
   protected readonly activeTab = signal<FarmsHubTab>('owned');
+  protected readonly chunkActionsDialogFarmId = signal<string | null>(null);
   protected readonly loading = this.hub.loading;
   protected readonly chunkActions = this.hub.chunkActions;
+
+  protected get farmListTab(): 'owned' | 'supervised' {
+    return this.hub.activeFarmListTab;
+  }
 
   protected get invitationAction(): FarmsHubComponent['invitationAction'] {
     return this.hub.invitationAction;
@@ -51,8 +56,22 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.ownedFarms;
   }
 
-  protected get allFarms(): Farm[] {
-    return this.hub.allFarms;
+  protected get supervisedFarms(): Farm[] {
+    return this.hub.supervisedFarms;
+  }
+
+  protected get farmsForSelectedTab(): Farm[] {
+    return this.farmListTab === 'owned' ? this.ownedFarms : this.supervisedFarms;
+  }
+
+  protected openChunkActionsDialog(farmId: string, event: Event): void {
+    event.stopPropagation();
+    this.chunkActionsDialogFarmId.set(farmId);
+  }
+
+  protected closeChunkActionsDialog(event?: Event): void {
+    event?.stopPropagation();
+    this.chunkActionsDialogFarmId.set(null);
   }
 
   protected isFarmOwner(farm: Farm): boolean {
@@ -85,6 +104,12 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected statsFor(farmId: string) {
     return this.hub.statsFor(farmId);
+  }
+
+  protected activeChunksCount(farmId: string): number {
+    return (this.statsFor(farmId)?.chunks ?? []).filter(
+      (chunk) => chunk.is_active && !chunk.isDisabled,
+    ).length;
   }
 
   protected isFarmCardChunkChanging(farmId: string, chunkId: string): boolean {
@@ -127,6 +152,14 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.selectedChunkActionCodesForFarm(farmId);
   }
 
+  protected allChunkActionsSelectedForFarm(farmId: string): boolean {
+    return this.hub.allChunkActionsSelectedForFarm(farmId);
+  }
+
+  protected someChunkActionsSelectedForFarm(farmId: string): boolean {
+    return this.hub.someChunkActionsSelectedForFarm(farmId);
+  }
+
   protected toggleChunkActionForFarm(farmId: string, code: string, event: Event): Promise<void> {
     return this.hub.toggleChunkActionForFarm(
       farmId,
@@ -135,8 +168,11 @@ export class FarmsHubContentComponent implements OnInit {
     );
   }
 
-  protected selectAllChunkActionsForFarm(farmId: string): Promise<void> {
-    return this.hub.selectAllChunkActionsForFarm(farmId);
+  protected selectAllChunkActionsForFarm(farmId: string, event: Event): Promise<void> {
+    return this.hub.selectAllChunkActionsForFarm(
+      farmId,
+      (event.target as HTMLInputElement).checked,
+    );
   }
 
   protected isAddingChunksToFarm(farmId: string): boolean {

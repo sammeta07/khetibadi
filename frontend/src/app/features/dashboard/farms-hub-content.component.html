@@ -2,158 +2,120 @@
   <app-skeleton-loader variant="dashboard" />
 } @else if (activeTab() === 'owned') {
   <section class="dashboard-section farm-tab-panel">
-    @if (allFarms.length) {
+    @if (farmsForSelectedTab.length) {
       <div class="farm-grid">
-        @for (farm of allFarms; track farm.id) {
-          <article
-            class="farm-card"
+        @for (farm of farmsForSelectedTab; track farm.id) {
+          <div
+            class="farm-parent-card"
             role="link"
             tabindex="0"
             (click)="openFarm(farm)"
             (keydown.enter)="openFarm(farm)"
           >
-            <div class="farm-card-top">
-              <div class="farm-card-title-group">
-                <h3>{{ farm.farm_name | smartTitleCase }}</h3>
-              </div>
-
-              <div class="farm-card-badges">
-                @if (isFarmOwner(farm)) {
-                  <button
-                    class="farm-icon-button"
-                    type="button"
-                    [attr.aria-label]="'Edit ' + farm.farm_name"
-                    title="Edit farm"
-                    (click)="$event.stopPropagation(); openEditFarm(farm)"
-                    (keydown.enter)="$event.stopPropagation()"
-                    (keydown.space)="$event.stopPropagation()"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                    </svg>
-                  </button>
-                  <button
-                    class="farm-icon-button delete"
-                    type="button"
-                    [attr.aria-label]="'Delete ' + farm.farm_name"
-                    title="Delete farm"
-                    (click)="$event.stopPropagation(); requestFarmDelete(farm)"
-                    (keydown.enter)="$event.stopPropagation()"
-                    (keydown.space)="$event.stopPropagation()"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-                      <path d="M3 6h18" />
-                      <path d="M8 6V4h8v2" />
-                      <path d="m19 6-1 14H6L5 6" />
-                      <path d="M10 11v5M14 11v5" />
-                    </svg>
-                  </button>
+            <fieldset class="kb-section-fieldset farm-details-fieldset">
+              <legend class="farm-details-legend">
+                <span>{{ farm.farm_name | smartTitleCase }}</span>
+                @if (farm.location) {
+                  <span class="farm-legend-location">· {{ farm.location | smartTitleCase }}</span>
                 }
+              </legend>
+
+              <div class="farm-card-top">
                 <span class="role-badge" [class.role-supervisor]="!isFarmOwner(farm)">
                   {{ isFarmOwner(farm) ? 'OWNER' : 'SUPERVISOR' }}
                 </span>
-              </div>
-            </div>
-
-            <div class="farm-card-meta">
-              <span class="farm-meta-pill">
-                📍 {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}
-              </span>
-              <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
-              <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
-              <span class="farm-meta-pill">
-                {{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }}
-                {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}
-              </span>
-              <span class="farm-meta-pill">
-                {{ statsFor(farm.id)?.workersCount ?? 0 }}
-                {{ statsFor(farm.id)?.workersCount === 1 ? 'Worker' : 'Workers' }}
-              </span>
-              <span class="farm-meta-pill godown-pill">
-                Godown Stock: ₹{{ (statsFor(farm.id)?.godownStockValue ?? 0) | number:'1.0-0' }}
-              </span>
-            </div>
-
-            @if (statsFor(farm.id)?.chunks?.length) {
-              <div
-                class="farm-card-chunks"
-                role="group"
-                [attr.aria-label]="'Toggle chunks for ' + farm.farm_name"
-                (click)="$event.stopPropagation()"
-                (keydown)="$event.stopPropagation()"
-              >
-                @for (chunk of statsFor(farm.id)?.chunks ?? []; track chunk.id) {
-                  <button
-                    class="farm-chunk-chip"
-                    type="button"
-                    [class.active]="!chunk.isDisabled"
-                    [class.inactive]="chunk.isDisabled"
-                    [class.locked]="!chunk.isDisabled && !chunk.canDisable"
-                    [disabled]="isFarmCardChunkChanging(farm.id, chunk.id)"
-                    [attr.aria-pressed]="!chunk.isDisabled"
-                    [attr.aria-disabled]="!chunk.isDisabled && !chunk.canDisable"
-                    [attr.aria-label]="(chunk.chunkCode | titlecase) + (chunk.isDisabled ? ' inactive' : ' active') + (!chunk.isDisabled && !chunk.canDisable ? '. Active records exist — cannot disable' : '')"
-                    [title]="chunk.isDisabled ? 'Activate ' + (chunk.chunkCode | titlecase) : (!chunk.canDisable ? 'Active records exist — cannot disable' : 'Deactivate ' + (chunk.chunkCode | titlecase))"
-                    (click)="toggleFarmCardChunk(farm, chunk, $event)"
-                  >
-                    {{ chunk.chunkCode | titlecase }}
-                  </button>
-                }
-              </div>
-            }
-
-            @if (isFarmOwner(farm)) {
-              <div
-                class="farm-chunk-action-panel"
-                (click)="$event.stopPropagation()"
-                (keydown)="$event.stopPropagation()"
-              >
-                <div class="farm-chunk-action-heading">
-                  <span>Chunk Actions ({{ selectedChunkActionCodesForFarm(farm.id).length }} selected)</span>
-                  <button
-                    class="farm-chunk-action-select-all"
-                    type="button"
-                    [disabled]="isSyncingChunkActionsForFarm(farm.id)"
-                    (click)="selectAllChunkActionsForFarm(farm.id)"
-                  >Select all</button>
-                </div>
-                <div class="farm-chunk-action-options">
-                  @for (action of chunkActions(); track action.id) {
-                    <label class="farm-chunk-action-option" [for]="'owner-chunk-action-' + farm.id + '-' + action.code">
-                      <input
-                        type="checkbox"
-                        [id]="'owner-chunk-action-' + farm.id + '-' + action.code"
-                        [checked]="selectedChunkActionCodesForFarm(farm.id).includes(action.code)"
-                        [disabled]="isSyncingChunkActionsForFarm(farm.id)"
-                        [attr.aria-label]="action.label + ' action for ' + farm.farm_name"
-                        (change)="toggleChunkActionForFarm(farm.id, action.code, $event)"
-                      />
-                      <span>{{ action.label }}</span>
-                    </label>
+                <div class="farm-card-badges">
+                  @if (isFarmOwner(farm)) {
+                    <button
+                      class="farm-icon-button"
+                      type="button"
+                      [attr.aria-label]="'Edit ' + farm.farm_name"
+                      title="Edit farm"
+                      (click)="$event.stopPropagation(); openEditFarm(farm)"
+                      (keydown.enter)="$event.stopPropagation()"
+                      (keydown.space)="$event.stopPropagation()"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      class="farm-icon-button delete"
+                      type="button"
+                      [attr.aria-label]="'Delete ' + farm.farm_name"
+                      title="Delete farm"
+                      (click)="$event.stopPropagation(); requestFarmDelete(farm)"
+                      (keydown.enter)="$event.stopPropagation()"
+                      (keydown.space)="$event.stopPropagation()"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="m19 6-1 14H6L5 6" />
+                        <path d="M10 11v5M14 11v5" />
+                      </svg>
+                    </button>
                   }
                 </div>
               </div>
-            }
 
-            <div class="farm-card-actions">
+              <div class="farm-card-meta">
+                <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
+                <span class="farm-meta-pill">{{ statsFor(farm.id)?.chunksCount ?? 0 }} Chunks</span>
+                <span class="farm-meta-pill">
+                  {{ statsFor(farm.id)?.activeSupervisorCount ?? 0 }}
+                  {{ statsFor(farm.id)?.activeSupervisorCount === 1 ? 'Supervisor' : 'Supervisors' }}
+                </span>
+                <span class="farm-meta-pill">
+                  {{ statsFor(farm.id)?.workersCount ?? 0 }}
+                  {{ statsFor(farm.id)?.workersCount === 1 ? 'Worker' : 'Workers' }}
+                </span>
+                <span class="farm-meta-pill godown-pill">
+                  Godown Stock: ₹{{ (statsFor(farm.id)?.godownStockValue ?? 0) | number:'1.0-0' }}
+                </span>
+              </div>
+
+              @if (statsFor(farm.id)?.chunks?.length) {
+                <div
+                  class="farm-card-chunks"
+                  role="group"
+                  [attr.aria-label]="'Toggle chunks for ' + farm.farm_name"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                >
+                  @for (chunk of statsFor(farm.id)?.chunks ?? []; track chunk.id) {
+                    <button
+                      class="farm-chunk-chip"
+                      type="button"
+                      [class.active]="!chunk.isDisabled"
+                      [class.inactive]="chunk.isDisabled"
+                      [class.locked]="!chunk.isDisabled && !chunk.canDisable"
+                      [disabled]="isFarmCardChunkChanging(farm.id, chunk.id)"
+                      [attr.aria-pressed]="!chunk.isDisabled"
+                      [attr.aria-disabled]="!chunk.isDisabled && !chunk.canDisable"
+                      [attr.aria-label]="(chunk.chunkCode | titlecase) + (chunk.isDisabled ? ' inactive' : ' active') + (!chunk.isDisabled && !chunk.canDisable ? '. Active records exist — cannot disable' : '')"
+                      [title]="chunk.isDisabled ? 'Activate ' + (chunk.chunkCode | titlecase) : (!chunk.canDisable ? 'Active records exist — cannot disable' : 'Deactivate ' + (chunk.chunkCode | titlecase))"
+                      (click)="toggleFarmCardChunk(farm, chunk, $event)"
+                    >
+                      {{ chunk.chunkCode | titlecase }}
+                    </button>
+                  }
+                </div>
+              }
+
               @if (isFarmOwner(farm)) {
-                <button
-                  class="button button-primary farm-action-btn"
-                  type="button"
-                  (click)="$event.stopPropagation(); openFarm(farm)"
-                >
-                  Open Workspace
-                </button>
-                <button
-                  class="button button-secondary farm-action-btn"
-                  type="button"
-                  (click)="$event.stopPropagation(); openInviteModal(farm)"
-                  (keydown.enter)="$event.stopPropagation()"
-                  (keydown.space)="$event.stopPropagation()"
-                >
-                  Invite Supervisor
-                </button>
+                <div class="farm-card-actions">
+                  <button
+                    class="button button-secondary farm-action-btn"
+                    type="button"
+                    (click)="$event.stopPropagation(); openInviteModal(farm)"
+                    (keydown.enter)="$event.stopPropagation()"
+                    (keydown.space)="$event.stopPropagation()"
+                  >
+                    Invite Supervisor
+                  </button>
+                </div>
               } @else {
                 <form
                   class="farm-add-chunks-form"
@@ -172,19 +134,70 @@
                   <button
                     class="button button-primary farm-action-btn"
                     type="submit"
-                    [disabled]="isAddingChunksToFarm(farm.id) || !chunkCodesForFarm(farm.id).trim() || !selectedChunkActionCodesForFarm(farm.id).length"
+                    [disabled]="isAddingChunksToFarm(farm.id) || !chunkCodesForFarm(farm.id).trim()"
                   >
                     {{ isAddingChunksToFarm(farm.id) ? 'Adding…' : '+ Add Chunks' }}
                   </button>
-                  <div class="farm-chunk-action-panel">
-                    <div class="farm-chunk-action-heading">
-                      <span>Chunk Actions ({{ selectedChunkActionCodesForFarm(farm.id).length }} selected)</span>
-                      <button
-                        class="farm-chunk-action-select-all"
-                        type="button"
-                        [disabled]="isSyncingChunkActionsForFarm(farm.id)"
-                        (click)="selectAllChunkActionsForFarm(farm.id)"
-                      >Select all</button>
+                </form>
+              }
+
+              @if (statsFor(farm.id)?.chunks?.length) {
+                <button
+                  class="farm-action-launch"
+                  type="button"
+                  [attr.aria-expanded]="chunkActionsDialogFarmId() === farm.id"
+                  [attr.aria-controls]="'farm-chunk-actions-dialog-' + farm.id"
+                  (click)="openChunkActionsDialog(farm.id, $event)"
+                >
+                  <span>Chunk Actions</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="m6 15 6-6 6 6" />
+                  </svg>
+                </button>
+              }
+            </fieldset>
+
+            @if (chunkActionsDialogFarmId() === farm.id) {
+              <div
+                class="farm-actions-sheet-backdrop"
+                (click)="closeChunkActionsDialog($event)"
+              >
+                <section
+                  class="farm-actions-sheet"
+                  [id]="'farm-chunk-actions-dialog-' + farm.id"
+                  role="dialog"
+                  aria-modal="true"
+                  [attr.aria-labelledby]="'farm-chunk-actions-title-' + farm.id"
+                  (click)="$event.stopPropagation()"
+                  (keydown.escape)="closeChunkActionsDialog($event)"
+                >
+                  <div class="farm-actions-sheet-grabber" aria-hidden="true"></div>
+                  <header class="farm-actions-sheet-header">
+                    <h2 [id]="'farm-chunk-actions-title-' + farm.id">Chunk Actions</h2>
+                    <button
+                      class="farm-actions-sheet-close"
+                      type="button"
+                      aria-label="Close Chunk Actions"
+                      (click)="closeChunkActionsDialog($event)"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="m6 6 12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                  </header>
+                  @if (activeChunksCount(farm.id) > 0) {
+                    <div class="farm-actions-sheet-actions-header">
+                      <span>Available for active chunks</span>
+                      <label class="farm-chunk-action-select-all">
+                        <input
+                          type="checkbox"
+                          [disabled]="isSyncingChunkActionsForFarm(farm.id)"
+                          aria-label="Select all chunk actions"
+                          [checked]="allChunkActionsSelectedForFarm(farm.id)"
+                          [indeterminate]="someChunkActionsSelectedForFarm(farm.id)"
+                          (change)="selectAllChunkActionsForFarm(farm.id, $event)"
+                        />
+                      </label>
                     </div>
                     <div class="farm-chunk-action-options">
                       @for (action of chunkActions(); track action.id) {
@@ -201,17 +214,35 @@
                         </label>
                       }
                     </div>
-                  </div>
-                </form>
-              }
-            </div>
-          </article>
+                  } @else {
+                    <div class="farm-actions-empty-state" role="status">
+                      <h3>No active chunks selected</h3>
+                      <p>Please activate at least one chunk above before assigning chunk actions.</p>
+                      <button
+                        class="farm-actions-empty-state-button"
+                        type="button"
+                        (click)="closeChunkActionsDialog($event)"
+                      >
+                        Close and activate chunks
+                      </button>
+                    </div>
+                  }
+                </section>
+              </div>
+            }
+          </div>
         }
       </div>
     } @else {
       <app-empty-state
-        title="No farms yet"
-        subtitle="Create a farm first, or accept an invitation to join a farm."
+        [title]="!ownedFarms.length && !supervisedFarms.length
+          ? 'No farms yet'
+          : farmListTab === 'owned' ? 'No owned farms yet' : 'No supervised farms yet'"
+        [subtitle]="!ownedFarms.length && !supervisedFarms.length
+          ? 'Create a farm first, or accept an invitation to join a farm.'
+          : farmListTab === 'owned'
+            ? 'Create a farm to see it here.'
+            : 'Farms you supervise will appear here.'"
         actionLabel="+ Add Farm"
         (action)="openAddFarm()"
       />

@@ -36,6 +36,13 @@ interface WorkerMonthlySummary {
   status: 'Paid' | 'Pending';
 }
 
+interface WorkerRoleDropdownPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
 @Component({
   selector: 'app-farm-workers',
   standalone: true,
@@ -84,6 +91,9 @@ export class FarmWorkersComponent implements OnInit {
   readonly monthlyPaymentConfirmOpen = signal(false);
   readonly editingWorker = signal<FarmWorker | null>(null);
   readonly selectedPaymentType = signal<WorkerPaymentType>('ADVANCE');
+  readonly workerRoleTagOptions: WorkerRoleTag[] = ['Harvesting', 'Spraying', 'Plucking', 'General'];
+  readonly workerRoleDropdownOpen = signal(false);
+  readonly workerRoleDropdownPosition = signal<WorkerRoleDropdownPosition | null>(null);
 
   readonly activeWorkers = computed(() => this.workers().filter((worker) => worker.isActive));
   readonly presentCount = computed(() => {
@@ -255,8 +265,13 @@ export class FarmWorkersComponent implements OnInit {
     return this.monthAttendanceLoading() || this.selectedMonth() >= this.todayDate.slice(0, 7);
   }
 
-  toggleRegisterGrid(): void {
-    this.registerGridOpen.update((open) => !open);
+  openRegisterGrid(): void {
+    this.registerGridOpen.set(true);
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`attendance-register-day-${this.todayDate}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    });
   }
 
   monthlyPaymentCount(): number {
@@ -647,6 +662,7 @@ export class FarmWorkersComponent implements OnInit {
     if (this.readOnly) {
       return;
     }
+    this.closeWorkerRoleDropdown();
     this.editingWorker.set(null);
     this.workerForm.reset({
       name: '',
@@ -662,6 +678,7 @@ export class FarmWorkersComponent implements OnInit {
     if (this.readOnly) {
       return;
     }
+    this.closeWorkerRoleDropdown();
     this.editingWorker.set(worker);
     this.workerForm.reset({
       name: worker.name,
@@ -675,9 +692,58 @@ export class FarmWorkersComponent implements OnInit {
 
   closeWorkerForm(): void {
     if (!this.workerSaving()) {
+      this.closeWorkerRoleDropdown();
       this.workerFormOpen.set(false);
       this.editingWorker.set(null);
     }
+  }
+
+  selectedWorkerRoleTagLabel(): string {
+    return this.workerForm.controls.roleTag.value || 'Not specified';
+  }
+
+  toggleWorkerRoleDropdown(event: Event): void {
+    if (this.workerRoleDropdownOpen()) {
+      this.closeWorkerRoleDropdown();
+      return;
+    }
+
+    const trigger = event.currentTarget as HTMLElement;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const desiredHeight = Math.min(
+      (this.workerRoleTagOptions.length + 1) * 56 + 8,
+      window.innerHeight * 0.55,
+      360,
+    );
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = opensAbove
+      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
+      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
+
+    this.workerRoleDropdownPosition.set({ top, left, width, maxHeight });
+    this.workerRoleDropdownOpen.set(true);
+  }
+
+  closeWorkerRoleDropdown(): void {
+    this.workerRoleDropdownOpen.set(false);
+    this.workerRoleDropdownPosition.set(null);
+  }
+
+  selectWorkerRoleTag(roleTag: WorkerRoleTag | ''): void {
+    const control = this.workerForm.controls.roleTag;
+    control.setValue(roleTag);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeWorkerRoleDropdown();
   }
 
   async saveWorker(): Promise<void> {

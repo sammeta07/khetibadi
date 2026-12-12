@@ -39,15 +39,61 @@
           />
         </span>
       </label>
-      <label class="date-picker-field">
+      <div class="date-picker-field report-chunk-field">
         <span>Chunk</span>
-        <select formControlName="chunkId">
-          <option value="">All chunks</option>
-          @for (chunk of plots(); track chunk.id) {
-            <option [value]="chunk.id">{{ chunk.plot_code | smartTitleCase:'uppercase' }}</option>
+        <div
+          class="report-chunk-dropdown"
+          [class.is-open]="chunkDropdownOpen()"
+          (keydown.escape)="closeChunkDropdown()"
+        >
+          <button
+            type="button"
+            class="report-chunk-trigger"
+            [attr.aria-expanded]="chunkDropdownOpen()"
+            aria-haspopup="true"
+            aria-label="Filter by chunk"
+            (click)="toggleChunkDropdown($event)"
+          >
+            <span>{{ selectedChunkLabel() }}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          @if (chunkDropdownOpen()) {
+            <button
+              type="button"
+              class="report-chunk-backdrop"
+              aria-label="Close chunk options"
+              (click)="closeChunkDropdown()"
+            ></button>
+            <div
+              class="report-chunk-options"
+              aria-label="Chunk options"
+              [style.top.px]="chunkDropdownPosition()?.top"
+              [style.left.px]="chunkDropdownPosition()?.left"
+              [style.width.px]="chunkDropdownPosition()?.width"
+              [style.max-height.px]="chunkDropdownPosition()?.maxHeight"
+            >
+              <button
+                type="button"
+                class="report-chunk-option"
+                [class.selected]="!filters.controls.chunkId.value"
+                [attr.aria-current]="!filters.controls.chunkId.value ? 'true' : null"
+                (click)="selectChunk('')"
+              >All chunks</button>
+              @for (chunk of plots(); track chunk.id) {
+                <button
+                  type="button"
+                  class="report-chunk-option"
+                  [class.selected]="filters.controls.chunkId.value === chunk.id"
+                  [attr.aria-current]="filters.controls.chunkId.value === chunk.id ? 'true' : null"
+                  (click)="selectChunk(chunk.id)"
+                >{{ chunk.plot_code | smartTitleCase:'uppercase' }}</button>
+              }
+            </div>
           }
-        </select>
-      </label>
+        </div>
+      </div>
     </div>
 
     <div class="report-toolbar">

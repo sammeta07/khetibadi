@@ -12,12 +12,6 @@
     </button>
   </nav>
 
-  @if (activeTab() === 'purchases' && !showPurchaseForm()) {
-    <button class="primary-button purchase-new-button" type="button" (click)="showPurchaseForm.set(true)">
-      + New Purchase
-    </button>
-  }
-
   @if (loading()) {
     <div class="godown-skeleton" aria-label="Loading Godown inventory">
       <div></div>
@@ -27,19 +21,19 @@
   } @else {
     @if (activeTab() === 'stock') {
       <div class="godown-content">
-        <div class="kpi-grid">
+        <div class="stock-summary-controls">
           <article class="kpi-card stock-value-card">
-            <span>Total Godown Value</span>
+            <span>Stock Value</span>
             <strong>₹{{ totalStockValue | number:'1.0-0' }}</strong>
           </article>
-        </div>
 
-        @if (stockGroups.length) {
-          <div class="category-list-controls" role="group" aria-label="Stock In category controls">
-            <button type="button" class="category-control-button" (click)="expandAllStockCategories()">Expand all</button>
-            <button type="button" class="category-control-button" (click)="collapseAllStockCategories()">Collapse all</button>
-          </div>
-        }
+          @if (stockGroups.length) {
+            <div class="category-list-controls" role="group" aria-label="Stock In category controls">
+              <button type="button" class="category-control-button" (click)="expandAllStockCategories()">Expand all</button>
+              <button type="button" class="category-control-button" (click)="collapseAllStockCategories()">Collapse all</button>
+            </div>
+          }
+        </div>
 
         <div class="stock-list category-list">
           @for (group of stockGroups; track group.category) {
@@ -119,7 +113,7 @@
               @if (!isStockCategoryCollapsed(group.category)) {
                 <div class="category-group-items" [id]="stockCategoryPanelId(group.category)">
                   @for (stock of stockInCategory(group.category)?.selectedItems ?? []; track stock.itemId) {
-                    <article class="stock-card compact-stock-card stock-in-item-card">
+                    <article [id]="'godown-stock-item-' + stock.itemId" class="stock-card compact-stock-card stock-in-item-card">
                       <div class="stock-title">
                         <div class="stock-name-wrap">
                           <h3>{{ stock.name }}</h3>
@@ -128,14 +122,14 @@
                           }
                         </div>
                         <div class="stock-item-actions">
-                          <button type="button" class="buy-more-btn" (click)="buyMoreForItem(stock.itemId)">+ Buy More</button>
+                          <button type="button" class="buy-more-btn" (click)="buyMoreForItem(stock.itemId, group.category)">+ Buy</button>
                           @if (stock.canRemove) {
                             <button
                               type="button"
                               class="catalog-remove-button"
                               [disabled]="saving()"
                               [attr.aria-label]="'Remove ' + stock.name"
-                              (click)="removeSelectedItem(stock)"
+                              (click)="removeSelectedItem(stock, group.category)"
                             >Remove</button>
                           } @else {
                             <span class="catalog-history-hint">History retained</span>
@@ -151,6 +145,16 @@
                         <p class="stock-balance">
                           <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> available · {{ stock.purchasedQty | number:'1.0-2' }} purchased {{ stock.unit }}
                         </p>
+                      </div>
+                      <div
+                        class="stock-progress"
+                        role="progressbar"
+                        [attr.aria-label]="'Stock availability for ' + stock.name"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        [attr.aria-valuenow]="stockPercent(stock)"
+                      >
+                        <span [style.width.%]="stockPercent(stock)"></span>
                       </div>
                     </article>
                   }
@@ -244,32 +248,15 @@
             <section class="purchase-section purchase-items-section" aria-labelledby="purchase-items-title">
               <div class="bill-items-header">
                 <h4 class="purchase-section-heading" id="purchase-items-title">Items Purchased ({{ purchaseLines.length }})</h4>
-                <button
-                  type="button"
-                  class="text-button"
-                  (click)="quickAddItemFromPurchase()"
-                >
-                  + Quick New Item
-                </button>
               </div>
 
               @for (line of purchaseLines; track $index; let i = $index) {
                 <div class="purchase-line-card">
                   <div class="purchase-line-top">
-                    <label>
-                      Category *
-                      <select
-                        [name]="'category-' + i"
-                        [(ngModel)]="line.category"
-                        (ngModelChange)="onPurchaseCategoryChange(i, $event)"
-                        required
-                      >
-                        <option value="">Choose a category</option>
-                        @for (category of categories(); track category.value) {
-                          <option [value]="category.value">{{ category.label }}</option>
-                        }
-                      </select>
-                    </label>
+                    <div class="purchase-dropdown-field purchase-category-field">
+                      <span>Category</span>
+                      <span class="purchase-category-pill">{{ selectedPurchaseCategoryLabel(i) }}</span>
+                    </div>
                     @if (purchaseLines.length > 1) {
                       <button
                         type="button"
@@ -281,22 +268,62 @@
                       </button>
                     }
                   </div>
-                  <label>
-                    Item *
-                    <select
-                      [name]="'item-' + i"
-                      [(ngModel)]="line.itemId"
-                      [disabled]="!line.category"
-                      required
+                  <div class="purchase-dropdown-field">
+                    <span>Item *</span>
+                    <div
+                      class="purchase-dropdown"
+                      [class.is-open]="isPurchaseDropdownOpen(i, 'item')"
+                      (keydown.escape)="closePurchaseDropdown()"
                     >
-                      <option value="">
-                        {{ line.category ? 'Choose an item' : 'Choose category first' }}
-                      </option>
-                      @for (item of purchaseItemsForCategory(line.category); track item.id) {
-                        <option [value]="item.id">{{ itemLabel(item) }} · {{ item.unit }}</option>
+                      <button
+                        type="button"
+                        class="purchase-dropdown-trigger"
+                        [attr.aria-expanded]="isPurchaseDropdownOpen(i, 'item')"
+                        aria-haspopup="true"
+                        aria-label="Select purchase item"
+                        [disabled]="!line.category"
+                        (click)="togglePurchaseDropdown(i, 'item', $event)"
+                      >
+                        <span>{{ selectedPurchaseItemLabel(i) }}</span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </button>
+                      @if (isPurchaseDropdownOpen(i, 'item')) {
+                        <button
+                          type="button"
+                          class="purchase-dropdown-backdrop"
+                          aria-label="Close item options"
+                          (click)="closePurchaseDropdown()"
+                        ></button>
+                        <div
+                          class="purchase-dropdown-options"
+                          aria-label="Purchase item options"
+                          [style.top.px]="purchaseDropdownPosition()?.top"
+                          [style.left.px]="purchaseDropdownPosition()?.left"
+                          [style.width.px]="purchaseDropdownPosition()?.width"
+                          [style.max-height.px]="purchaseDropdownPosition()?.maxHeight"
+                        >
+                          <button
+                            type="button"
+                            class="purchase-dropdown-option"
+                            [class.selected]="!line.itemId"
+                            [attr.aria-current]="!line.itemId ? 'true' : null"
+                            (click)="selectPurchaseItem(i, '')"
+                          >Choose an item</button>
+                          @for (item of purchaseItemsForLine(i); track item.id) {
+                            <button
+                              type="button"
+                              class="purchase-dropdown-option"
+                              [class.selected]="line.itemId === item.id"
+                              [attr.aria-current]="line.itemId === item.id ? 'true' : null"
+                              (click)="selectPurchaseItem(i, item.id)"
+                            >{{ itemLabel(item) }} · {{ item.unit }}</button>
+                          }
+                        </div>
                       }
-                    </select>
-                  </label>
+                    </div>
+                  </div>
 
                   <div class="purchase-line-numbers">
                     <label>
@@ -317,7 +344,7 @@
                         type="number"
                         [name]="'rate-' + i"
                         [(ngModel)]="line.unitPrice"
-                        placeholder="0.00"
+                        placeholder="0"
                         min="0"
                         step="0.01"
                         required
@@ -331,7 +358,12 @@
                 </div>
               }
 
-              <button type="button" class="add-row-dashed-btn" (click)="addPurchaseLine()">
+              <button
+                type="button"
+                class="add-row-dashed-btn"
+                [disabled]="!canAddPurchaseLine()"
+                (click)="addPurchaseLine()"
+              >
                 + Add Another Item
               </button>
 
@@ -431,7 +463,10 @@
                       <ul class="purchase-items">
                         @for (item of purchase.items; track item.id) {
                           <li>
-                            <span>{{ itemLabel(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                            <div class="purchase-item-description">
+                              <span>{{ itemLabel(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                              <small>{{ categoryLabel(item.category) }}</small>
+                            </div>
                             <strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong>
                           </li>
                         }
@@ -457,7 +492,6 @@
               <div class="empty-state">
                 <h3>No purchase bills yet</h3>
                 <p>Record supplier bills to increase Godown stock and track farm expenses.</p>
-                <button class="primary-button" type="button" (click)="showPurchaseForm.set(true)">+ New Purchase</button>
               </div>
             }
           }
@@ -509,7 +543,10 @@
                         <ul class="purchase-items">
                           @for (item of entry.items; track item.id) {
                             <li>
-                              <span>{{ itemLabel(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                              <div class="purchase-item-description">
+                                <span>{{ itemLabel(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                                <small>Supplier: {{ entry.purchase.supplierName }}</small>
+                              </div>
                               <strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong>
                             </li>
                           }
@@ -760,14 +797,35 @@
                       />
                     </label>
                   }
-                  <label class="item-unit-field" [class.item-unit-with-variety]="itemForm.category === 'PLANTATION'">
-                    Unit *
-                    <select name="unit" [(ngModel)]="itemForm.unit">
-                      @for (unit of units; track unit) {
-                        <option [value]="unit">{{ unit }}</option>
+                  <div class="item-unit-field" [class.item-unit-with-variety]="itemForm.category === 'PLANTATION'">
+                    <span>Unit *</span>
+                    <div class="unit-picker" [class.is-open]="unitDropdownOpen()" (keydown.escape)="closeUnitDropdown()">
+                      <button
+                        type="button"
+                        class="unit-picker-trigger"
+                        aria-haspopup="listbox"
+                        [attr.aria-expanded]="unitDropdownOpen()"
+                        (click)="toggleUnitDropdown()"
+                      >
+                        <span>{{ itemForm.unit }}</span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+                      </button>
+                      @if (unitDropdownOpen()) {
+                        <div class="unit-picker-options" role="listbox" aria-label="Unit options">
+                          @for (unit of units; track unit) {
+                            <button
+                              type="button"
+                              class="unit-picker-option"
+                              role="option"
+                              [class.selected]="itemForm.unit === unit"
+                              [attr.aria-selected]="itemForm.unit === unit"
+                              (click)="selectUnit(unit)"
+                            >{{ unit }}</button>
+                          }
+                        </div>
                       }
-                    </select>
-                  </label>
+                    </div>
+                  </div>
                 </div>
                 <div class="payment-toggle-group item-type-toggle-group">
                   <span class="field-caption">Item Type</span>
@@ -804,6 +862,7 @@
                               type="number"
                               name="returnQuantity"
                               [(ngModel)]="returnForm.quantity"
+                              placeholder="0"
                               min="0.01"
                               [max]="item.issuedQuantity ?? null"
                               step="0.01"
@@ -816,6 +875,7 @@
                               type="number"
                               name="damagedQuantity"
                               [(ngModel)]="returnForm.damagedQuantity"
+                              placeholder="0"
                               min="0"
                               [max]="returnForm.quantity ?? item?.issuedQuantity ?? null"
                               step="0.01"
@@ -964,14 +1024,35 @@
                 required
               />
             </label>
-            <label class="item-unit-field">
-              Unit *
-              <select name="stockInCustomItemUnit" [(ngModel)]="itemForm.unit">
-                @for (unit of units; track unit) {
-                  <option [value]="unit">{{ unit }}</option>
+            <div class="item-unit-field">
+              <span>Unit *</span>
+              <div class="unit-picker" [class.is-open]="unitDropdownOpen()" (keydown.escape)="closeUnitDropdown()">
+                <button
+                  type="button"
+                  class="unit-picker-trigger"
+                  aria-haspopup="listbox"
+                  [attr.aria-expanded]="unitDropdownOpen()"
+                  (click)="toggleUnitDropdown()"
+                >
+                  <span>{{ itemForm.unit }}</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                @if (unitDropdownOpen()) {
+                  <div class="unit-picker-options" role="listbox" aria-label="Unit options">
+                    @for (unit of units; track unit) {
+                      <button
+                        type="button"
+                        class="unit-picker-option"
+                        role="option"
+                        [class.selected]="itemForm.unit === unit"
+                        [attr.aria-selected]="itemForm.unit === unit"
+                        (click)="selectUnit(unit)"
+                      >{{ unit }}</button>
+                    }
+                  </div>
                 }
-              </select>
-            </label>
+              </div>
+            </div>
           </div>
           <div class="payment-toggle-group item-type-toggle-group">
             <span class="field-caption">Item Type</span>

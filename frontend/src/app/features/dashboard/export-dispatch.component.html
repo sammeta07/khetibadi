@@ -186,6 +186,7 @@
                             #paymentAmountInput
                             formControlName="amountReceived"
                             type="number"
+                            placeholder="0"
                             min="0"
                             step="0.01"
                             [max]="dueAmount(dispatch.record)"
@@ -255,11 +256,11 @@
           </label>
           <label>
             Packed boxes
-            <input formControlName="totalBoxes" type="number" min="1" step="1" />
+            <input formControlName="totalBoxes" type="number" min="1" step="1" placeholder="0" />
           </label>
           <label>
             Total weight (kg)
-            <input formControlName="totalWeightKg" type="number" min="0.01" step="0.01" />
+            <input formControlName="totalWeightKg" type="number" min="0.01" step="0.01" placeholder="0" />
           </label>
           <label class="form-span">
             Notes (optional)
@@ -350,15 +351,15 @@
               <div class="item-quantity-grid">
                 <label>
                   Boxes
-                  <input formControlName="boxesSold" type="number" min="1" step="1" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="boxesSold" type="number" min="1" step="1" placeholder="0" (input)="onDispatchTotalsChange()" />
                 </label>
                 <label>
                   Weight (kg)
-                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" placeholder="0" (input)="onDispatchTotalsChange()" />
                 </label>
                 <label>
                   Rate / kg (₹)
-                  <input formControlName="ratePerKg" type="number" min="0" step="0.01" (input)="onDispatchTotalsChange()" />
+                  <input formControlName="ratePerKg" type="number" min="0" step="0.01" placeholder="0" (input)="onDispatchTotalsChange()" />
                 </label>
               </div>
               <div class="line-summary">
@@ -388,7 +389,7 @@
             @if (dispatchForm.controls.packagingItemId.value) {
               <label>
                 Boxes used
-                <input formControlName="packagingQuantity" type="number" min="1" step="1" [max]="packagingAvailable(dispatchForm.controls.packagingItemId.value)" />
+                <input formControlName="packagingQuantity" type="number" min="1" step="1" placeholder="0" [max]="packagingAvailable(dispatchForm.controls.packagingItemId.value)" />
               </label>
             }
           </div>
@@ -416,7 +417,7 @@
               <span>Amt Received (₹)</span>
               <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
             </span>
-            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
+            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
           </label>
         </div>
         <label class="notes-field">

@@ -24,6 +24,7 @@ import { ReportService } from './report.service';
 
 type ReportType = 'plantation' | 'fertilizer' | 'exports';
 type ReportAction = `${'download' | 'share'}-${ReportType}`;
+type ChunkDropdownPosition = { top: number; left: number; width: number; maxHeight: number };
 
 interface ExportCompanyGroup {
   key: string;
@@ -81,6 +82,8 @@ export class ReportComponent {
     ),
     chunkId: new FormControl('', { nonNullable: true }),
   });
+  protected readonly chunkDropdownOpen = signal(false);
+  protected readonly chunkDropdownPosition = signal<ChunkDropdownPosition | null>(null);
   protected readonly plots = signal<Plot[]>([]);
   protected readonly rows = signal<ReportRow[]>([]);
   protected readonly groupedRows = computed(() => groupDailyReportRows(this.rows()));
@@ -239,6 +242,54 @@ export class ReportComponent {
 
   protected get farmName(): string {
     return this.authState.activeFarm()?.farm_name ?? '';
+  }
+
+  protected selectedChunkLabel(): string {
+    const chunkId = this.filters.controls.chunkId.value;
+    if (!chunkId) {
+      return 'All chunks';
+    }
+    return this.plots().find((plot) => plot.id === chunkId)?.plot_code.toUpperCase() ?? 'All chunks';
+  }
+
+  protected toggleChunkDropdown(event: Event): void {
+    if (this.chunkDropdownOpen()) {
+      this.closeChunkDropdown();
+      return;
+    }
+
+    const trigger = event.currentTarget as HTMLElement;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const desiredHeight = Math.min((this.plots().length + 1) * 56 + 8, window.innerHeight * 0.55, 360);
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = opensAbove
+      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
+      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
+
+    this.chunkDropdownPosition.set({ top, left, width, maxHeight });
+    this.chunkDropdownOpen.set(true);
+  }
+
+  protected closeChunkDropdown(): void {
+    this.chunkDropdownOpen.set(false);
+    this.chunkDropdownPosition.set(null);
+  }
+
+  protected selectChunk(chunkId: string): void {
+    const control = this.filters.controls.chunkId;
+    control.setValue(chunkId);
+    control.markAsDirty();
+    control.markAsTouched();
+    this.closeChunkDropdown();
   }
 
   private inputMovementKey(movement: GodownMovement): string {

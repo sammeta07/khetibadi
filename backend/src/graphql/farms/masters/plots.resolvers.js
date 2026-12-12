@@ -138,7 +138,7 @@ export const plotsResolvers = {
 
       await withTransaction(async (client) => {
         if (normalizedChunks.length > 0) {
-          const codes = await selectedActionCodes(client, actionCodes);
+          const codes = await selectedActionCodes(client, actionCodes, { allowEmpty: true });
           const existingChunks = await client.query(
             `SELECT chunk_code
              FROM plots

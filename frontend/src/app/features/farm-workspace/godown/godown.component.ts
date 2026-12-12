@@ -50,6 +50,18 @@ interface GodownPurchaseCategoryGroup {
   hasPendingPurchase: boolean;
 }
 
+type PurchaseDropdownField = 'item';
+interface PurchaseDropdownState {
+  lineIndex: number;
+  field: PurchaseDropdownField;
+}
+interface PurchaseDropdownPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
 const UNIT_OPTIONS_BY_CATEGORY: Partial<Record<GodownCategory, readonly string[]>> = {
   SETUP: ['truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter'],
   PLANTATION: ['pcs', 'plant', 'packet', 'bag', 'tray', 'bottle', 'kg'],
@@ -91,7 +103,6 @@ export class GodownComponent implements OnInit {
   readonly saving = signal(false);
   readonly showItemForm = signal(false);
   readonly showPurchaseForm = signal(false);
-  readonly quickAddFromPurchase = signal(false);
   readonly editingItem = signal<GodownItem | null>(null);
   readonly itemToDelete = signal<GodownItem | null>(null);
   readonly collapsedCategories = signal<ReadonlySet<string>>(new Set());
@@ -104,6 +115,9 @@ export class GodownComponent implements OnInit {
   readonly returningItemId = signal<string | null>(null);
   readonly openCatalogCategory = signal<GodownCategory | null>(null);
   readonly catalogSearch = signal<Record<string, string>>({});
+  readonly activePurchaseDropdown = signal<PurchaseDropdownState | null>(null);
+  readonly purchaseDropdownPosition = signal<PurchaseDropdownPosition | null>(null);
+  readonly unitDropdownOpen = signal(false);
 
   itemForm = {
     name: '',
@@ -142,6 +156,7 @@ export class GodownComponent implements OnInit {
   }
 
   onItemCategoryChange(category: GodownCategory): void {
+    this.closeUnitDropdown();
     this.itemForm.category = category;
     if (category !== 'PLANTATION') {
       this.itemForm.variety = '';
@@ -152,8 +167,22 @@ export class GodownComponent implements OnInit {
     }
   }
 
+  toggleUnitDropdown(): void {
+    this.unitDropdownOpen.update((open) => !open);
+  }
+
+  selectUnit(unit: string): void {
+    this.itemForm.unit = unit;
+    this.closeUnitDropdown();
+  }
+
+  closeUnitDropdown(): void {
+    this.unitDropdownOpen.set(false);
+  }
+
   openAddItemForm(category?: GodownCategory): void {
     this.error.set('');
+    this.closeUnitDropdown();
     this.editingItem.set(null);
     this.closeReturnForm();
     this.itemForm = {
@@ -169,6 +198,7 @@ export class GodownComponent implements OnInit {
 
   openEditItemForm(item: GodownItem): void {
     this.error.set('');
+    this.closeUnitDropdown();
     this.editingItem.set(item);
     this.closeReturnForm();
     this.itemForm = {
@@ -189,19 +219,11 @@ export class GodownComponent implements OnInit {
 
   closeItemForm(): void {
     if (this.saving()) return;
+    this.closeUnitDropdown();
     this.showItemForm.set(false);
     this.editingItem.set(null);
-    this.quickAddFromPurchase.set(false);
     this.error.set('');
     this.closeReturnForm();
-  }
-
-  quickAddItemFromPurchase(): void {
-    const category = this.purchaseLines[0]?.category ||
-      this.stockInCategories()[0]?.category ||
-      'OTHER';
-    this.quickAddFromPurchase.set(true);
-    this.openAddItemForm(category);
   }
 
   catalogOptionsFor(category: StockInCategory | undefined): StockInCatalogOption[] {
@@ -240,17 +262,25 @@ export class GodownComponent implements OnInit {
     this.error.set('');
     try {
       await this.service.toggleCatalogItem(this.farmId(), option.catalogItemId, checked);
-      await this.reload();
+      await this.reload(false);
     } catch (error) {
-      await this.reload();
+      await this.reload(false);
       this.error.set(error instanceof Error ? error.message : 'Catalog item could not be updated.');
     } finally {
       this.saving.set(false);
     }
   }
 
-  async removeSelectedItem(item: StockInSelectedItem): Promise<void> {
+  async removeSelectedItem(item: StockInSelectedItem, category: GodownCategory): Promise<void> {
     if (!item.canRemove || this.saving()) return;
+    const categoryItems = this.stockInCategory(category)?.selectedItems ?? [];
+    const removedIndex = categoryItems.findIndex((selectedItem) => selectedItem.itemId === item.itemId);
+    let scrollTargetItemId: string | undefined;
+    if (removedIndex > 0) {
+      scrollTargetItemId = categoryItems[removedIndex - 1]?.itemId;
+    } else if (removedIndex === 0) {
+      scrollTargetItemId = categoryItems[1]?.itemId;
+    }
     this.saving.set(true);
     this.error.set('');
     try {
@@ -260,6 +290,9 @@ export class GodownComponent implements OnInit {
         await this.service.deleteItem(this.farmId(), item.itemId);
       }
       await this.reload();
+      if (scrollTargetItemId) {
+        this.scrollToStockItem(scrollTargetItemId);
+      }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Item could not be removed.');
     } finally {
@@ -382,13 +415,93 @@ export class GodownComponent implements OnInit {
     return category ? this.activeItems.filter((item) => item.category === category) : [];
   }
 
-  onPurchaseCategoryChange(index: number, category: GodownCategory | ''): void {
-    const line = this.purchaseLines[index];
-    if (!line) return;
-    line.category = category;
-    if (!this.purchaseItemsForCategory(category).some((item) => item.id === line.itemId)) {
-      line.itemId = '';
+  purchaseItemsForLine(lineIndex: number): GodownItem[] {
+    const line = this.purchaseLines[lineIndex];
+    if (!line?.category) return [];
+
+    return this.purchaseItemsForCategory(line.category).filter((item) =>
+      item.id === line.itemId ||
+      !this.purchaseLines.some((other, otherIndex) => otherIndex !== lineIndex && other.itemId === item.id),
+    );
+  }
+
+  canAddPurchaseLine(): boolean {
+    const category = this.purchaseLines[0]?.category;
+    return !!category && this.purchaseLines.length < this.purchaseItemsForCategory(category).length;
+  }
+
+  isPurchaseDropdownOpen(lineIndex: number, field: PurchaseDropdownField): boolean {
+    const active = this.activePurchaseDropdown();
+    return active?.lineIndex === lineIndex && active.field === field;
+  }
+
+  selectedPurchaseCategoryLabel(lineIndex: number): string {
+    const category = this.purchaseLines[lineIndex]?.category;
+    return category
+      ? this.categories().find((option) => option.value === category)?.label ?? this.categoryLabel(category)
+      : 'Choose a category';
+  }
+
+  selectedPurchaseItemLabel(lineIndex: number): string {
+    const line = this.purchaseLines[lineIndex];
+    if (!line?.category) {
+      return 'Choose category first';
     }
+    const item = this.purchaseItemsForCategory(line.category).find((candidate) => candidate.id === line.itemId);
+    return item ? `${this.itemLabel(item)} · ${item.unit}` : 'Choose an item';
+  }
+
+  togglePurchaseDropdown(lineIndex: number, field: PurchaseDropdownField, event: Event): void {
+    if (this.isPurchaseDropdownOpen(lineIndex, field)) {
+      this.closePurchaseDropdown();
+      return;
+    }
+
+    const line = this.purchaseLines[lineIndex];
+    if (!line || (field === 'item' && !line.category)) {
+      return;
+    }
+
+    const trigger = event.currentTarget as HTMLElement;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const optionCount = this.purchaseItemsForLine(lineIndex).length + 1;
+    const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = opensAbove
+      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
+      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
+
+    this.purchaseDropdownPosition.set({ top, left, width, maxHeight });
+    this.activePurchaseDropdown.set({ lineIndex, field });
+  }
+
+  closePurchaseDropdown(): void {
+    this.activePurchaseDropdown.set(null);
+    this.purchaseDropdownPosition.set(null);
+  }
+
+  selectPurchaseItem(lineIndex: number, itemId: string): void {
+    const line = this.purchaseLines[lineIndex];
+    if (!line?.category) return;
+    if (
+      itemId &&
+      this.purchaseLines.some((other, otherIndex) => otherIndex !== lineIndex && other.itemId === itemId)
+    ) {
+      this.error.set('Each item can only appear once in a purchase bill.');
+      this.closePurchaseDropdown();
+      return;
+    }
+    line.itemId = itemId;
+    this.closePurchaseDropdown();
   }
 
   get inactiveItems(): GodownItem[] {
@@ -639,26 +752,35 @@ export class GodownComponent implements OnInit {
       category;
   }
 
-  stockPercent(stock: GodownStock): number {
+  stockPercent(stock: Pick<GodownStock, 'purchasedQty' | 'availableQty'>): number {
     return stock.purchasedQty > 0
       ? Math.min(100, Math.max(0, (stock.availableQty / stock.purchasedQty) * 100))
       : 0;
   }
 
-  buyMoreForItem(itemId: string): void {
+  buyMoreForItem(itemId: string, category: GodownCategory): void {
+    this.closePurchaseDropdown();
     this.activeTab.set('purchases');
     this.showPurchaseForm.set(true);
-    const item = this.activeItems.find((candidate) => candidate.id === itemId);
     this.purchaseLines = [{
-      category: item?.category ?? '',
+      category,
       itemId,
       quantity: null,
       unitPrice: null,
     }];
   }
 
+  private scrollToStockItem(itemId: string): void {
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`godown-stock-item-${itemId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
   closePurchaseForm(): void {
     if (!this.saving()) {
+      this.closePurchaseDropdown();
       this.showPurchaseForm.set(false);
     }
   }
@@ -704,9 +826,11 @@ export class GodownComponent implements OnInit {
     }
   }
 
-  async reload(): Promise<void> {
+  async reload(showLoading = true): Promise<void> {
     if (!this.farmId()) return;
-    this.loading.set(true);
+    if (showLoading) {
+      this.loading.set(true);
+    }
     this.error.set('');
     try {
       const data = await this.service.load(this.farmId());
@@ -729,19 +853,21 @@ export class GodownComponent implements OnInit {
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Godown data could not be loaded.');
     } finally {
-      this.loading.set(false);
+      if (showLoading) {
+        this.loading.set(false);
+      }
     }
   }
 
   async saveItem(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    this.closeUnitDropdown();
     const category = this.itemForm.category;
     const unit = this.itemForm.unit;
-    const quickAddFromPurchase = this.quickAddFromPurchase();
     this.saving.set(true);
     this.error.set('');
     try {
-      const createdItem = await this.service.addCustomItem(this.farmId(), {
+      await this.service.addCustomItem(this.farmId(), {
         category,
         name: this.itemForm.name.trim(),
         unit,
@@ -757,16 +883,6 @@ export class GodownComponent implements OnInit {
       this.showItemForm.set(false);
       this.closeReturnForm();
       await this.reload();
-      if (quickAddFromPurchase) {
-        this.purchaseLines[0] = {
-          ...this.purchaseLines[0],
-          category,
-          itemId: createdItem.id,
-        };
-        this.quickAddFromPurchase.set(false);
-        this.activeTab.set('purchases');
-        this.showPurchaseForm.set(true);
-      }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Item could not be saved.');
     } finally {
@@ -775,20 +891,33 @@ export class GodownComponent implements OnInit {
   }
 
   addPurchaseLine(): void {
+    if (!this.canAddPurchaseLine()) return;
     this.purchaseLines = [
       ...this.purchaseLines,
-      { category: '', itemId: '', quantity: null, unitPrice: null },
+      {
+        category: this.purchaseLines[0]?.category ?? '',
+        itemId: '',
+        quantity: null,
+        unitPrice: null,
+      },
     ];
   }
 
   removePurchaseLine(index: number): void {
     if (this.purchaseLines.length > 1) {
+      this.closePurchaseDropdown();
       this.purchaseLines = this.purchaseLines.filter((_, lineIndex) => lineIndex !== index);
     }
   }
 
   async savePurchase(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const selectedItemIds = this.purchaseLines.map((line) => line.itemId).filter(Boolean);
+    if (new Set(selectedItemIds).size !== selectedItemIds.length) {
+      this.error.set('Each item can only appear once in a purchase bill.');
+      return;
+    }
+
     const lines = this.purchaseLines.map((line) => ({
       itemId: line.itemId,
       quantity: Number(line.quantity),
@@ -798,6 +927,7 @@ export class GodownComponent implements OnInit {
       this.error.set('Select an item and enter a positive quantity and valid rate for every row.');
       return;
     }
+    const purchasedItemId = this.purchaseLines[0]?.itemId;
     this.saving.set(true);
     this.error.set('');
     try {
@@ -807,7 +937,9 @@ export class GodownComponent implements OnInit {
         invoiceNo: this.purchaseForm.invoiceNo.trim() || null,
         items: lines,
       });
+      this.closePurchaseDropdown();
       this.showPurchaseForm.set(false);
+      this.activeTab.set('stock');
       this.purchaseLines = [{ category: '', itemId: '', quantity: null, unitPrice: null }];
       this.purchaseForm = {
         purchaseDate: new Date().toISOString().slice(0, 10),
@@ -816,6 +948,9 @@ export class GodownComponent implements OnInit {
         paymentStatus: 'PAID',
       };
       await this.reload();
+      if (purchasedItemId) {
+        this.scrollToStockItem(purchasedItemId);
+      }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Purchase could not be saved.');
     } finally {

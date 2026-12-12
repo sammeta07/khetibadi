@@ -308,24 +308,64 @@
               } @else if (!plantationMaterials().length) {
                 <p class="plantation-material-note">No planting stock available. Add seeds or saplings as a Plantation item and record their stock in Godown before planting.</p>
               }
-              <label>
-                Plant / Seed from Godown *
-                <select
-                  formControlName="materialItemId"
-                  required
+              <div class="plantation-dropdown-field">
+                <span class="plantation-dropdown-label">Plant / Seed from Godown *</span>
+                <div
+                  class="workspace-farm-switcher workspace-mobile-select"
+                  [class.is-open]="activeWorkspaceDropdown() === 'plantingMaterial'"
+                  (keydown.escape)="closeWorkspaceDropdown()"
                 >
-                  <option value="" disabled>Select available Godown stock</option>
-                  @for (material of plantationMaterials(); track material.id) {
-                    <option [value]="material.id">{{ plantingMaterialLabel(material) }}</option>
+                  <button
+                    type="button"
+                    class="workspace-farm-select workspace-mobile-select-trigger"
+                    [attr.aria-expanded]="activeWorkspaceDropdown() === 'plantingMaterial'"
+                    aria-haspopup="true"
+                    aria-label="Select planting material from Godown"
+                    [disabled]="plantationMaterialsLoading() || !plantationMaterials().length"
+                    (click)="toggleWorkspaceDropdown('plantingMaterial', $event)"
+                  >
+                    <span>{{ selectedPlantingMaterialLabel() }}</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  @if (activeWorkspaceDropdown() === 'plantingMaterial') {
+                    <button
+                      type="button"
+                      class="farm-switcher-backdrop"
+                      aria-label="Close planting material options"
+                      (click)="closeWorkspaceDropdown()"
+                    ></button>
+                    <div
+                      class="workspace-farm-options workspace-mobile-options"
+                      aria-label="Available planting materials"
+                      [style.top.px]="workspaceDropdownPosition()?.top"
+                      [style.left.px]="workspaceDropdownPosition()?.left"
+                      [style.width.px]="workspaceDropdownPosition()?.width"
+                      [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                    >
+                      @for (material of plantationMaterials(); track material.id) {
+                        <button
+                          type="button"
+                          class="workspace-farm-option workspace-mobile-option"
+                          [class.selected]="material.id === plantationForm.controls.materialItemId.value"
+                          [attr.aria-current]="material.id === plantationForm.controls.materialItemId.value ? 'true' : null"
+                          (click)="selectPlantingMaterial(material.id)"
+                        >
+                          <span class="workspace-farm-option-name">{{ plantingMaterialLabel(material) }}</span>
+                        </button>
+                      }
+                    </div>
                   }
-                </select>
-              </label>
+                </div>
+              </div>
               @if (plantationForm.controls.materialItemId.value) {
                 <label>
                   Quantity deducted from Godown *
                   <input
                     formControlName="materialQuantity"
                     type="number"
+                    placeholder="0"
                     min="1"
                     step="1"
                     [max]="availablePlantingMaterialQuantity()"
@@ -338,34 +378,111 @@
 
           <section class="plantation-group-card">
             <h3 class="plantation-group-title">EXPECTED YIELD</h3>
-            <label>
-              Output Type
-              <select formControlName="expectedYieldType">
-                <option value="FRUIT">Fruit</option>
-                <option value="GRAIN">Grain</option>
-                <option value="FLOWER">Flower</option>
-                <option value="VEGETABLE">Vegetable</option>
-                <option value="TIMBER">Timber</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
+            <div class="plantation-dropdown-field">
+              <span class="plantation-dropdown-label">Output Type</span>
+              <div
+                class="workspace-farm-switcher workspace-mobile-select"
+                [class.is-open]="activeWorkspaceDropdown() === 'yieldType'"
+                (keydown.escape)="closeWorkspaceDropdown()"
+              >
+                <button
+                  type="button"
+                  class="workspace-farm-select workspace-mobile-select-trigger"
+                  [attr.aria-expanded]="activeWorkspaceDropdown() === 'yieldType'"
+                  aria-haspopup="true"
+                  aria-label="Select output type"
+                  (click)="toggleWorkspaceDropdown('yieldType', $event)"
+                >
+                  <span>{{ selectedExpectedYieldTypeLabel() }}</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                @if (activeWorkspaceDropdown() === 'yieldType') {
+                  <button
+                    type="button"
+                    class="farm-switcher-backdrop"
+                    aria-label="Close output type options"
+                    (click)="closeWorkspaceDropdown()"
+                  ></button>
+                  <div
+                    class="workspace-farm-options workspace-mobile-options"
+                    aria-label="Output types"
+                    [style.top.px]="workspaceDropdownPosition()?.top"
+                    [style.left.px]="workspaceDropdownPosition()?.left"
+                    [style.width.px]="workspaceDropdownPosition()?.width"
+                    [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                  >
+                    @for (option of expectedYieldTypeOptions; track option.value) {
+                      <button
+                        type="button"
+                        class="workspace-farm-option workspace-mobile-option"
+                        [class.selected]="option.value === plantationForm.controls.expectedYieldType.value"
+                        [attr.aria-current]="option.value === plantationForm.controls.expectedYieldType.value ? 'true' : null"
+                        (click)="selectExpectedYieldType(option.value)"
+                      >
+                        <span class="workspace-farm-option-name">{{ option.label }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
             <div class="plantation-fields-row plantation-yield-row">
               <label>
                 Expected quantity *
-                <input formControlName="expectedYieldQty" type="number" min="0" step="0.01" required />
+                <input formControlName="expectedYieldQty" type="number" min="0" step="0.01" placeholder="0" required />
               </label>
-              <label>
-                Unit
-                <select formControlName="expectedYieldUnit">
-                  <option value="kg">kg</option>
-                  <option value="quintal">Quintal</option>
-                  <option value="ton">Ton</option>
-                  <option value="litre">Litre</option>
-                  <option value="pieces">Pieces</option>
-                  <option value="crates">Crates</option>
-                  <option value="box">Box</option>
-                </select>
-              </label>
+              <div class="plantation-dropdown-field">
+                <span class="plantation-dropdown-label">Unit</span>
+                <div
+                  class="workspace-farm-switcher workspace-mobile-select"
+                  [class.is-open]="activeWorkspaceDropdown() === 'yieldUnit'"
+                  (keydown.escape)="closeWorkspaceDropdown()"
+                >
+                  <button
+                    type="button"
+                    class="workspace-farm-select workspace-mobile-select-trigger"
+                    [attr.aria-expanded]="activeWorkspaceDropdown() === 'yieldUnit'"
+                    aria-haspopup="true"
+                    aria-label="Select expected yield unit"
+                    (click)="toggleWorkspaceDropdown('yieldUnit', $event)"
+                  >
+                    <span>{{ selectedExpectedYieldUnitLabel() }}</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  @if (activeWorkspaceDropdown() === 'yieldUnit') {
+                    <button
+                      type="button"
+                      class="farm-switcher-backdrop"
+                      aria-label="Close unit options"
+                      (click)="closeWorkspaceDropdown()"
+                    ></button>
+                    <div
+                      class="workspace-farm-options workspace-mobile-options"
+                      aria-label="Yield units"
+                      [style.top.px]="workspaceDropdownPosition()?.top"
+                      [style.left.px]="workspaceDropdownPosition()?.left"
+                      [style.width.px]="workspaceDropdownPosition()?.width"
+                      [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                    >
+                      @for (unit of expectedYieldUnitOptions; track unit.value) {
+                        <button
+                          type="button"
+                          class="workspace-farm-option workspace-mobile-option"
+                          [class.selected]="unit.value === plantationForm.controls.expectedYieldUnit.value"
+                          [attr.aria-current]="unit.value === plantationForm.controls.expectedYieldUnit.value ? 'true' : null"
+                          (click)="selectExpectedYieldUnit(unit.value)"
+                        >
+                          <span class="workspace-farm-option-name">{{ unit.label }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
             </div>
           </section>
 
@@ -584,19 +701,68 @@
                   Matching items are shown below, but all have zero stock. Record a Stock In purchase before using one.
                 </p>
               }
-              <label>
-                Godown item {{ actionRequiresInventory() ? '*' : '(optional)' }}
-                <select formControlName="itemId">
-                  <option value="">
-                    {{ actionRequiresInventory() ? 'Choose an item' : 'No item used' }}
-                  </option>
-                  @for (item of chunkActionMaterials(); track item.id) {
-                    <option [value]="item.id" [disabled]="!chunkActionMaterialHasStock(item)">
-                      {{ chunkActionMaterialLabel(item) }}
-                    </option>
+              <div class="chunk-action-dropdown-field">
+                <span>Godown item {{ actionRequiresInventory() ? '*' : '(optional)' }}</span>
+                <div
+                  class="workspace-farm-switcher workspace-mobile-select"
+                  [class.is-open]="activeWorkspaceDropdown() === 'chunkMaterial'"
+                  (keydown.escape)="closeWorkspaceDropdown()"
+                >
+                  <button
+                    type="button"
+                    class="workspace-farm-select workspace-mobile-select-trigger"
+                    [attr.aria-expanded]="activeWorkspaceDropdown() === 'chunkMaterial'"
+                    aria-haspopup="true"
+                    aria-label="Select Godown item"
+                    (click)="toggleWorkspaceDropdown('chunkMaterial', $event)"
+                  >
+                    <span>{{ selectedChunkActionMaterialLabel() }}</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  @if (activeWorkspaceDropdown() === 'chunkMaterial') {
+                    <button
+                      type="button"
+                      class="farm-switcher-backdrop"
+                      aria-label="Close Godown item options"
+                      (click)="closeWorkspaceDropdown()"
+                    ></button>
+                    <div
+                      class="workspace-farm-options workspace-mobile-options"
+                      aria-label="Godown item options"
+                      [style.top.px]="workspaceDropdownPosition()?.top"
+                      [style.left.px]="workspaceDropdownPosition()?.left"
+                      [style.width.px]="workspaceDropdownPosition()?.width"
+                      [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                    >
+                      <button
+                        type="button"
+                        class="workspace-farm-option workspace-mobile-option"
+                        [class.selected]="!chunkActionForm.controls.itemId.value"
+                        [attr.aria-current]="!chunkActionForm.controls.itemId.value ? 'true' : null"
+                        (click)="selectChunkActionMaterial('')"
+                      >
+                        <span class="workspace-farm-option-name">
+                          {{ actionRequiresInventory() ? 'Choose an item' : 'No item used' }}
+                        </span>
+                      </button>
+                      @for (item of chunkActionMaterials(); track item.id) {
+                        <button
+                          type="button"
+                          class="workspace-farm-option workspace-mobile-option"
+                          [class.selected]="item.id === chunkActionForm.controls.itemId.value"
+                          [attr.aria-current]="item.id === chunkActionForm.controls.itemId.value ? 'true' : null"
+                          [disabled]="!chunkActionMaterialHasStock(item)"
+                          (click)="selectChunkActionMaterial(item.id)"
+                        >
+                          <span class="workspace-farm-option-name">{{ chunkActionMaterialLabel(item) }}</span>
+                        </button>
+                      }
+                    </div>
                   }
-                </select>
-              </label>
+                </div>
+              </div>
               @if (chunkActionForm.controls.itemId.value) {
                 <label>
                   Quantity used *
@@ -605,6 +771,7 @@
                     type="number"
                     min="0.01"
                     step="0.01"
+                    placeholder="0"
                     [max]="availableChunkActionMaterialQuantity()"
                     required
                   />
@@ -619,19 +786,62 @@
               <div class="chunk-action-fields-row">
                 <label>
                   Water quantity
-                  <input formControlName="waterQuantity" type="number" min="0.01" step="0.01" placeholder="Optional" />
+                  <input formControlName="waterQuantity" type="number" min="0.01" step="0.01" placeholder="0" />
                 </label>
-                <label>
-                  Unit
-                  <select formControlName="waterUnit">
-                    <option value="litre">Litre</option>
-                    <option value="ml">ml</option>
-                  </select>
-                </label>
+                <div class="chunk-action-dropdown-field">
+                  <span>Unit</span>
+                  <div
+                    class="workspace-farm-switcher workspace-mobile-select"
+                    [class.is-open]="activeWorkspaceDropdown() === 'irrigationUnit'"
+                    (keydown.escape)="closeWorkspaceDropdown()"
+                  >
+                    <button
+                      type="button"
+                      class="workspace-farm-select workspace-mobile-select-trigger"
+                      [attr.aria-expanded]="activeWorkspaceDropdown() === 'irrigationUnit'"
+                      aria-haspopup="true"
+                      aria-label="Select irrigation water unit"
+                      (click)="toggleWorkspaceDropdown('irrigationUnit', $event)"
+                    >
+                      <span>{{ selectedIrrigationUnitLabel() }}</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    @if (activeWorkspaceDropdown() === 'irrigationUnit') {
+                      <button
+                        type="button"
+                        class="farm-switcher-backdrop"
+                        aria-label="Close irrigation unit options"
+                        (click)="closeWorkspaceDropdown()"
+                      ></button>
+                      <div
+                        class="workspace-farm-options workspace-mobile-options"
+                        aria-label="Irrigation units"
+                        [style.top.px]="workspaceDropdownPosition()?.top"
+                        [style.left.px]="workspaceDropdownPosition()?.left"
+                        [style.width.px]="workspaceDropdownPosition()?.width"
+                        [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                      >
+                        @for (unit of irrigationUnitOptions; track unit.value) {
+                          <button
+                            type="button"
+                            class="workspace-farm-option workspace-mobile-option"
+                            [class.selected]="unit.value === chunkActionForm.controls.waterUnit.value"
+                            [attr.aria-current]="unit.value === chunkActionForm.controls.waterUnit.value ? 'true' : null"
+                            (click)="selectIrrigationUnit(unit.value)"
+                          >
+                            <span class="workspace-farm-option-name">{{ unit.label }}</span>
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
               </div>
               <label>
                 Irrigation duration (minutes)
-                <input formControlName="durationMinutes" type="number" min="0.01" step="0.01" placeholder="Optional" />
+                <input formControlName="durationMinutes" type="number" min="0.01" step="0.01" placeholder="0" />
               </label>
               <p class="plantation-material-note">Enter water quantity, duration, or both.</p>
             </section>
@@ -640,31 +850,90 @@
           @if (actionNeedsHarvestDetails()) {
             <section class="chunk-action-group">
               <h3>Harvest details</h3>
-              <label>
-                Crop from this chunk (optional)
-                <select formControlName="plantationId" (change)="onHarvestPlantationChange()">
-                  <option value="">Other / enter crop name</option>
-                  @for (plantation of plantationsFor(actionContext.chunk.id); track plantation.id) {
-                    <option [value]="plantation.id">{{ plantation.plant_name }}</option>
+              <div class="chunk-action-dropdown-field">
+                <span>Crop from this chunk (optional)</span>
+                <div
+                  class="workspace-farm-switcher workspace-mobile-select"
+                  [class.is-open]="activeWorkspaceDropdown() === 'harvestPlantation'"
+                  (keydown.escape)="closeWorkspaceDropdown()"
+                >
+                  <button
+                    type="button"
+                    class="workspace-farm-select workspace-mobile-select-trigger"
+                    [attr.aria-expanded]="activeWorkspaceDropdown() === 'harvestPlantation'"
+                    aria-haspopup="true"
+                    aria-label="Select crop from this chunk"
+                    (click)="toggleWorkspaceDropdown('harvestPlantation', $event)"
+                  >
+                    <span>{{ selectedHarvestPlantationLabel() }}</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  @if (activeWorkspaceDropdown() === 'harvestPlantation') {
+                    <button
+                      type="button"
+                      class="farm-switcher-backdrop"
+                      aria-label="Close crop options"
+                      (click)="closeWorkspaceDropdown()"
+                    ></button>
+                    <div
+                      class="workspace-farm-options workspace-mobile-options"
+                      aria-label="Crop options"
+                      [style.top.px]="workspaceDropdownPosition()?.top"
+                      [style.left.px]="workspaceDropdownPosition()?.left"
+                      [style.width.px]="workspaceDropdownPosition()?.width"
+                      [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
+                    >
+                      <button
+                        type="button"
+                        class="workspace-farm-option workspace-mobile-option"
+                        [class.selected]="!chunkActionForm.controls.plantationId.value"
+                        [attr.aria-current]="!chunkActionForm.controls.plantationId.value ? 'true' : null"
+                        (click)="selectHarvestPlantation('')"
+                      >
+                        <span class="workspace-farm-option-name">Other / enter crop name</span>
+                      </button>
+                      @for (plantation of plantationsFor(actionContext.chunk.id); track plantation.id) {
+                        <button
+                          type="button"
+                          class="workspace-farm-option workspace-mobile-option"
+                          [class.selected]="plantation.id === chunkActionForm.controls.plantationId.value"
+                          [attr.aria-current]="plantation.id === chunkActionForm.controls.plantationId.value ? 'true' : null"
+                          (click)="selectHarvestPlantation(plantation.id)"
+                        >
+                          <span class="workspace-farm-option-name">{{ plantation.plant_name }}</span>
+                        </button>
+                      }
+                    </div>
                   }
-                </select>
-              </label>
+                </div>
+              </div>
               <label>
                 Crop name *
                 <input formControlName="cropName" type="text" maxlength="150" required />
               </label>
-              <label>
-                Grade *
-                <input formControlName="gradeName" type="text" maxlength="80" required />
-              </label>
+              <div class="chunk-action-grade-field">
+                <span>Grade *</span>
+                <div class="chunk-action-grade-pills" role="group" aria-label="Select harvest grade">
+                  @for (grade of harvestGradeOptions; track grade) {
+                    <button
+                      type="button"
+                      [class.active]="chunkActionForm.controls.gradeName.value === grade"
+                      [attr.aria-pressed]="chunkActionForm.controls.gradeName.value === grade"
+                      (click)="selectHarvestGrade(grade)"
+                    >{{ grade }}</button>
+                  }
+                </div>
+              </div>
               <div class="chunk-action-fields-row">
                 <label>
                   Boxes *
-                  <input formControlName="totalBoxes" type="number" min="1" step="1" required />
+                  <input formControlName="totalBoxes" type="number" min="1" step="1" placeholder="0" required />
                 </label>
                 <label>
                   Weight (kg) *
-                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" required />
+                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" placeholder="0" required />
                 </label>
               </div>
             </section>
