@@ -63,6 +63,7 @@ export interface GodownMovement {
 export interface GodownPurchase {
   id: string;
   purchaseDate: string;
+  supplierId: string | null;
   supplierName: string;
   invoiceNo: string | null;
   paymentStatus: 'PAID' | 'PENDING';
@@ -81,10 +82,22 @@ export interface GodownPurchase {
   }>;
 }
 
+export interface GodownSupplier {
+  id: string;
+  farmId: string;
+  supplierName: string;
+  contactPerson: string | null;
+  contactMobile: string | null;
+  location: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface GodownDataResponse {
   godownItems: GodownItem[];
   godownStockSummary: GodownStock[];
   godownPurchases: GodownPurchase[];
+  godownSuppliers: GodownSupplier[];
   stockInOverview: StockInCategory[];
 }
 
@@ -200,8 +213,11 @@ export class GodownService {
           purchasedQty usedQty availableQty avgUnitCost stockValue
         }
         godownPurchases(farmId: $farmId) {
-          id purchaseDate supplierName invoiceNo paymentStatus totalAmount notes
+          id purchaseDate supplierId supplierName invoiceNo paymentStatus totalAmount notes
           items { id itemId itemName category variety unit quantity unitPrice totalPrice }
+        }
+        godownSuppliers(farmId: $farmId) {
+          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
         }
         stockInOverview(farmId: $farmId) {
           category label
@@ -325,7 +341,7 @@ export class GodownService {
   async createPurchase(input: {
     farmId: string;
     purchaseDate: string;
-    supplierName: string;
+    supplierId: string;
     invoiceNo: string | null;
     paymentStatus: 'PAID' | 'PENDING';
     items: Array<{ itemId: string; quantity: number; unitPrice: number }>;
@@ -335,6 +351,53 @@ export class GodownService {
         createGodownPurchase(input: $input) { id }
       }
     `, { input });
+  }
+
+  async createSupplier(farmId: string, input: {
+    supplierName: string;
+    contactPerson: string | null;
+    contactMobile: string | null;
+    location: string | null;
+  }): Promise<GodownSupplier> {
+    const result = await this.graphql.request<{ createGodownSupplier: GodownSupplier }>(`
+      mutation($farmId: ID!, $input: CreateGodownSupplierInput!) {
+        createGodownSupplier(farmId: $farmId, input: $input) {
+          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
+        }
+      }
+    `, { farmId, input });
+    return result.createGodownSupplier;
+  }
+
+  async updateSupplier(farmId: string, supplierId: string, input: {
+    supplierName: string;
+    contactPerson: string | null;
+    contactMobile: string | null;
+    location: string | null;
+  }): Promise<GodownSupplier> {
+    const result = await this.graphql.request<{ updateGodownSupplier: GodownSupplier }>(`
+      mutation(
+        $farmId: ID!,
+        $supplierId: ID!,
+        $input: UpdateGodownSupplierInput!
+      ) {
+        updateGodownSupplier(farmId: $farmId, supplierId: $supplierId, input: $input) {
+          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
+        }
+      }
+    `, { farmId, supplierId, input });
+    return result.updateGodownSupplier;
+  }
+
+  async deleteSupplier(farmId: string, supplierId: string): Promise<void> {
+    const result = await this.graphql.request<{ deleteGodownSupplier: boolean }>(`
+      mutation($farmId: ID!, $supplierId: ID!) {
+        deleteGodownSupplier(farmId: $farmId, supplierId: $supplierId)
+      }
+    `, { farmId, supplierId });
+    if (!result.deleteGodownSupplier) {
+      throw new Error('Supplier could not be deleted.');
+    }
   }
 
   async markPaid(farmId: string, purchaseId: string): Promise<void> {

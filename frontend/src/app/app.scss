@@ -189,7 +189,7 @@ select {
   }
 }
 
-/* Main Workspace Container (Inner Scroll Ready) */
+/* Main Workspace Container (Fits Exactly Between Topbar and Bottom Nav) */
 .dashboard {
   display: flex;
   flex-direction: column;
@@ -198,13 +198,13 @@ select {
   max-width: 720px;
   min-height: 0;
   margin: 0 auto;
-  padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 
 .dashboard:has(app-farms-hub) {
-  margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
-  padding: 0;
+  margin-bottom: 0;
+  padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
 }
 
 .auth-screen {
@@ -571,7 +571,11 @@ select option:disabled {
   }
 
   .dashboard {
-    padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dashboard:has(app-farms-hub) {
+    padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
   }
 
   .brand-small {
@@ -618,6 +622,10 @@ select option:disabled {
 
 @media (min-width: 768px) {
   .dashboard {
-    padding: 8px 10px calc(66px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dashboard:has(app-farms-hub) {
+    padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
   }
 }

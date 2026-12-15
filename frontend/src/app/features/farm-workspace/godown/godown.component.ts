@@ -1,10 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
+import {
+  CreateDispatchBuyerInput,
+  DispatchBuyer,
+  ExportDispatchService,
+  UpdateDispatchBuyerInput,
+} from '../../dashboard/export-dispatch.service';
 import {
   GodownCategory,
   GodownCategoryOption,
@@ -12,12 +18,13 @@ import {
   GodownPurchase,
   GodownService,
   GodownStock,
+  GodownSupplier,
   StockInCategory,
   StockInCatalogOption,
   StockInSelectedItem,
 } from './godown.service';
 
-type GodownTab = 'stock' | 'purchases';
+type GodownTab = 'stock' | 'purchases' | 'buyers' | 'suppliers';
 interface GodownStockGroup {
   category: GodownCategory;
   label: string;
@@ -50,7 +57,7 @@ interface GodownPurchaseCategoryGroup {
   hasPendingPurchase: boolean;
 }
 
-type PurchaseDropdownField = 'item';
+type PurchaseDropdownField = 'item' | 'supplier';
 interface PurchaseDropdownState {
   lineIndex: number;
   field: PurchaseDropdownField;
@@ -61,6 +68,9 @@ interface PurchaseDropdownPosition {
   width: number;
   maxHeight: number;
 }
+type ContactDeleteTarget =
+  | { type: 'buyer'; buyer: DispatchBuyer }
+  | { type: 'supplier'; supplier: GodownSupplier };
 
 const UNIT_OPTIONS_BY_CATEGORY: Partial<Record<GodownCategory, readonly string[]>> = {
   SETUP: ['truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter'],
@@ -91,6 +101,7 @@ const FALLBACK_UNIT_OPTIONS = UNIT_OPTIONS_BY_CATEGORY.OTHER ?? ['kg'];
 export class GodownComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(GodownService);
+  private readonly dispatchService = inject(ExportDispatchService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly farmId = signal('');
@@ -98,11 +109,35 @@ export class GodownComponent implements OnInit {
   readonly items = signal<GodownItem[]>([]);
   readonly stocks = signal<GodownStock[]>([]);
   readonly purchases = signal<GodownPurchase[]>([]);
+  readonly suppliers = signal<GodownSupplier[]>([]);
+  readonly buyers = signal<DispatchBuyer[]>([]);
+  readonly buyerLoading = signal(false);
+  readonly buyerError = signal('');
+  readonly supplierError = signal('');
+  readonly editingBuyer = signal<DispatchBuyer | null>(null);
+  readonly editingSupplier = signal<GodownSupplier | null>(null);
+  readonly contactToDelete = signal<ContactDeleteTarget | null>(null);
+  readonly lastPurchaseRates = computed(() => {
+    const rates = new Map<string, number>();
+    const latestFirst = [...this.purchases()].sort((a, b) =>
+      b.purchaseDate.localeCompare(a.purchaseDate) || Number(b.id) - Number(a.id),
+    );
+    for (const purchase of latestFirst) {
+      for (const item of purchase.items) {
+        if (!rates.has(item.itemId)) {
+          rates.set(item.itemId, item.unitPrice);
+        }
+      }
+    }
+    return rates;
+  });
   readonly stockInCategories = signal<StockInCategory[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showItemForm = signal(false);
   readonly showPurchaseForm = signal(false);
+  readonly showBuyerForm = signal(false);
+  readonly showSupplierForm = signal(false);
   readonly editingItem = signal<GodownItem | null>(null);
   readonly itemToDelete = signal<GodownItem | null>(null);
   readonly collapsedCategories = signal<ReadonlySet<string>>(new Set());
@@ -129,9 +164,21 @@ export class GodownComponent implements OnInit {
   returnForm = { quantity: null as number | null, damagedQuantity: 0 };
   purchaseForm = {
     purchaseDate: new Date().toISOString().slice(0, 10),
-    supplierName: '',
+    supplierId: '',
     invoiceNo: '',
     paymentStatus: 'PAID' as 'PAID' | 'PENDING',
+  };
+  buyerForm = {
+    companyName: '',
+    contactPerson: '',
+    contactMobile: '',
+    location: '',
+  };
+  supplierForm = {
+    supplierName: '',
+    contactPerson: '',
+    contactMobile: '',
+    location: '',
   };
   purchaseLines: Array<{
     category: GodownCategory | '';
@@ -305,6 +352,170 @@ export class GodownComponent implements OnInit {
     return item.variety ? `${name} (${item.variety})` : name;
   }
 
+  get contactDeleteMessage(): string {
+    const target = this.contactToDelete();
+    if (target?.type === 'buyer') {
+      return `Permanently delete "${target.buyer.company_name}"? Existing dispatch records will keep their saved details.`;
+    }
+    if (target?.type === 'supplier') {
+      return `Permanently delete "${target.supplier.supplierName}"? Existing purchase bills will keep their saved supplier name.`;
+    }
+    return '';
+  }
+
+  openBuyerForm(buyer?: DispatchBuyer): void {
+    this.buyerError.set('');
+    this.editingBuyer.set(buyer ?? null);
+    this.buyerForm = {
+      companyName: buyer?.company_name ?? '',
+      contactPerson: buyer?.contact_person ?? '',
+      contactMobile: buyer?.contact_mobile ?? '',
+      location: buyer?.location ?? '',
+    };
+    this.showBuyerForm.set(true);
+  }
+
+  closeBuyerForm(): void {
+    if (!this.saving()) {
+      this.showBuyerForm.set(false);
+      this.editingBuyer.set(null);
+    }
+  }
+
+  async loadBuyers(): Promise<void> {
+    if (!this.farmId()) return;
+    this.buyerLoading.set(true);
+    this.buyerError.set('');
+    try {
+      const buyers = await this.dispatchService.getDispatchBuyers(this.farmId());
+      this.buyers.set(buyers);
+    } catch (error) {
+      this.buyerError.set(error instanceof Error ? error.message : 'Buyers could not be loaded.');
+    } finally {
+      this.buyerLoading.set(false);
+    }
+  }
+
+  async saveBuyer(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    this.buyerError.set('');
+    this.saving.set(true);
+    const input: UpdateDispatchBuyerInput = {
+      companyName: this.buyerForm.companyName.trim(),
+      contactPerson: this.buyerForm.contactPerson.trim(),
+      contactMobile: this.buyerForm.contactMobile.trim() || null,
+      location: this.buyerForm.location.trim(),
+    };
+    try {
+      const currentBuyer = this.editingBuyer();
+      const buyer = currentBuyer
+        ? await this.dispatchService.updateDispatchBuyer(currentBuyer.id, input)
+        : await this.dispatchService.createDispatchBuyer({
+          ...input,
+          farmId: this.farmId(),
+        } satisfies CreateDispatchBuyerInput);
+      this.buyers.update((buyers) => [
+        buyer,
+        ...buyers.filter((item) => item.id !== buyer.id),
+      ].sort((a, b) => a.company_name.localeCompare(b.company_name)));
+      this.showBuyerForm.set(false);
+      this.editingBuyer.set(null);
+    } catch (error) {
+      this.buyerError.set(error instanceof Error ? error.message : 'Buyer could not be saved.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  openSupplierForm(supplier?: GodownSupplier): void {
+    this.closePurchaseDropdown();
+    this.supplierError.set('');
+    this.editingSupplier.set(supplier ?? null);
+    this.supplierForm = {
+      supplierName: supplier?.supplierName ?? '',
+      contactPerson: supplier?.contactPerson ?? '',
+      contactMobile: supplier?.contactMobile ?? '',
+      location: supplier?.location ?? '',
+    };
+    this.showSupplierForm.set(true);
+  }
+
+  closeSupplierForm(): void {
+    if (!this.saving()) {
+      this.showSupplierForm.set(false);
+      this.editingSupplier.set(null);
+    }
+  }
+
+  async saveSupplier(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    this.supplierError.set('');
+    this.saving.set(true);
+    try {
+      const input = {
+        supplierName: this.supplierForm.supplierName.trim(),
+        contactPerson: this.supplierForm.contactPerson.trim() || null,
+        contactMobile: this.supplierForm.contactMobile.trim() || null,
+        location: this.supplierForm.location.trim() || null,
+      };
+      const currentSupplier = this.editingSupplier();
+      const supplier = currentSupplier
+        ? await this.service.updateSupplier(this.farmId(), currentSupplier.id, input)
+        : await this.service.createSupplier(this.farmId(), input);
+      this.suppliers.update((suppliers) => [
+        supplier,
+        ...suppliers.filter((item) => item.id !== supplier.id),
+      ].sort((a, b) => a.supplierName.localeCompare(b.supplierName)));
+      if (this.showPurchaseForm()) {
+        this.purchaseForm.supplierId = supplier.id;
+      }
+      this.showSupplierForm.set(false);
+      this.editingSupplier.set(null);
+    } catch (error) {
+      this.supplierError.set(error instanceof Error ? error.message : 'Supplier could not be saved.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  requestContactDelete(target: ContactDeleteTarget): void {
+    if (this.saving()) return;
+    if (target.type === 'buyer') this.buyerError.set('');
+    else this.supplierError.set('');
+    this.contactToDelete.set(target);
+  }
+
+  cancelContactDelete(): void {
+    if (!this.saving()) this.contactToDelete.set(null);
+  }
+
+  async confirmContactDelete(): Promise<void> {
+    const target = this.contactToDelete();
+    if (!target || this.saving()) return;
+    this.saving.set(true);
+    try {
+      if (target.type === 'buyer') {
+        await this.dispatchService.deleteDispatchBuyer(target.buyer.id);
+        this.buyers.update((buyers) => buyers.filter((buyer) => buyer.id !== target.buyer.id));
+      } else {
+        await this.service.deleteSupplier(this.farmId(), target.supplier.id);
+        this.suppliers.update((suppliers) =>
+          suppliers.filter((supplier) => supplier.id !== target.supplier.id),
+        );
+      }
+      this.contactToDelete.set(null);
+    } catch (error) {
+      if (target.type === 'buyer') {
+        this.buyerError.set(error instanceof Error ? error.message : 'Buyer could not be deleted.');
+      } else {
+        this.supplierError.set(error instanceof Error ? error.message : 'Supplier could not be deleted.');
+      }
+      this.contactToDelete.set(null);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   ngOnInit(): void {
     this.route.parent?.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -317,6 +528,7 @@ export class GodownComponent implements OnInit {
         }
         this.farmId.set(farmId);
         void this.reload();
+        void this.loadBuyers();
       });
   }
 
@@ -415,6 +627,10 @@ export class GodownComponent implements OnInit {
     return category ? this.activeItems.filter((item) => item.category === category) : [];
   }
 
+  lastPurchasedRate(itemId: string): number | null {
+    return this.lastPurchaseRates().get(itemId) ?? null;
+  }
+
   purchaseItemsForLine(lineIndex: number): GodownItem[] {
     const line = this.purchaseLines[lineIndex];
     if (!line?.category) return [];
@@ -451,21 +667,28 @@ export class GodownComponent implements OnInit {
     return item ? `${this.itemLabel(item)} · ${item.unit}` : 'Choose an item';
   }
 
+  selectedPurchaseSupplierLabel(): string {
+    return this.suppliers().find((supplier) => supplier.id === this.purchaseForm.supplierId)
+      ?.supplierName ?? 'Choose a saved supplier';
+  }
+
   togglePurchaseDropdown(lineIndex: number, field: PurchaseDropdownField, event: Event): void {
     if (this.isPurchaseDropdownOpen(lineIndex, field)) {
       this.closePurchaseDropdown();
       return;
     }
 
-    const line = this.purchaseLines[lineIndex];
-    if (!line || (field === 'item' && !line.category)) {
+    const line = field === 'item' ? this.purchaseLines[lineIndex] : null;
+    if (field === 'item' && (!line || !line.category)) {
       return;
     }
 
     const trigger = event.currentTarget as HTMLElement;
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 12;
-    const optionCount = this.purchaseItemsForLine(lineIndex).length + 1;
+    const optionCount = field === 'supplier'
+      ? this.suppliers().length + 1
+      : this.purchaseItemsForLine(lineIndex).length + 1;
     const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
@@ -501,6 +724,14 @@ export class GodownComponent implements OnInit {
       return;
     }
     line.itemId = itemId;
+    this.closePurchaseDropdown();
+  }
+
+  selectPurchaseSupplier(supplierId: string): void {
+    if (supplierId && !this.suppliers().some((supplier) => supplier.id === supplierId)) {
+      return;
+    }
+    this.purchaseForm.supplierId = supplierId;
     this.closePurchaseDropdown();
   }
 
@@ -850,6 +1081,7 @@ export class GodownComponent implements OnInit {
       this.items.set(data.godownItems ?? []);
       this.stocks.set(data.godownStockSummary ?? []);
       this.purchases.set(data.godownPurchases ?? []);
+      this.suppliers.set(data.godownSuppliers ?? []);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Godown data could not be loaded.');
     } finally {
@@ -912,6 +1144,11 @@ export class GodownComponent implements OnInit {
 
   async savePurchase(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const supplier = this.suppliers().find((item) => item.id === this.purchaseForm.supplierId);
+    if (!supplier) {
+      this.error.set('Choose a saved supplier before saving the purchase bill.');
+      return;
+    }
     const selectedItemIds = this.purchaseLines.map((line) => line.itemId).filter(Boolean);
     if (new Set(selectedItemIds).size !== selectedItemIds.length) {
       this.error.set('Each item can only appear once in a purchase bill.');
@@ -933,7 +1170,9 @@ export class GodownComponent implements OnInit {
     try {
       await this.service.createPurchase({
         farmId: this.farmId(),
-        ...this.purchaseForm,
+        purchaseDate: this.purchaseForm.purchaseDate,
+        supplierId: supplier.id,
+        paymentStatus: this.purchaseForm.paymentStatus,
         invoiceNo: this.purchaseForm.invoiceNo.trim() || null,
         items: lines,
       });
@@ -943,7 +1182,7 @@ export class GodownComponent implements OnInit {
       this.purchaseLines = [{ category: '', itemId: '', quantity: null, unitPrice: null }];
       this.purchaseForm = {
         purchaseDate: new Date().toISOString().slice(0, 10),
-        supplierName: '',
+        supplierId: '',
         invoiceNo: '',
         paymentStatus: 'PAID',
       };

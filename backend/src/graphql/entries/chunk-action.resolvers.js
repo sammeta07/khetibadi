@@ -21,7 +21,15 @@ const actionCodes = new Set([
   'PACKING',
   'CLEARING',
 ]);
-const materialRequiredActions = new Set(['FERTILIZER', 'SPRAY', 'COVERING', 'PACKING']);
+const materialRequiredActions = new Set([
+  'SETUP',
+  'IRRIGATION',
+  'FERTILIZER',
+  'SPRAY',
+  'PRUNING',
+  'COVERING',
+  'PACKING',
+]);
 const materialAllowedActions = new Set([
   'SETUP',
   'IRRIGATION',
@@ -32,11 +40,10 @@ const materialAllowedActions = new Set([
   'PACKING',
   'CLEARING',
 ]);
-const notesOrMaterialActions = new Set(['SETUP', 'PRUNING', 'CLEARING']);
 const waterUnits = new Set(['litre', 'ml']);
 const inventoryCategoriesByAction = {
   SETUP: ['SETUP', 'FIELD_SUPPLY', 'OTHER'],
-  IRRIGATION: ['IRRIGATION', 'FIELD_SUPPLY', 'OTHER'],
+  IRRIGATION: ['IRRIGATION'],
   FERTILIZER: ['FERTILIZER', 'FERTILIZER_PESTICIDE', 'OTHER'],
   SPRAY: ['SPRAY', 'FERTILIZER_PESTICIDE', 'OTHER'],
   PRUNING: ['PRUNING', 'FIELD_SUPPLY', 'OTHER'],
@@ -96,14 +103,7 @@ function validateInput(input) {
     throw fail('Water unit must be litre or ml.');
   }
   const durationMinutes = optionalQuantity(input.durationMinutes, 'Irrigation duration');
-  if (actionCode === 'IRRIGATION' && waterQuantity === null && durationMinutes === null) {
-    throw fail('Enter the irrigation water quantity or duration.');
-  }
-
   const notes = optionalText(input.notes, 'Work details', 2000);
-  if (notesOrMaterialActions.has(actionCode) && notes === null && itemId === null) {
-    throw fail('Enter work details or record a Godown material used.');
-  }
 
   const plantationId = input.plantationId == null
     ? null
@@ -113,8 +113,8 @@ function validateInput(input) {
   const totalBoxes = input.totalBoxes == null ? null : Number(input.totalBoxes);
   const weightKg = optionalQuantity(input.weightKg, 'Harvest weight');
   if (actionCode === 'HARVESTING') {
-    if (!cropName || !gradeName) {
-      throw fail('Enter the crop name and harvest grade.');
+    if (plantationId === null || !gradeName) {
+      throw fail('Select a planted crop and enter a harvest grade.');
     }
     if (!Number.isSafeInteger(totalBoxes) || totalBoxes < 1 || totalBoxes > 2147483647) {
       throw fail('Harvest boxes must be a positive whole number.');

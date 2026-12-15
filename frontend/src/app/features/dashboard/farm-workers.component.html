@@ -1,4 +1,4 @@
-<section class="workers-panel">
+<ng-container>
   @if (loading()) {
     <div class="workers-loading" role="status">Loading workers…</div>
   } @else {
@@ -15,6 +15,16 @@
         <span>Pending Due</span>
         <strong>{{ formatMoney(pendingDue()) }}</strong>
       </article>
+      @if (section() === 'register' && workers().length) {
+        <article class="worker-kpi">
+          <span>Total Days</span>
+          <strong>{{ monthlyTotalDays() | number:'1.0-1' }} Days worked</strong>
+        </article>
+        <article class="worker-kpi">
+          <span>Total Payout</span>
+          <strong>{{ formatMoney(monthlyTotalPayout()) }}</strong>
+        </article>
+      }
     </div>
 
     <nav class="worker-section-tabs segmented-tabs" aria-label="Workers sections">
@@ -184,37 +194,56 @@
         </div>
 
         @if (workers().length) {
-          <div class="monthly-register-kpis">
-            <article class="worker-kpi">
-              <span>Total Days</span>
-              <strong>{{ monthlyTotalDays() | number:'1.0-1' }} Days worked</strong>
-            </article>
-            <article class="worker-kpi">
-              <span>Total Payout</span>
-              <strong>{{ formatMoney(monthlyTotalPayout()) }}</strong>
-            </article>
-          </div>
-
-          <div class="monthly-worker-list workers-list">
-            @for (summary of monthlyWorkerSummaries(); track summary.worker.id) {
-              <article class="monthly-worker-card">
-                <div class="monthly-worker-heading">
-                  <div>
-                    <strong>{{ summary.worker.name | smartTitleCase }}</strong>
-                    <small>{{ summary.worker.roleTag || 'Farm Worker' }}{{ summary.worker.mobile ? ' · Phone: ' + summary.worker.mobile : '' }}</small>
-                  </div>
-                  <span class="monthly-payment-status" [class.paid]="summary.status === 'Paid'">{{ summary.status }}</span>
-                </div>
-                <div class="monthly-worker-total">
-                  <strong>{{ summary.daysWorked | number:'1.0-1' }} Days worked</strong>
-                  <strong>Total: {{ formatMoney(summary.payout) }}</strong>
-                </div>
-                <div class="monthly-worker-footer">
-                  <span>Daily wage: {{ formatMoney(summary.worker.dailyWage) }}</span>
-                  <span>{{ registerMonthSummary(summary.worker.id) }}</span>
-                </div>
-              </article>
-            }
+          <div class="monthly-worker-table-scroll workers-list" role="region" aria-label="Monthly worker summary" tabindex="0">
+            <table class="monthly-worker-table">
+              <thead>
+                <tr>
+                  <th scope="col">S.No</th>
+                  <th
+                    scope="col"
+                    [attr.aria-sort]="monthlyNameSortDirection() === 'asc' ? 'ascending' : 'descending'"
+                  >
+                    <button
+                      class="monthly-sort-button"
+                      type="button"
+                      [attr.aria-label]="'Sort by name ' + (monthlyNameSortDirection() === 'asc' ? 'descending' : 'ascending')"
+                      (click)="toggleMonthlyNameSort()"
+                    >
+                      Name
+                      <span aria-hidden="true">{{ monthlyNameSortDirection() === 'asc' ? '↑' : '↓' }}</span>
+                    </button>
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Days worked</th>
+                  <th scope="col">Total payout</th>
+                  <th scope="col">Daily wage</th>
+                  <th scope="col">P/H/A</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (summary of sortedMonthlyWorkerSummaries(); track summary.worker.id) {
+                  @let attendanceCounts = registerMonthBreakdown(summary.worker.id);
+                  <tr>
+                    <td class="monthly-table-number">{{ $index + 1 }}</td>
+                    <td class="monthly-table-name">
+                      <strong>{{ summary.worker.name | smartTitleCase }}</strong>
+                      <small>{{ summary.worker.roleTag || 'Farm Worker' }}{{ summary.worker.mobile ? ' · Phone: ' + summary.worker.mobile : '' }}</small>
+                    </td>
+                    <td><span class="monthly-payment-status" [class.paid]="summary.status === 'Paid'">{{ summary.status }}</span></td>
+                    <td>{{ summary.daysWorked | number:'1.0-1' }}</td>
+                    <td>{{ formatMoney(summary.payout) }}</td>
+                    <td>{{ formatMoney(summary.worker.dailyWage) }}</td>
+                    <td>
+                      <span class="monthly-attendance-summary" [attr.aria-label]="registerMonthSummary(summary.worker.id)">
+                        <span class="attendance-summary-count attendance-summary-present">{{ attendanceCounts.present }}P</span>
+                        <span class="attendance-summary-count attendance-summary-half-day">{{ attendanceCounts.halfDay }}H</span>
+                        <span class="attendance-summary-count attendance-summary-absent">{{ attendanceCounts.absent }}A</span>
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
 
           @if (!readOnly && selectedMonth() === todayDate.slice(0, 7) && monthlyPaymentCount()) {
@@ -228,16 +257,21 @@
             </button>
           }
 
-          <button class="workers-secondary-button register-grid-toggle" type="button" (click)="openRegisterGrid()">
-            Edit Daily Attendance Register
-          </button>
-
         } @else {
           <div class="worker-empty">
             <strong>No workers added</strong>
             <span>Add workers from the Workers tab to view the monthly attendance register.</span>
           </div>
         }
+
+        <button
+          class="workers-secondary-button register-grid-toggle"
+          type="button"
+          [disabled]="monthAttendanceLoading()"
+          (click)="openRegisterGrid()"
+        >
+          View Daily Attendance Register
+        </button>
 
         @if (!readOnly && monthlyPaymentConfirmOpen()) {
           <div class="worker-modal-backdrop" (click)="monthlyPaymentConfirmOpen.set(false)">
@@ -271,7 +305,21 @@
                 <div class="attendance-register-sheet-title-row">
                   <div class="attendance-register-heading-group">
                     <h2 id="attendance-register-title">Daily Attendance</h2>
-                    <span class="attendance-register-month">{{ attendanceMonthLabel() }}</span>
+                    <div class="register-month-switcher">
+                      <button
+                        type="button"
+                        aria-label="Previous month"
+                        [disabled]="monthAttendanceLoading()"
+                        (click)="changeAttendanceMonth(-1)"
+                      >‹</button>
+                      <strong class="attendance-register-month">{{ attendanceMonthLabel() }}</strong>
+                      <button
+                        type="button"
+                        aria-label="Next month"
+                        [disabled]="nextAttendanceMonthDisabled()"
+                        (click)="changeAttendanceMonth(1)"
+                      >›</button>
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -279,13 +327,6 @@
                     aria-label="Close attendance register"
                     (click)="registerGridOpen.set(false)"
                   >×</button>
-                </div>
-                <div class="attendance-register-sheet-meta-row">
-                  <div class="attendance-register-legend" aria-label="Attendance legend">
-                    <span><b class="legend-present">P</b> Present</span>
-                    <span><b class="legend-half-day">H</b> Half Day</span>
-                    <span><b class="legend-absent">A</b> Absent</span>
-                  </div>
                 </div>
               </div>
 
@@ -316,7 +357,6 @@
                       <tr>
                         <th class="register-worker-sticky register-worker-cell" scope="row">
                           <strong>{{ worker.name | smartTitleCase }}</strong>
-                          <small>{{ registerMonthSummary(worker.id) }}</small>
                         </th>
                         @for (day of registerDays(); track day.date) {
                           <td
@@ -329,9 +369,8 @@
                               [class.status-present]="registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT'"
                               [class.status-half-day]="registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY'"
                               [class.status-absent]="registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT'"
-                              [disabled]="readOnly || monthAttendanceLoading() || isRegisterDateFuture(day.date) || attendanceSavingIds().has(worker.id)"
+                              disabled
                               [attr.aria-label]="worker.name + ', ' + day.name + ' ' + day.number + ', ' + (registerAttendanceFor(worker.id, day.date)?.status ?? 'unmarked')"
-                              (click)="cycleRegisterAttendance(worker, day.date)"
                             >{{ registerAttendanceFor(worker.id, day.date)?.status === 'PRESENT' ? 'P' : registerAttendanceFor(worker.id, day.date)?.status === 'HALF_DAY' ? 'H' : registerAttendanceFor(worker.id, day.date)?.status === 'ABSENT' ? 'A' : '–' }}</button>
                           </td>
                         }
@@ -448,7 +487,7 @@
       </section>
     }
   }
-</section>
+</ng-container>
 
 @if (!readOnly && workerFormOpen()) {
   <div class="worker-modal-backdrop" (click)="closeWorkerForm()">
@@ -480,7 +519,7 @@
           <input formControlName="mobile" type="tel" inputmode="tel" autocomplete="off" />
         </label>
         <div class="worker-role-field">
-          <span>Work Type (Optional)</span>
+          <span>Work Type</span>
           <div
             class="worker-role-dropdown"
             [class.is-open]="workerRoleDropdownOpen()"
@@ -514,13 +553,6 @@
                 [style.width.px]="workerRoleDropdownPosition()?.width"
                 [style.max-height.px]="workerRoleDropdownPosition()?.maxHeight"
               >
-                <button
-                  type="button"
-                  class="worker-role-option"
-                  [class.selected]="!workerForm.controls.roleTag.value"
-                  [attr.aria-current]="!workerForm.controls.roleTag.value ? 'true' : null"
-                  (click)="selectWorkerRoleTag('')"
-                >Not specified</button>
                 @for (roleTag of workerRoleTagOptions; track roleTag) {
                   <button
                     type="button"

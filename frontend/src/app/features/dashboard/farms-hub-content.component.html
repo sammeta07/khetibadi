@@ -5,14 +5,13 @@
     @if (farmsForSelectedTab.length) {
       <div class="farm-grid">
         @for (farm of farmsForSelectedTab; track farm.id) {
-          <div
-            class="farm-parent-card"
+          <fieldset
+            class="kb-section-fieldset farm-details-fieldset"
             role="link"
             tabindex="0"
             (click)="openFarm(farm)"
             (keydown.enter)="openFarm(farm)"
           >
-            <fieldset class="kb-section-fieldset farm-details-fieldset">
               <legend class="farm-details-legend">
                 <span>{{ farm.farm_name | smartTitleCase }}</span>
                 @if (farm.location) {
@@ -156,7 +155,6 @@
                 </button>
               }
             </fieldset>
-
             @if (chunkActionsDialogFarmId() === farm.id) {
               <div
                 class="farm-actions-sheet-backdrop"
@@ -230,7 +228,6 @@
                 </section>
               </div>
             }
-          </div>
         }
       </div>
     } @else {

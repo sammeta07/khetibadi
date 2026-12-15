@@ -97,18 +97,6 @@ export interface UpdateDispatchBuyerInput {
   contactMobile: string | null;
 }
 
-export interface CreateHarvestBatchInput {
-  farmId: string;
-  chunkId: string;
-  plantationId: string;
-  cropName: string;
-  gradeName: string;
-  harvestDate: string;
-  totalBoxes: number;
-  totalWeightKg: number;
-  notes: string | null;
-}
-
 export interface CreateExportDispatchInput {
   farmId: string;
   buyerId: string;
@@ -206,17 +194,15 @@ export class ExportDispatchService {
     return result.updateDispatchBuyer;
   }
 
-  async createHarvestBatch(input: CreateHarvestBatchInput): Promise<HarvestBatch> {
-    const result = await this.graphql.request<{ createHarvestBatch: HarvestBatch }>(`
-      mutation($input: CreateHarvestBatchInput!) {
-        createHarvestBatch(input: $input) {
-          id farm_id chunk_id plantation_id crop_name grade_name harvest_date
-          total_boxes remaining_boxes total_weight_kg remaining_weight_kg
-          notes created_by created_at chunk_code plantation_name
-        }
+  async deleteDispatchBuyer(id: string): Promise<void> {
+    const result = await this.graphql.request<{ deleteDispatchBuyer: boolean }>(`
+      mutation($id: ID!) {
+        deleteDispatchBuyer(id: $id)
       }
-    `, { input });
-    return result.createHarvestBatch;
+    `, { id });
+    if (!result.deleteDispatchBuyer) {
+      throw new Error('Buyer could not be deleted.');
+    }
   }
 
   async createExportDispatch(input: CreateExportDispatchInput): Promise<ExportDispatch> {

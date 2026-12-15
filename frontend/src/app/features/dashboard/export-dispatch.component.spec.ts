@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { ChunkPlantation } from './farm-workspace.service';
 import {
   DispatchBuyer,
   ExportDispatch,
@@ -28,19 +27,6 @@ describe('ExportDispatchComponent', () => {
     created_at: '2026-12-07T10:00:00Z',
     chunk_code: 'C1',
     plantation_name: 'Jaam',
-  };
-  const plantation: ChunkPlantation = {
-    id: '21',
-    chunk_id: '11',
-    farm_id: '1',
-    plant_name: 'Jaam',
-    plant_category: 'TREE',
-    plant_count: 12,
-    expected_yield_type: 'FRUIT',
-    expected_yield_qty: 100,
-    expected_yield_unit: 'box',
-    planted_date: null,
-    created_by: '2',
   };
   const savedBuyers: DispatchBuyer[] = [
     {
@@ -77,7 +63,7 @@ describe('ExportDispatchComponent', () => {
     }],
   }];
 
-  it('keeps packing and dispatch actions separate and submits packed stock', async () => {
+  it('shows harvested stock for dispatch without manual stock entry', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
       getGroupedAvailableStock: vi.fn().mockResolvedValue([
@@ -88,7 +74,6 @@ describe('ExportDispatchComponent', () => {
       getDispatchBuyers: vi.fn().mockResolvedValue([]),
       createDispatchBuyer: vi.fn(),
       updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn().mockResolvedValue(batch),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn(),
     };
@@ -104,11 +89,6 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
-    fixture.componentRef.setInput('chunks', [
-      { id: '11', farm_id: '1', plot_code: 'C1', is_active: true, isDisabled: false },
-      { id: '12', farm_id: '1', plot_code: 'C2', is_active: true, isDisabled: true },
-    ]);
-    fixture.componentRef.setInput('plantations', [plantation]);
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
@@ -153,13 +133,23 @@ describe('ExportDispatchComponent', () => {
     expect(stockGroup.textContent).toContain('15 Boxes');
     expect(stockGroup.querySelector('.chunk-breakdown')).toBeNull();
     expect(stockGroup.querySelector('.stock-group-chevron')).not.toBeNull();
-    component['toggleStockGroup'](component['stockGroups']()[0].key);
+    component['toggleStockCrop'](component['stockGroups']()[0].key);
     fixture.detectChanges();
     expect(stockGroup.textContent).toContain('2026-12-07');
     expect(stockGroup.textContent).toContain('15 / 15 Boxes');
+    expect(stockGroup.querySelector('.crop-grades-list')?.classList.contains('is-expanded')).toBe(true);
+    expect(stockGroup.querySelector('.stock-grade-card')?.textContent).toContain('Boxes available');
+    (stockGroup.querySelector('.stock-grade-dispatch') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component['dispatchModalOpen']()).toBe(true);
+    expect(component['dispatchItems'].at(0).controls.stockGroupKey.value).toBe(
+      component['groupKeyForItem'](groupedStock[0]),
+    );
+    component['closeDispatchModal']();
+    fixture.detectChanges();
     component['batches'].set([
       { ...batch, id: '52', crop_name: 'Sitafal', grade_name: 'Grade B' },
-      { ...batch, id: '53', crop_name: 'Jaam', grade_name: 'Grade B' },
+      { ...batch, id: '53', crop_name: ' jaam  ', grade_name: 'Grade B' },
       { ...batch, id: '54', crop_name: 'Dragon', grade_name: 'Grade A' },
       { ...batch, id: '55', crop_name: 'Jaam', grade_name: 'Grade A' },
       {
@@ -171,58 +161,29 @@ describe('ExportDispatchComponent', () => {
       },
       { ...batch, id: '57', grade_name: 'Grade D' },
     ]);
-    expect(component['stockGroups']().map((group) => `${group.cropName} • ${group.gradeName}`)).toEqual([
-      'Dragon • Grade A',
-      'Jaam • Grade A',
-      'Jaam • Grade B',
-      'Sitafal • Grade B',
+    expect(component['stockGroups']().map((group) => group.cropName.toLowerCase())).toEqual([
+      'dragon',
+      'jaam',
+      'sitafal',
     ]);
+    const jaamGroup = component['stockGroups']().find((group) => group.key === 'jaam');
+    expect(jaamGroup?.totalRemainingBoxes).toBe(30);
+    expect(jaamGroup?.totalRemainingWeightKg).toBe(300);
+    expect(jaamGroup?.grades.map((grade) => grade.gradeName)).toEqual(['Grade A', 'Grade B']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.stock-group-card')).toHaveLength(3);
+    const jaamCard = [...fixture.nativeElement.querySelectorAll('.stock-group-card') as NodeListOf<HTMLElement>]
+      .find((card) => card.textContent?.includes('30 Boxes'));
+    expect(jaamCard?.querySelectorAll('.stock-grade-badge')).toHaveLength(2);
+    expect(jaamCard?.querySelectorAll('.stock-grade-card')).toHaveLength(2);
     component['batches'].set([batch]);
-    const primaryAction = fixture.nativeElement.querySelector('.exports-toolbar .primary-action') as HTMLButtonElement;
-    expect(primaryAction.textContent.trim()).toBe('+ Add Stock');
-    expect(primaryAction.disabled).toBe(false);
-    primaryAction.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#stock-dialog-title').textContent.trim()).toBe('Add Stock');
-    expect(fixture.nativeElement.textContent).toContain('Save Stock');
-    expect(fixture.nativeElement.querySelector('[formControlName="gradeName"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.grade-chips button.active').textContent.trim()).toBe('Grade A');
-    expect(fixture.nativeElement.querySelectorAll('.grade-chips button')).toHaveLength(3);
-    expect(fixture.nativeElement.textContent).not.toContain('Save & Dispatch');
-    expect(fixture.nativeElement.textContent).toContain('Grade C');
-    expect(fixture.nativeElement.textContent).not.toContain('Grade D');
-    expect(fixture.nativeElement.textContent).not.toContain('Type 1');
-    expect(fixture.nativeElement.textContent).not.toContain('Type 2');
-
-    (fixture.nativeElement.querySelector('.grade-chips button:nth-child(2)') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(component['stockForm'].controls.gradeName.value).toBe('Grade B');
-    (fixture.nativeElement.querySelector('.grade-chips button:nth-child(1)') as HTMLButtonElement).click();
-
-    component['stockForm'].setValue({
-      harvestDate: '2026-12-07',
-      chunkId: '11',
-      plantationId: '21',
-      gradeName: 'Grade A',
-      totalBoxes: 15,
-      totalWeightKg: 150,
-      notes: '',
-    });
-    await component['saveStock']();
-
-    expect(exportService.createHarvestBatch).toHaveBeenCalledWith({
-      farmId: '1',
-      chunkId: '11',
-      plantationId: '21',
-      cropName: 'Jaam',
-      gradeName: 'Grade A',
-      harvestDate: '2026-12-07',
-      totalBoxes: 15,
-      totalWeightKg: 150,
-      notes: null,
-    });
-    expect(fixture.nativeElement.querySelector('.exports-success')).toBeNull();
-    expect(notifications.success).toHaveBeenCalledWith('Packed stock saved.');
+    expect(fixture.nativeElement.querySelector('.exports-toolbar .primary-action')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#stock-dialog-title')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Add Stock');
+    expect(fixture.nativeElement.querySelector('.stock-group-card')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Jaam');
+    expect(fixture.nativeElement.textContent).toContain('15 Boxes');
 
     fixture.nativeElement.querySelectorAll('.exports-subtabs button')[1].click();
     fixture.detectChanges();
@@ -238,7 +199,6 @@ describe('ExportDispatchComponent', () => {
       getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
       createDispatchBuyer: vi.fn(),
       updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn(),
       createExportDispatch: vi.fn().mockResolvedValue({ id: '61' }),
       updateDispatchPayment: vi.fn(),
     };
@@ -253,10 +213,6 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
-    fixture.componentRef.setInput('chunks', [
-      { id: '11', farm_id: '1', plot_code: 'C1', is_active: true, isDisabled: false },
-    ]);
-    fixture.componentRef.setInput('plantations', [plantation]);
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
@@ -328,28 +284,12 @@ describe('ExportDispatchComponent', () => {
     });
   });
 
-  it('creates a buyer from dispatch and preserves progress while selecting it', async () => {
-    const newBuyer: DispatchBuyer = {
-      id: '00000000-0000-4000-8000-000000000092',
-      farm_id: '1',
-      company_name: 'Green Produce',
-      location: 'Nashik',
-      contact_person: 'Anita Rao',
-      contact_mobile: null,
-      created_at: '2026-12-07T13:00:00Z',
-      updated_at: '2026-12-07T13:00:00Z',
-    };
-    const getDispatchBuyers = vi.fn()
-      .mockResolvedValueOnce(savedBuyers)
-      .mockResolvedValueOnce([newBuyer, ...savedBuyers]);
+  it('selects a saved buyer from dispatch and preserves the dispatch date', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
       getGroupedAvailableStock: vi.fn().mockResolvedValue([]),
       getExportDispatches: vi.fn().mockResolvedValue([]),
-      getDispatchBuyers,
-      createDispatchBuyer: vi.fn().mockResolvedValue(newBuyer),
-      updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn(),
+      getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn(),
     };
@@ -364,10 +304,6 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
-    fixture.componentRef.setInput('chunks', [
-      { id: '11', farm_id: '1', plot_code: 'C1', is_active: true, isDisabled: false },
-    ]);
-    fixture.componentRef.setInput('plantations', [plantation]);
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
@@ -377,32 +313,17 @@ describe('ExportDispatchComponent', () => {
     fixture.detectChanges();
 
     component['dispatchForm'].patchValue({ dispatchDate: '2026-12-06' });
-    (fixture.nativeElement.querySelector('.buyer-select-label button') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('.buyer-select-trigger') as HTMLButtonElement).click();
     fixture.detectChanges();
-    component['buyerForm'].setValue({
-      companyName: 'Green Produce',
-      contactPerson: 'Anita Rao',
-      location: 'Nashik',
-      contactMobile: '',
-    });
-    await component['saveCompany']();
+    const companyOption = [...fixture.nativeElement.querySelectorAll('.buyer-select-option') as NodeListOf<HTMLButtonElement>]
+      .find((option) => option.textContent?.includes(savedBuyers[0].company_name));
+    companyOption?.click();
     fixture.detectChanges();
 
-    expect(exportService.createDispatchBuyer).toHaveBeenCalledWith({
-      farmId: '1',
-      companyName: 'Green Produce',
-      contactPerson: 'Anita Rao',
-      location: 'Nashik',
-      contactMobile: null,
-    });
     expect(component['dispatchModalOpen']()).toBe(true);
-    expect(component['addCompanyModalOpen']()).toBe(true);
-    expect(fixture.nativeElement.querySelector('#buyer-dialog-title').textContent.trim()).toBe('Companies');
     expect(component['dispatchForm'].controls.dispatchDate.value).toBe('2026-12-06');
-    expect(component['dispatchForm'].controls.buyerId.value).toBe(newBuyer.id);
-    expect(fixture.nativeElement.querySelector('#dispatch-buyer-id').value).toBe(newBuyer.id);
-    expect(fixture.nativeElement.textContent).toContain('Anita Rao');
-    expect(fixture.nativeElement.querySelector('#dispatch-company-name')).toBeNull();
+    expect(component['dispatchForm'].controls.buyerId.value).toBe(savedBuyers[0].id);
+    expect(fixture.nativeElement.textContent).toContain(savedBuyers[0].contact_person);
   });
 
   it('caps additional payment at the due amount and submits the cumulative received total', async () => {
@@ -433,7 +354,6 @@ describe('ExportDispatchComponent', () => {
       getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
       createDispatchBuyer: vi.fn(),
       updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn(),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn().mockResolvedValue(updatedDispatch),
     };
@@ -448,8 +368,6 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
-    fixture.componentRef.setInput('chunks', []);
-    fixture.componentRef.setInput('plantations', []);
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
@@ -488,26 +406,12 @@ describe('ExportDispatchComponent', () => {
     expect(exportService.updateDispatchPayment).toHaveBeenCalledWith(dispatch.id, 520, 'PARTIAL');
   });
 
-  it('edits a saved company from the manager and refreshes the directory', async () => {
-    const updatedBuyer: DispatchBuyer = {
-      ...savedBuyers[0],
-      company_name: 'Other Produce West',
-      contact_person: 'Mira Shah',
-      location: 'Nashik',
-      contact_mobile: '9000000099',
-      updated_at: '2026-12-07T14:00:00Z',
-    };
-    const getDispatchBuyers = vi.fn()
-      .mockResolvedValueOnce(savedBuyers)
-      .mockResolvedValueOnce([updatedBuyer, savedBuyers[1]]);
+  it('uses custom saved-company and payment-status dropdowns in dispatch', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
       getGroupedAvailableStock: vi.fn().mockResolvedValue(groupedStock),
       getExportDispatches: vi.fn().mockResolvedValue([]),
-      getDispatchBuyers,
-      createDispatchBuyer: vi.fn(),
-      updateDispatchBuyer: vi.fn().mockResolvedValue(updatedBuyer),
-      createHarvestBatch: vi.fn(),
+      getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn(),
     };
@@ -522,42 +426,40 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
-    fixture.componentRef.setInput('chunks', []);
-    fixture.componentRef.setInput('plantations', []);
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
 
     const component = fixture.componentInstance;
-    component['openAddCompanyModal']();
-    component['editCompany'](savedBuyers[0]);
-    component['buyerForm'].patchValue({
-      companyName: 'Other Produce West',
-      location: 'Nashik',
-      contactMobile: '9000000099',
-    });
-    expect(component['editingBuyerId']()).toBe(savedBuyers[0].id);
-    component['cancelCompanyEdit']();
-    expect(component['editingBuyerId']()).toBeNull();
-    expect(component['buyerForm'].controls.companyName.value).toBe('');
-    component['editCompany'](savedBuyers[0]);
-    component['buyerForm'].patchValue({
-      companyName: 'Other Produce West',
-      location: 'Nashik',
-      contactMobile: '9000000099',
-    });
-    await component['saveCompany']();
+    component['openDispatchModal']();
     fixture.detectChanges();
 
-    expect(exportService.updateDispatchBuyer).toHaveBeenCalledWith(savedBuyers[0].id, {
-      companyName: 'Other Produce West',
-      contactPerson: 'Mira Shah',
-      location: 'Nashik',
-      contactMobile: '9000000099',
-    });
-    expect(component['buyers']()[0]).toEqual(updatedBuyer);
-    expect(component['addCompanyModalOpen']()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Other Produce West');
+    expect(fixture.nativeElement.textContent).not.toContain('Add / Edit Company');
+    expect(fixture.nativeElement.querySelector('.buyer-edit-action')).toBeNull();
+    fixture.nativeElement.querySelector('.buyer-select-trigger').click();
+    fixture.detectChanges();
+    const companyOption = [...fixture.nativeElement.querySelectorAll('.buyer-select-option') as NodeListOf<HTMLButtonElement>]
+      .find((option) => option.textContent?.includes(savedBuyers[0].company_name));
+    expect(companyOption).toBeTruthy();
+    companyOption?.click();
+    fixture.detectChanges();
+    expect(component['dispatchForm'].controls.buyerId.value).toBe(savedBuyers[0].id);
+
+    component['dispatchItems'].at(0).patchValue({ boxesSold: 1, weightKg: 10, ratePerKg: 20 });
+    fixture.detectChanges();
+    const statusTrigger = fixture.nativeElement.querySelector('.status-select-trigger') as HTMLButtonElement;
+    expect(statusTrigger.textContent).toContain('Pending');
+    statusTrigger.click();
+    fixture.detectChanges();
+    const paidOption = [...fixture.nativeElement.querySelectorAll('.status-select-option') as NodeListOf<HTMLButtonElement>]
+      .find((option) => option.textContent?.trim() === 'Paid');
+    expect(paidOption).toBeTruthy();
+    paidOption?.click();
+    fixture.detectChanges();
+
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PAID');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBe(200);
+    expect(statusTrigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('groups dispatches by normalized buyer name while preserving individual records', async () => {
@@ -568,7 +470,6 @@ describe('ExportDispatchComponent', () => {
       getDispatchBuyers: vi.fn().mockResolvedValue([]),
       createDispatchBuyer: vi.fn(),
       updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn(),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn(),
     };
@@ -680,7 +581,6 @@ describe('ExportDispatchComponent', () => {
       getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
       createDispatchBuyer: vi.fn(),
       updateDispatchBuyer: vi.fn(),
-      createHarvestBatch: vi.fn(),
       createExportDispatch: vi.fn(),
       updateDispatchPayment: vi.fn(),
     };
@@ -726,16 +626,10 @@ describe('ExportDispatchComponent', () => {
     expect(fixture.nativeElement.querySelector('.payment-open')).toBeNull();
 
     component['startPaymentEdit'](dispatch);
-    await component['saveStock']();
     await component['saveDispatch']();
     await component['savePayment'](dispatch);
-    component['openAddCompanyModal']();
-
     expect(component['paymentEditId']()).toBeNull();
-    expect(component['stockModalOpen']()).toBe(false);
     expect(component['dispatchModalOpen']()).toBe(false);
-    expect(component['addCompanyModalOpen']()).toBe(false);
-    expect(exportService.createHarvestBatch).not.toHaveBeenCalled();
     expect(exportService.createExportDispatch).not.toHaveBeenCalled();
     expect(exportService.updateDispatchPayment).not.toHaveBeenCalled();
   });

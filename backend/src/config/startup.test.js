@@ -35,6 +35,7 @@ test('initializeDatabase creates the base schema before compatibility and index 
     'export_dispatch_items',
     'godown_items',
     'godown_purchases',
+    'godown_suppliers',
     'godown_purchase_items',
     'godown_stock_movements',
   ]) {
@@ -71,6 +72,7 @@ test('initializeDatabase creates the base schema before compatibility and index 
     'export_dispatch_items_batch_idx',
     'godown_items_farm_category_idx',
     'godown_purchases_farm_date_idx',
+    'godown_suppliers_farm_updated_idx',
     'godown_purchase_items_purchase_idx',
     'godown_stock_movements_farm_item_date_idx',
   ]) {

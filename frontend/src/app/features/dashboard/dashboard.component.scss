@@ -23,19 +23,19 @@
   z-index: 20;
   flex: 0 0 auto;
   border-bottom: 1px solid #e2e8f0;
-  padding: 6px 10px;
+  padding: 10px 10px 8px;
   background: #f3f7f2;
 }
 
 .dashboard-header {
   flex: 0 0 auto;
-  min-height: 46px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .welcome-copy {
@@ -179,10 +179,10 @@
   align-content: start;
   flex: 1 1 0%;
   min-height: 0;
-  gap: 0;
+  gap: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px 10px 12px;
+  padding: 10px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -194,16 +194,16 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   gap: 10px;
-  padding-right: 2px;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  padding: 10px;
+  -webkit-overflow-scrolling: touch;
 }
 
-.farm-parent-card,
 .invitation-card {
   min-width: 0;
-}
-
-.invitation-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
   border: 1px solid #dce5dc;
   border-radius: 14px;
   padding: 12px 14px;
@@ -213,31 +213,6 @@
 
   &:hover {
     border-color: #aac3ae;
-  }
-}
-
-.farm-parent-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 10px;
-  height: auto;
-  min-height: unset;
-  align-self: start;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  padding: 10px;
-  background: #ffffff;
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
-  &:hover {
-    border-color: #aac3ae;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #2e7d32;
-    outline-offset: 2px;
   }
 }
 
@@ -252,6 +227,19 @@
 .farm-details-fieldset {
   display: grid;
   gap: 10px;
+  margin-bottom: 0;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: #aac3ae;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2e7d32;
+    outline-offset: 2px;
+  }
 }
 
 .farm-details-legend {
@@ -713,13 +701,6 @@
   }
 }
 
-.invitation-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-}
-
 .invitation-info {
   min-width: 0;
   display: grid;
@@ -773,7 +754,7 @@
 
 @media (min-width: 768px) {
   .dashboard-page {
-    padding-bottom: 16px;
+    padding-bottom: 0;
   }
 }
 

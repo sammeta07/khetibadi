@@ -34,7 +34,8 @@ function installClient(handler) {
 }
 
 test('exports schema is included in the executable GraphQL schema', () => {
-  assert.doesNotThrow(() => buildSchema(typeDefs));
+  const schema = buildSchema(typeDefs);
+  assert.ok(schema.getMutationType().getFields().deleteDispatchBuyer);
 });
 
 test('dispatchBuyers is farm-authorized and returns the saved directory in recency order', async () => {
@@ -255,6 +256,41 @@ test('updateDispatchBuyer reports farm-scoped unique conflicts clearly', async (
         ownerContext,
       ),
       /already exists for this farm/,
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test('deleteDispatchBuyer is farm-authorized and removes the saved buyer', async () => {
+  const mock = installClient(async (sql) => {
+    if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      return { rows: [] };
+    }
+    if (sql.includes('SELECT id, farm_id') && sql.includes('FROM dispatch_buyers')) {
+      return { rows: [{ id: buyerId, farm_id: farmId }] };
+    }
+    if (sql.includes('DELETE FROM dispatch_buyers')) {
+      return { rows: [{ id: buyerId }] };
+    }
+    throw new Error(`Unexpected query: ${sql}`);
+  });
+
+  try {
+    const deleted = await exportsResolvers.Mutation.deleteDispatchBuyer(
+      null,
+      { id: buyerId },
+      ownerContext,
+    );
+    assert.equal(deleted, true);
+    assert.ok(mock.calls.some((call) => call.sql.includes('DELETE FROM dispatch_buyers')));
+    await assert.rejects(
+      exportsResolvers.Mutation.deleteDispatchBuyer(
+        null,
+        { id: buyerId },
+        { ...ownerContext, ownedFarmIds: new Set(), supervisorFarmIds: new Set() },
+      ),
+      /permission/i,
     );
   } finally {
     mock.restore();

@@ -102,6 +102,105 @@ describe('FarmWorkersComponent', () => {
     expect(component.attendanceFor(worker.id)?.id).toBe('saved-attendance-id');
   });
 
+  it('sorts monthly worker summaries by name in both directions', async () => {
+    const { fixture } = await createComponent(() => Promise.resolve({
+      id: 'attendance-id',
+      farmId: '24',
+      workerId: worker.id,
+      date: '2026-12-15',
+      status: 'PRESENT',
+      wageEarned: worker.dailyWage,
+      note: null,
+    }));
+    const component = fixture.componentInstance;
+    component.workers.set([
+      { ...worker, id: 'worker-z', name: 'Zoe' },
+      { ...worker, id: 'worker-a', name: 'anna' },
+    ]);
+
+    expect(component.sortedMonthlyWorkerSummaries().map((summary) => summary.worker.name)).toEqual(['anna', 'Zoe']);
+
+    component.toggleMonthlyNameSort();
+
+    expect(component.sortedMonthlyWorkerSummaries().map((summary) => summary.worker.name)).toEqual(['Zoe', 'anna']);
+  });
+
+  it('defaults worker work type to General and omits the unspecified option', async () => {
+    const { fixture } = await createComponent(() => Promise.resolve({
+      id: 'attendance-id',
+      farmId: '24',
+      workerId: worker.id,
+      date: '2026-12-15',
+      status: 'PRESENT',
+      wageEarned: worker.dailyWage,
+      note: null,
+    }));
+    const component = fixture.componentInstance;
+
+    component.openNewWorkerForm();
+    expect(component.selectedWorkerRoleTagLabel()).toBe('General');
+
+    component.workerRoleDropdownOpen.set(true);
+    fixture.detectChanges();
+    const optionElements = fixture.nativeElement.querySelectorAll('.worker-role-option') as NodeListOf<HTMLButtonElement>;
+    const options = Array.from(optionElements, (option) => option.textContent?.trim() ?? '');
+    expect(options).toEqual(['General', 'Harvesting', 'Spraying', 'Plucking']);
+  });
+
+  it('always opens the current month in a view-only attendance register', async () => {
+    const { fixture, workersService } = await createComponent(() => Promise.resolve({
+      id: 'attendance-id',
+      farmId: '24',
+      workerId: worker.id,
+      date: '2026-12-15',
+      status: 'PRESENT',
+      wageEarned: worker.dailyWage,
+      note: null,
+    }));
+    const component = fixture.componentInstance;
+    const currentMonth = component.todayDate.slice(0, 7);
+    const [year, month] = currentMonth.split('-').map(Number);
+    const previousDate = new Date(Date.UTC(year, month - 2, 1));
+    const previousMonth = `${previousDate.getUTCFullYear()}-${String(previousDate.getUTCMonth() + 1).padStart(2, '0')}`;
+    workersService.getAttendanceMonth.mockImplementation((_farmId: string, selectedMonth: string) => Promise.resolve([{
+      id: `attendance-${selectedMonth}`,
+      workerId: worker.id,
+      date: `${selectedMonth}-01`,
+      status: 'PRESENT',
+      wageEarned: worker.dailyWage,
+    }]));
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    component.section.set('register');
+    component.selectedMonth.set(previousMonth);
+    fixture.detectChanges();
+
+    const viewButton = fixture.nativeElement.querySelector('.register-grid-toggle');
+    expect(viewButton.textContent).toContain('View Daily Attendance Register');
+
+    viewButton.click();
+    await vi.waitFor(() => expect(component.loadedAttendanceMonth()).toBe(currentMonth));
+    fixture.detectChanges();
+    expect(component.monthAttendance().map((row) => row.date)).toEqual([`${currentMonth}-01`]);
+    const dialog = fixture.nativeElement.querySelector('.attendance-register-sheet');
+    expect(dialog.querySelector('.attendance-register-legend')).toBeNull();
+    expect(dialog.querySelector('.register-worker-cell small')).toBeNull();
+    const attendanceCell = dialog.querySelector('.attendance-register-cell');
+    expect(attendanceCell.disabled).toBe(true);
+    attendanceCell.click();
+
+    await component.cycleRegisterAttendance(worker, `${currentMonth}-01`);
+    expect(workersService.markAttendance).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(component.monthAttendanceLoading()).toBe(false));
+    dialog.querySelector('[aria-label="Previous month"]').click();
+    await vi.waitFor(() => expect(component.loadedAttendanceMonth()).toBe(previousMonth));
+    await vi.waitFor(() => expect(component.monthAttendanceLoading()).toBe(false));
+    fixture.detectChanges();
+    expect(component.monthAttendance().map((row) => row.date)).toEqual([`${previousMonth}-01`]);
+    expect(workersService.getAttendanceMonth).toHaveBeenNthCalledWith(1, '24', currentMonth);
+    expect(workersService.getAttendanceMonth).toHaveBeenNthCalledWith(2, '24', previousMonth);
+  });
+
   it('uses the edited rate for marking attendance and recalculates wages optimistically', async () => {
     let saved!: WorkerAttendance;
     const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));

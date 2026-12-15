@@ -14,6 +14,7 @@ const units = new Set([
   'bag', 'tray', 'bottle', 'litre', 'ml', 'gram', 'pair', 'crate', 'box', 'Other',
 ]);
 const paymentStatuses = new Set(['PAID', 'PENDING']);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const categoryLabels = {
   FERTILIZER_PESTICIDE: 'Fertilizers & Pesticides',
   FIELD_SUPPLY: 'Field Supplies',
@@ -31,6 +32,17 @@ const moneyOrQuantity = (value, label, { allowZero = false } = {}) => {
     throw fail(`${label} must be ${allowZero ? 'non-negative' : 'greater than zero'} with at most two decimal places.`);
   }
   return number;
+};
+const optionalText = (value, label, maxLength) => {
+  if (value == null) return null;
+  if (typeof value !== 'string') throw fail(`${label} must be text.`);
+  return value.trim() === '' ? null : requiredText(value, label, maxLength);
+};
+const uuidId = (value, label) => {
+  if (typeof value !== 'string' || !uuidPattern.test(value)) {
+    throw fail(`${label} is invalid.`);
+  }
+  return value;
 };
 
 async function validateItem(client, input, { allowInactiveAction = false } = {}) {
@@ -91,6 +103,7 @@ async function loadGodownItem(client, farmId, itemId) {
 async function loadPurchase(client, farmId, purchaseId) {
   const result = await client.query(
     `SELECT id, farm_id AS "farmId", TO_CHAR(purchase_date, 'YYYY-MM-DD') AS "purchaseDate",
+            supplier_id AS "supplierId",
             supplier_name AS "supplierName", invoice_no AS "invoiceNo",
             payment_status AS "paymentStatus", total_amount::float8 AS "totalAmount",
             notes, created_by AS "createdBy", created_at AS "createdAt"
@@ -452,6 +465,21 @@ export const godownResolvers = {
       return purchases.filter(Boolean);
     },
 
+    godownSuppliers: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const result = await pool.query(
+        `SELECT id, farm_id AS "farmId", supplier_name AS "supplierName",
+                contact_person AS "contactPerson", contact_mobile AS "contactMobile",
+                location, created_at AS "createdAt", updated_at AS "updatedAt"
+         FROM godown_suppliers
+         WHERE farm_id = $1
+         ORDER BY LOWER(supplier_name), id`,
+        [id],
+      );
+      return result.rows;
+    },
+
     godownMovements: async (_, { farmId, itemId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
@@ -474,6 +502,73 @@ export const godownResolvers = {
   },
 
   Mutation: {
+    createGodownSupplier: async (_, { farmId, input }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const supplierName = requiredText(input.supplierName, 'Supplier name', 160);
+      const contactPerson = optionalText(input.contactPerson, 'Contact person', 120);
+      const contactMobile = optionalText(input.contactMobile, 'Mobile number', 30);
+      const location = optionalText(input.location, 'Location', 160);
+      const result = await pool.query(
+        `INSERT INTO godown_suppliers
+           (farm_id, supplier_name, contact_person, contact_mobile, location)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (farm_id, (LOWER(BTRIM(supplier_name)))) DO UPDATE
+           SET contact_person = EXCLUDED.contact_person,
+               contact_mobile = EXCLUDED.contact_mobile,
+               location = EXCLUDED.location,
+               updated_at = NOW()
+         RETURNING id, farm_id AS "farmId", supplier_name AS "supplierName",
+                   contact_person AS "contactPerson", contact_mobile AS "contactMobile",
+                   location, created_at AS "createdAt", updated_at AS "updatedAt"`,
+        [id, supplierName, contactPerson, contactMobile, location],
+      );
+      return result.rows[0];
+    },
+
+    updateGodownSupplier: async (_, { farmId, supplierId, input }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const selectedSupplierId = uuidId(supplierId, 'Supplier ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const supplierName = requiredText(input.supplierName, 'Supplier name', 160);
+      const contactPerson = optionalText(input.contactPerson, 'Contact person', 120);
+      const contactMobile = optionalText(input.contactMobile, 'Mobile number', 30);
+      const location = optionalText(input.location, 'Location', 160);
+      try {
+        const result = await pool.query(
+          `UPDATE godown_suppliers
+           SET supplier_name = $3, contact_person = $4, contact_mobile = $5,
+               location = $6, updated_at = NOW()
+           WHERE farm_id = $1 AND id = $2
+           RETURNING id, farm_id AS "farmId", supplier_name AS "supplierName",
+                     contact_person AS "contactPerson", contact_mobile AS "contactMobile",
+                     location, created_at AS "createdAt", updated_at AS "updatedAt"`,
+          [id, selectedSupplierId, supplierName, contactPerson, contactMobile, location],
+        );
+        if (!result.rows[0]) throw fail('Supplier was not found for this farm.', 'NOT_FOUND');
+        return result.rows[0];
+      } catch (error) {
+        if (error?.code === '23505') {
+          throw fail('A supplier with this name already exists for this farm.');
+        }
+        throw error;
+      }
+    },
+
+    deleteGodownSupplier: async (_, { farmId, supplierId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      const selectedSupplierId = uuidId(supplierId, 'Supplier ID');
+      requireFarmSupervisorOrOwner(context, id);
+      const result = await pool.query(
+        `DELETE FROM godown_suppliers
+         WHERE farm_id = $1 AND id = $2
+         RETURNING id`,
+        [id, selectedSupplierId],
+      );
+      if (!result.rows[0]) throw fail('Supplier was not found for this farm.', 'NOT_FOUND');
+      return true;
+    },
+
     toggleCatalogItem: async (_, { farmId, catalogItemId, checked }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);
@@ -829,7 +924,7 @@ export const godownResolvers = {
       const farmId = positiveId(input.farmId, 'Farm ID');
       const user = requireFarmSupervisorOrOwner(context, farmId);
       if (!isValidDate(input.purchaseDate)) throw fail('Enter a valid purchase date.');
-      const supplierName = requiredText(input.supplierName, 'Supplier name', 160);
+      const selectedSupplierId = uuidId(input.supplierId, 'Supplier ID');
       const invoiceNo = input.invoiceNo == null || input.invoiceNo.trim() === ''
         ? null
         : requiredText(input.invoiceNo, 'Invoice number', 100);
@@ -850,6 +945,17 @@ export const godownResolvers = {
       }
 
       const purchaseId = await withTransaction(async (client) => {
+        const supplierResult = await client.query(
+          `SELECT supplier_name AS "supplierName"
+           FROM godown_suppliers
+           WHERE id = $1 AND farm_id = $2
+           FOR KEY SHARE`,
+          [selectedSupplierId, farmId],
+        );
+        if (!supplierResult.rows[0]) {
+          throw fail('Selected supplier does not belong to this farm.', 'NOT_FOUND');
+        }
+        const supplierName = supplierResult.rows[0].supplierName;
         const itemIds = lines.map((line) => line.itemId);
         const itemResult = await client.query(
           `SELECT id FROM godown_items
@@ -866,9 +972,12 @@ export const godownResolvers = {
         }
         const inserted = await client.query(
           `INSERT INTO godown_purchases
-             (farm_id, purchase_date, supplier_name, invoice_no, payment_status, total_amount, notes, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-          [farmId, input.purchaseDate, supplierName, invoiceNo, input.paymentStatus, totalAmount, notes, user.id],
+             (farm_id, purchase_date, supplier_id, supplier_name, invoice_no, payment_status, total_amount, notes, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+          [
+            farmId, input.purchaseDate, selectedSupplierId, supplierName, invoiceNo,
+            input.paymentStatus, totalAmount, notes, user.id,
+          ],
         );
         const id = inserted.rows[0].id;
         for (const line of lines) {

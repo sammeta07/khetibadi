@@ -65,6 +65,7 @@ export class FarmWorkersComponent implements OnInit {
 
   readonly section = signal<WorkersSection>('attendance');
   readonly ledgerFilter = signal<WorkerCycleFilter>('WEEKLY');
+  readonly monthlyNameSortDirection = signal<'asc' | 'desc'>('asc');
   readonly todayDate = getTodayDate();
   readonly selectedDate = signal(this.todayDate);
   readonly selectedMonth = signal(this.todayDate.slice(0, 7));
@@ -91,7 +92,7 @@ export class FarmWorkersComponent implements OnInit {
   readonly monthlyPaymentConfirmOpen = signal(false);
   readonly editingWorker = signal<FarmWorker | null>(null);
   readonly selectedPaymentType = signal<WorkerPaymentType>('ADVANCE');
-  readonly workerRoleTagOptions: WorkerRoleTag[] = ['Harvesting', 'Spraying', 'Plucking', 'General'];
+  readonly workerRoleTagOptions: WorkerRoleTag[] = ['General', 'Harvesting', 'Spraying', 'Plucking'];
   readonly workerRoleDropdownOpen = signal(false);
   readonly workerRoleDropdownPosition = signal<WorkerRoleDropdownPosition | null>(null);
 
@@ -163,6 +164,13 @@ export class FarmWorkersComponent implements OnInit {
       };
     });
   });
+  readonly sortedMonthlyWorkerSummaries = computed(() => {
+    const direction = this.monthlyNameSortDirection() === 'asc' ? 1 : -1;
+    return [...this.monthlyWorkerSummaries()].sort(
+      (first, second) =>
+        direction * first.worker.name.localeCompare(second.worker.name, undefined, { sensitivity: 'base' }),
+    );
+  });
   readonly monthlyTotalDays = computed(() =>
     this.monthlyWorkerSummaries().reduce((total, worker) => total + worker.daysWorked, 0),
   );
@@ -180,7 +188,7 @@ export class FarmWorkersComponent implements OnInit {
       validators: [Validators.required, Validators.min(0.01)],
     }),
     mobile: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(20)] }),
-    roleTag: new FormControl<WorkerRoleTag | ''>('', { nonNullable: true }),
+    roleTag: new FormControl<WorkerRoleTag>('General', { nonNullable: true }),
   });
 
   readonly paymentForm = new FormGroup({
@@ -266,11 +274,21 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   openRegisterGrid(): void {
+    if (this.monthAttendanceLoading()) {
+      return;
+    }
+    const currentMonth = this.todayDate.slice(0, 7);
+    if (this.selectedMonth() !== currentMonth) {
+      this.selectedMonth.set(currentMonth);
+      this.monthAttendance.set([]);
+      this.loadedAttendanceMonth.set('');
+    }
     this.registerGridOpen.set(true);
+    void this.loadAttendanceMonth();
     requestAnimationFrame(() => {
       document
         .getElementById(`attendance-register-day-${this.todayDate}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     });
   }
 
@@ -332,7 +350,16 @@ export class FarmWorkersComponent implements OnInit {
     return this.registerAttendanceByWorker().get(workerId)?.get(date);
   }
 
+  toggleMonthlyNameSort(): void {
+    this.monthlyNameSortDirection.update((direction) => direction === 'asc' ? 'desc' : 'asc');
+  }
+
   registerMonthSummary(workerId: string): string {
+    const counts = this.registerMonthBreakdown(workerId);
+    return `${counts.present}P • ${counts.halfDay}H • ${counts.absent}A`;
+  }
+
+  registerMonthBreakdown(workerId: string): { present: number; halfDay: number; absent: number } {
     const records = this.registerAttendanceByWorker().get(workerId)?.values() ?? [];
     let present = 0;
     let halfDay = 0;
@@ -342,11 +369,11 @@ export class FarmWorkersComponent implements OnInit {
       else if (row.status === 'HALF_DAY') halfDay += 1;
       else absent += 1;
     }
-    return `${present}P • ${halfDay}H • ${absent}A`;
+    return { present, halfDay, absent };
   }
 
   async cycleRegisterAttendance(worker: FarmWorker, date: string): Promise<void> {
-    if (this.readOnly || this.isRegisterDateFuture(date)) {
+    if (this.readOnly || this.registerGridOpen() || this.isRegisterDateFuture(date)) {
       return;
     }
     const current = this.registerAttendanceFor(worker.id, date)?.status;
@@ -669,7 +696,7 @@ export class FarmWorkersComponent implements OnInit {
       paymentCycle: 'WEEKLY',
       dailyWage: null,
       mobile: '',
-      roleTag: '',
+      roleTag: 'General',
     });
     this.workerFormOpen.set(true);
   }
@@ -685,7 +712,7 @@ export class FarmWorkersComponent implements OnInit {
       paymentCycle: worker.paymentCycle,
       dailyWage: worker.dailyWage,
       mobile: worker.mobile ?? '',
-      roleTag: worker.roleTag ?? '',
+      roleTag: worker.roleTag ?? 'General',
     });
     this.workerFormOpen.set(true);
   }
@@ -698,8 +725,8 @@ export class FarmWorkersComponent implements OnInit {
     }
   }
 
-  selectedWorkerRoleTagLabel(): string {
-    return this.workerForm.controls.roleTag.value || 'Not specified';
+  selectedWorkerRoleTagLabel(): WorkerRoleTag {
+    return this.workerForm.controls.roleTag.value;
   }
 
   toggleWorkerRoleDropdown(event: Event): void {
@@ -712,7 +739,7 @@ export class FarmWorkersComponent implements OnInit {
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 12;
     const desiredHeight = Math.min(
-      (this.workerRoleTagOptions.length + 1) * 56 + 8,
+      this.workerRoleTagOptions.length * 56 + 8,
       window.innerHeight * 0.55,
       360,
     );
@@ -738,7 +765,7 @@ export class FarmWorkersComponent implements OnInit {
     this.workerRoleDropdownPosition.set(null);
   }
 
-  selectWorkerRoleTag(roleTag: WorkerRoleTag | ''): void {
+  selectWorkerRoleTag(roleTag: WorkerRoleTag): void {
     const control = this.workerForm.controls.roleTag;
     control.setValue(roleTag);
     control.markAsDirty();
@@ -760,7 +787,7 @@ export class FarmWorkersComponent implements OnInit {
         ...(current ? { id: current.id } : {}),
         name: form.name,
         mobile: form.mobile.trim() || null,
-        roleTag: form.roleTag || null,
+        roleTag: form.roleTag,
         paymentCycle: form.paymentCycle,
         dailyWage: Number(form.dailyWage),
       });

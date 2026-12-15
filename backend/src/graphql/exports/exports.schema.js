@@ -137,6 +137,7 @@ export const exportsTypeDefs = `
     createHarvestBatch(input: CreateHarvestBatchInput!): HarvestBatch!
     createDispatchBuyer(input: CreateDispatchBuyerInput!): DispatchBuyer!
     updateDispatchBuyer(id: ID!, input: UpdateDispatchBuyerInput!): DispatchBuyer!
+    deleteDispatchBuyer(id: ID!): Boolean!
     createExportDispatch(input: CreateExportDispatchInput!): ExportDispatch!
     updateDispatchPayment(
       dispatchId: ID!

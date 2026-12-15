@@ -49,6 +49,7 @@ export const godownTypeDefs = `
     id: ID!
     farmId: ID!
     purchaseDate: String!
+    supplierId: ID
     supplierName: String!
     invoiceNo: String
     paymentStatus: String!
@@ -57,6 +58,17 @@ export const godownTypeDefs = `
     createdBy: ID
     createdAt: String!
     items: [GodownPurchaseItem!]!
+  }
+
+  type GodownSupplier {
+    id: ID!
+    farmId: ID!
+    supplierName: String!
+    contactPerson: String
+    contactMobile: String
+    location: String
+    createdAt: String!
+    updatedAt: String!
   }
 
   type GodownMovement {
@@ -146,11 +158,25 @@ export const godownTypeDefs = `
   input CreateGodownPurchaseInput {
     farmId: ID!
     purchaseDate: String!
-    supplierName: String!
+    supplierId: ID!
     invoiceNo: String
     paymentStatus: String!
     notes: String
     items: [GodownPurchaseLineInput!]!
+  }
+
+  input CreateGodownSupplierInput {
+    supplierName: String!
+    contactPerson: String
+    contactMobile: String
+    location: String
+  }
+
+  input UpdateGodownSupplierInput {
+    supplierName: String!
+    contactPerson: String
+    contactMobile: String
+    location: String
   }
 
   extend type Query {
@@ -158,6 +184,7 @@ export const godownTypeDefs = `
     godownStockSummary(farmId: ID!): [GodownStockSummary!]!
     godownChunkInputCosts(farmId: ID!): [GodownChunkInputCost!]!
     godownPurchases(farmId: ID!): [GodownPurchase!]!
+    godownSuppliers(farmId: ID!): [GodownSupplier!]!
     godownMovements(farmId: ID!, itemId: ID): [GodownMovement!]!
     godownCategories(farmId: ID!): [GodownCategoryOption!]!
     stockInOverview(farmId: ID!): [StockInCategory!]!
@@ -175,6 +202,13 @@ export const godownTypeDefs = `
       quantity: Float!
       damagedQuantity: Float = 0
     ): GodownItem!
+    createGodownSupplier(farmId: ID!, input: CreateGodownSupplierInput!): GodownSupplier!
+    updateGodownSupplier(
+      farmId: ID!
+      supplierId: ID!
+      input: UpdateGodownSupplierInput!
+    ): GodownSupplier!
+    deleteGodownSupplier(farmId: ID!, supplierId: ID!): Boolean!
     createGodownPurchase(input: CreateGodownPurchaseInput!): GodownPurchase!
     markPurchasePaid(farmId: ID!, purchaseId: ID!): GodownPurchase!
   }

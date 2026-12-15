@@ -198,6 +198,91 @@
   scrollbar-width: thin;
 }
 
+.contact-content {
+  height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.contact-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+
+  h2 {
+    margin: 0 0 3px;
+    color: #173a2a;
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: 0;
+    color: #5c7064;
+    font-size: 0.8rem;
+  }
+}
+
+.contact-list {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.contact-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #dce5dc;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 12px 14px;
+
+  > div:first-child {
+    min-width: 0;
+  }
+
+  h3 {
+    margin: 0 0 4px;
+    color: #173a2a;
+    font-size: 0.92rem;
+  }
+
+  p,
+  a {
+    margin: 0;
+    color: #5c7064;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  a {
+    color: #1b5e20;
+    text-decoration: none;
+  }
+}
+
+.contact-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.contact-sheet {
+  width: min(100%, 520px);
+}
+
+.supplier-add-link {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0;
+}
+
 .purchase-content::-webkit-scrollbar {
   width: 5px;
 }
@@ -1068,6 +1153,7 @@
 label,
 .purchase-dropdown-field,
 .item-unit-field,
+.supplier-field,
 .payment-toggle-group {
   display: grid;
   gap: 5px;
@@ -1433,6 +1519,20 @@ textarea {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.purchase-rate-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+
+  small {
+    color: #647568;
+    font-size: 0.68rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
 }
 
 .line-subtotal {

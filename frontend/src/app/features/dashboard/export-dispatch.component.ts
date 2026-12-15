@@ -2,11 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { Plot } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../shared/utils/local-date.util';
 import { GodownService, GodownStock } from '../farm-workspace/godown/godown.service';
-import { ChunkPlantation } from './farm-workspace.service';
 import {
   CreateExportDispatchInput,
   DispatchBuyer,
@@ -15,19 +13,30 @@ import {
   ExportDispatchService,
   GroupedStockItem,
   HarvestBatch,
-  UpdateDispatchBuyerInput,
 } from './export-dispatch.service';
 
 type ExportTab = 'stock' | 'dispatches';
-const SUPPORTED_GRADES = new Set(['grade a', 'grade b', 'grade c']);
 
-interface StockBatchGroup {
+interface StockGradeGroup {
   key: string;
-  cropName: string;
   gradeName: string;
   totalRemainingBoxes: number;
   totalRemainingWeightKg: number;
   batches: HarvestBatch[];
+}
+
+interface StockCropGroup {
+  key: string;
+  cropName: string;
+  totalRemainingBoxes: number;
+  totalRemainingWeightKg: number;
+  grades: StockGradeGroup[];
+}
+
+interface StockCropGroupBuilder {
+  key: string;
+  cropName: string;
+  grades: Map<string, StockGradeGroup>;
 }
 
 type DispatchDisplayStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
@@ -57,6 +66,13 @@ interface CompanyDispatchGroup {
   dispatches: DispatchRecordView[];
 }
 
+interface DropdownPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
 type DispatchItemForm = FormGroup<{
   stockGroupKey: FormControl<string>;
   boxesSold: FormControl<number>;
@@ -73,8 +89,6 @@ type DispatchItemForm = FormGroup<{
 })
 export class ExportDispatchComponent implements OnInit {
   readonly farmId = input.required<string>();
-  readonly chunks = input<Plot[]>([]);
-  readonly plantations = input<ChunkPlantation[]>([]);
   readonly readOnly = input(false, { alias: 'readonly' });
 
   private readonly exportService = inject(ExportDispatchService);
@@ -86,15 +100,19 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly todayIsoDate = getTodayDate();
-  protected readonly stockModalOpen = signal(false);
   protected readonly dispatchModalOpen = signal(false);
-  protected readonly addCompanyModalOpen = signal(false);
-  protected readonly addCompanyFromDispatch = signal(false);
-  protected readonly editingBuyerId = signal<string | null>(null);
   protected readonly paymentEditId = signal<string | null>(null);
   protected readonly errorMessage = signal('');
-  protected readonly buyerFormError = signal('');
   protected readonly buyers = signal<DispatchBuyer[]>([]);
+  protected readonly buyerDropdownOpen = signal(false);
+  protected readonly buyerDropdownPosition = signal<DropdownPosition | null>(null);
+  protected readonly paymentStatusDropdownOpen = signal(false);
+  protected readonly paymentStatusDropdownPosition = signal<DropdownPosition | null>(null);
+  protected readonly paymentStatusOptions: { value: DispatchPaymentStatus; label: string }[] = [
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'PARTIAL', label: 'Partial' },
+    { value: 'PAID', label: 'Paid' },
+  ];
   protected readonly packagingStock = signal<GodownStock[]>([]);
   protected readonly batches = signal<HarvestBatch[]>([]);
   protected readonly availableStockGroups = signal<GroupedStockItem[]>([]);
@@ -150,40 +168,56 @@ export class ExportDispatchComponent implements OnInit {
       dispatchCount: group.dispatches.length,
     }));
   });
-  protected readonly expandedStockGroups = signal<Set<string>>(new Set());
+  protected readonly expandedStockCrops = signal<Set<string>>(new Set());
   protected readonly stockGroups = computed(() => {
-    const groups = new Map<string, StockBatchGroup>();
+    const groups = new Map<string, StockCropGroupBuilder>();
     for (const batch of this.batches()) {
-      if (!this.isSupportedGrade(batch.grade_name)) {
+      const gradeName = this.supportedGradeName(batch.grade_name);
+      if (!gradeName) {
         continue;
       }
-      const key = this.stockGroupKey(batch.crop_name, batch.grade_name);
-      let group = groups.get(key);
-      if (!group) {
-        group = {
-          key,
-          cropName: batch.crop_name,
-          gradeName: batch.grade_name,
+      const cropName = batch.crop_name.trim().replace(/\s+/g, ' ');
+      const cropKey = this.normalizeCropName(cropName);
+      let cropGroup = groups.get(cropKey);
+      if (!cropGroup) {
+        cropGroup = { key: cropKey, cropName, grades: new Map() };
+        groups.set(cropKey, cropGroup);
+      }
+
+      const gradeKey = gradeName.toLowerCase();
+      let gradeGroup = cropGroup.grades.get(gradeKey);
+      if (!gradeGroup) {
+        gradeGroup = {
+          key: gradeKey,
+          gradeName,
           totalRemainingBoxes: 0,
           totalRemainingWeightKg: 0,
           batches: [],
         };
-        groups.set(key, group);
+        cropGroup.grades.set(gradeKey, gradeGroup);
       }
-      group.totalRemainingBoxes += batch.remaining_boxes;
-      group.totalRemainingWeightKg += batch.remaining_weight_kg;
-      group.batches.push(batch);
+      gradeGroup.totalRemainingBoxes += batch.remaining_boxes;
+      gradeGroup.totalRemainingWeightKg += batch.remaining_weight_kg;
+      gradeGroup.batches.push(batch);
     }
     return [...groups.values()]
-      .filter((group) => group.totalRemainingBoxes > 0)
-      .sort((a, b) =>
-        a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }) ||
-        a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
-      );
+      .map<StockCropGroup>((group) => {
+        const grades = [...group.grades.values()]
+          .filter((grade) => grade.totalRemainingBoxes > 0)
+          .sort((a, b) =>
+            a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
+          );
+        return {
+          key: group.key,
+          cropName: group.cropName,
+          grades,
+          totalRemainingBoxes: grades.reduce((total, grade) => total + grade.totalRemainingBoxes, 0),
+          totalRemainingWeightKg: grades.reduce((total, grade) => total + grade.totalRemainingWeightKg, 0),
+        };
+      })
+      .filter((group) => group.grades.length > 0)
+      .sort((a, b) => a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }));
   });
-  protected readonly activeChunks = computed(() =>
-    this.chunks().filter((chunk) => chunk.is_active && !chunk.isDisabled),
-  );
   protected readonly availableBoxes = computed(() =>
     this.availableStockGroups().reduce((total, group) => total + group.totalRemainingBoxes, 0),
   );
@@ -203,19 +237,6 @@ export class ExportDispatchComponent implements OnInit {
     ),
   );
 
-  protected readonly stockForm = new FormGroup({
-    harvestDate: new FormControl(getTodayDate(), { nonNullable: true, validators: [Validators.required] }),
-    chunkId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    plantationId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    gradeName: new FormControl('Grade A', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^Grade [ABC]$/)],
-    }),
-    totalBoxes: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
-    totalWeightKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0.01)] }),
-    notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
-  });
-
   protected readonly dispatchForm = new FormGroup({
     dispatchDate: new FormControl(getTodayDate(), { nonNullable: true, validators: [Validators.required] }),
     buyerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -225,13 +246,6 @@ export class ExportDispatchComponent implements OnInit {
     packagingQuantity: new FormControl<number | null>(null),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     items: new FormArray<DispatchItemForm>([]),
-  });
-
-  protected readonly buyerForm = new FormGroup({
-    companyName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
-    contactPerson: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
-    location: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(200)] }),
-    contactMobile: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(32)] }),
   });
 
   protected readonly paymentForm = new FormGroup({
@@ -253,193 +267,122 @@ export class ExportDispatchComponent implements OnInit {
     this.errorMessage.set('');
   }
 
-  protected plantationsForSelectedChunk(): ChunkPlantation[] {
-    const chunkId = this.stockForm.controls.chunkId.value;
-    return this.plantations().filter((plantation) => plantation.chunk_id === chunkId);
-  }
-
-  protected plantationLabel(plantation: ChunkPlantation): string {
-    return plantation.plant_name;
-  }
-
-  protected onStockChunkChange(): void {
-    this.stockForm.controls.plantationId.reset('');
-  }
-
   protected selectedBuyer(): DispatchBuyer | null {
     const buyerId = this.dispatchForm.controls.buyerId.value;
     return this.buyers().find((buyer) => buyer.id === buyerId) ?? null;
   }
 
-  protected openAddCompanyModal(fromDispatch = false): void {
-    if (this.readOnly()) {
+  protected selectedBuyerLabel(): string {
+    const buyer = this.selectedBuyer();
+    return buyer ? `${buyer.company_name} — ${buyer.location}` : 'Select a saved company';
+  }
+
+  protected toggleBuyerDropdown(event: Event): void {
+    if (this.busy() || !this.buyers().length) {
       return;
     }
-    this.buyerFormError.set('');
-    this.addCompanyFromDispatch.set(fromDispatch);
-    this.resetBuyerForm();
-    this.addCompanyModalOpen.set(true);
-  }
-
-  protected editCompany(buyer: DispatchBuyer, fromDispatch = false): void {
-    if (this.readOnly()) {
+    if (this.buyerDropdownOpen()) {
+      this.closeBuyerDropdown();
       return;
     }
-    this.buyerFormError.set('');
-    this.addCompanyFromDispatch.set(fromDispatch);
-    this.editingBuyerId.set(buyer.id);
-    this.buyerForm.reset({
-      companyName: buyer.company_name,
-      contactPerson: buyer.contact_person,
-      location: buyer.location,
-      contactMobile: buyer.contact_mobile ?? '',
-    });
-    this.addCompanyModalOpen.set(true);
+
+    this.closePaymentStatusDropdown();
+    this.buyerDropdownPosition.set(
+      this.dropdownPosition(event.currentTarget as HTMLElement, this.buyers().length + 1),
+    );
+    this.buyerDropdownOpen.set(true);
   }
 
-  protected cancelCompanyEdit(): void {
-    this.buyerFormError.set('');
-    this.resetBuyerForm();
-  }
-
-  protected closeAddCompanyModal(): void {
+  protected togglePaymentStatusDropdown(event: Event): void {
     if (this.busy()) {
       return;
     }
-    this.addCompanyModalOpen.set(false);
-    this.editingBuyerId.set(null);
-    this.buyerFormError.set('');
+    if (this.paymentStatusDropdownOpen()) {
+      this.closePaymentStatusDropdown();
+      return;
+    }
+
+    this.closeBuyerDropdown();
+    this.paymentStatusDropdownPosition.set(
+      this.dropdownPosition(
+        event.currentTarget as HTMLElement,
+        this.paymentStatusOptions.length,
+        window.innerWidth <= 640,
+      ),
+    );
+    this.paymentStatusDropdownOpen.set(true);
   }
 
-  protected async saveCompany(): Promise<void> {
-    if (this.readOnly()) {
-      return;
-    }
-    this.buyerFormError.set('');
-    if (this.buyerForm.invalid) {
-      this.buyerForm.markAllAsTouched();
-      return;
-    }
-    const value = this.buyerForm.getRawValue();
-    const buyerInput: UpdateDispatchBuyerInput = {
-      companyName: value.companyName.trim(),
-      contactPerson: value.contactPerson.trim(),
-      location: value.location.trim(),
-      contactMobile: value.contactMobile.trim() || null,
-    };
-    this.busy.set(true);
-    try {
-      const editingBuyerId = this.editingBuyerId();
-      const buyer = editingBuyerId
-        ? await this.exportService.updateDispatchBuyer(editingBuyerId, buyerInput)
-        : await this.exportService.createDispatchBuyer({
-          farmId: this.farmId(),
-          ...buyerInput,
-        });
-      this.buyers.update((buyers) => [
-        buyer,
-        ...buyers.filter((item) => item.id !== buyer.id),
-      ]);
-      if (!editingBuyerId && this.addCompanyFromDispatch()) {
-        this.dispatchForm.controls.buyerId.setValue(buyer.id);
-      }
-      this.resetBuyerForm();
-      this.notifications.success(editingBuyerId ? 'Company updated.' : 'Company saved.');
-      try {
-        this.buyers.set(await this.exportService.getDispatchBuyers(this.farmId()));
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Unknown refresh error.';
-        const action = editingBuyerId ? 'updated' : 'saved';
-        this.notifications.error(`Company ${action}, but the buyer list could not be refreshed: ${detail}`);
-      }
-    } catch (error) {
-      this.buyerFormError.set(error instanceof Error ? error.message : 'Could not save this company.');
-    } finally {
-      this.busy.set(false);
+  protected selectDispatchPaymentStatus(
+    status: DispatchPaymentStatus,
+    amountInput?: HTMLInputElement,
+  ): void {
+    const control = this.dispatchForm.controls.paymentStatus;
+    const changed = control.value !== status;
+    control.setValue(status);
+    control.markAsTouched();
+    this.closePaymentStatusDropdown();
+    if (changed) {
+      this.onDispatchPaymentStatusChange(amountInput);
     }
   }
 
-  protected setGrade(grade: string): void {
-    if (this.isSupportedGrade(grade)) {
-      this.stockForm.controls.gradeName.setValue(grade);
-    }
+  protected closePaymentStatusDropdown(): void {
+    this.paymentStatusDropdownOpen.set(false);
+    this.paymentStatusDropdownPosition.set(null);
   }
 
-  protected openStockModal(): void {
-    if (this.readOnly()) {
-      return;
-    }
-    this.clearMessages();
-    this.stockForm.reset({
-      harvestDate: getTodayDate(),
-      chunkId: '',
-      plantationId: '',
-      gradeName: 'Grade A',
-      totalBoxes: 1,
-      totalWeightKg: 0,
-      notes: '',
-    });
-    this.stockModalOpen.set(true);
+  protected paymentStatusLabel(): string {
+    return this.paymentStatusOptions.find(
+      (option) => option.value === this.dispatchForm.controls.paymentStatus.value,
+    )?.label ?? 'Pending';
   }
 
-  protected closeStockModal(): void {
-    if (this.busy()) {
-      return;
-    }
-    this.stockModalOpen.set(false);
-    this.clearMessages();
+  private dropdownPosition(
+    trigger: HTMLElement,
+    optionCount: number,
+    preferAbove = false,
+  ): DropdownPosition {
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const opensAbove = spaceAbove >= Math.min(desiredHeight, 180) &&
+      (preferAbove || (spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow));
+    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = opensAbove
+      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
+      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
+
+    return { top, left, width, maxHeight };
   }
 
-  protected async saveStock(): Promise<void> {
-    if (this.readOnly()) {
+  protected selectBuyer(buyerId: string): void {
+    if (buyerId && !this.buyers().some((buyer) => buyer.id === buyerId)) {
       return;
     }
-    this.clearMessages();
-    if (this.stockForm.invalid) {
-      this.stockForm.markAllAsTouched();
-      return;
-    }
-    const value = this.stockForm.getRawValue();
-    if (!this.isSupportedGrade(value.gradeName)) {
-      this.errorMessage.set('Select Grade A, Grade B, or Grade C.');
-      return;
-    }
-    const plantation = this.plantations().find((item) => item.id === value.plantationId);
-    const chunk = this.activeChunks().find((item) => item.id === value.chunkId);
-    if (!plantation || !chunk) {
-      this.errorMessage.set('Select an active chunk and one of its plantations.');
-      return;
-    }
-    this.busy.set(true);
-    try {
-      await this.exportService.createHarvestBatch({
-        farmId: this.farmId(),
-        chunkId: value.chunkId,
-        plantationId: plantation.id,
-        cropName: plantation.plant_name,
-        gradeName: value.gradeName,
-        harvestDate: value.harvestDate,
-        totalBoxes: value.totalBoxes,
-        totalWeightKg: value.totalWeightKg,
-        notes: value.notes.trim() || null,
-      });
-      this.stockModalOpen.set(false);
-      const loaded = await this.loadData();
-      await this.loadPackagingStock();
-      if (loaded) {
-        this.notifications.success('Packed stock saved.');
-      }
-    } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not save packed stock.');
-    } finally {
-      this.busy.set(false);
-    }
+    this.dispatchForm.controls.buyerId.setValue(buyerId);
+    this.dispatchForm.controls.buyerId.markAsTouched();
+    this.closeBuyerDropdown();
+  }
+
+  protected closeBuyerDropdown(): void {
+    this.buyerDropdownOpen.set(false);
+    this.buyerDropdownPosition.set(null);
   }
 
   protected openDispatchModal(): void {
     if (this.readOnly()) {
       return;
     }
+    this.closeBuyerDropdown();
+    this.closePaymentStatusDropdown();
     this.clearMessages();
     this.dispatchForm.reset({
       dispatchDate: getTodayDate(),
@@ -459,6 +402,8 @@ export class ExportDispatchComponent implements OnInit {
     if (this.busy()) {
       return;
     }
+    this.closeBuyerDropdown();
+    this.closePaymentStatusDropdown();
     this.dispatchModalOpen.set(false);
     this.clearMessages();
   }
@@ -495,20 +440,55 @@ export class ExportDispatchComponent implements OnInit {
     );
   }
 
-  protected toggleStockGroup(groupKey: string): void {
-    this.expandedStockGroups.update((expanded) => {
+  protected toggleStockCrop(cropKey: string, event?: Event): void {
+    const isExpanded = !this.expandedStockCrops().has(cropKey);
+    this.expandedStockCrops.update((expanded) => {
       const next = new Set(expanded);
-      if (next.has(groupKey)) {
-        next.delete(groupKey);
+      if (next.has(cropKey)) {
+        next.delete(cropKey);
       } else {
-        next.add(groupKey);
+        next.add(cropKey);
       }
       return next;
     });
+
+    if (isExpanded && event?.currentTarget instanceof HTMLElement) {
+      const card = event.currentTarget.closest<HTMLElement>('.stock-group-card');
+      const list = card?.closest<HTMLElement>('.stock-list');
+      const details = card?.querySelector<HTMLElement>('.crop-grades-list');
+      if (card && list && details) {
+        requestAnimationFrame(() => {
+          if (!card.isConnected || !list.isConnected || !details.isConnected) {
+            return;
+          }
+          const listBounds = list.getBoundingClientRect();
+          const detailsBounds = details.getBoundingClientRect();
+          const scrollDistance = details.scrollHeight <= list.clientHeight
+            ? detailsBounds.bottom - listBounds.bottom + 12
+            : detailsBounds.top - listBounds.top - 8;
+          if (scrollDistance > 0) {
+            list.scrollTo({ top: list.scrollTop + scrollDistance, behavior: 'smooth' });
+          }
+        });
+      }
+    }
   }
 
-  protected isStockGroupExpanded(groupKey: string): boolean {
-    return this.expandedStockGroups().has(groupKey);
+  protected isStockCropExpanded(cropKey: string): boolean {
+    return this.expandedStockCrops().has(cropKey);
+  }
+
+  protected openDispatchForStockGrade(cropName: string, gradeName: string): void {
+    const stockGroupKey = this.stockGroupKey(cropName, gradeName);
+    if (
+      this.readOnly() ||
+      !this.availableStockGroups().some((group) => this.groupKeyForItem(group) === stockGroupKey)
+    ) {
+      return;
+    }
+
+    this.openDispatchModal();
+    this.dispatchItems.at(0)?.controls.stockGroupKey.setValue(stockGroupKey);
   }
 
   protected groupKeyForItem(group: GroupedStockItem): string {
@@ -521,7 +501,11 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   private stockGroupKey(cropName: string, gradeName: string): string {
-    return JSON.stringify([cropName.trim().toLowerCase(), gradeName.trim().toLowerCase()]);
+    return JSON.stringify([this.normalizeCropName(cropName), gradeName.trim().replace(/\s+/g, ' ').toLowerCase()]);
+  }
+
+  private normalizeCropName(value: string): string {
+    return value.trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
   private isSupportedGrade(value: string): boolean {
@@ -886,16 +870,6 @@ export class ExportDispatchComponent implements OnInit {
       dispatch.contact_mobile?.trim(),
       dispatch.location.trim(),
     ].filter((value): value is string => Boolean(value)).join(' • ');
-  }
-
-  private resetBuyerForm(): void {
-    this.editingBuyerId.set(null);
-    this.buyerForm.reset({
-      companyName: '',
-      contactPerson: '',
-      location: '',
-      contactMobile: '',
-    });
   }
 
   private async loadData(): Promise<boolean> {

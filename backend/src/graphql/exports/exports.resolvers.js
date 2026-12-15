@@ -491,6 +491,30 @@ export const exportsResolvers = {
       }
     },
 
+    deleteDispatchBuyer: async (_, { id: buyerId }, context) => {
+      const id = requiredUuid(buyerId, 'Buyer ID');
+      return withTransaction(async (client) => {
+        const buyerResult = await client.query(
+          `SELECT id, farm_id
+           FROM dispatch_buyers
+           WHERE id = $1
+           FOR UPDATE`,
+          [id],
+        );
+        const buyer = buyerResult.rows[0];
+        if (!buyer) throw fail('Buyer was not found.', 'NOT_FOUND');
+        requireFarmSupervisorOrOwner(context, buyer.farm_id);
+        const deleted = await client.query(
+          `DELETE FROM dispatch_buyers
+           WHERE id = $1 AND farm_id = $2
+           RETURNING id`,
+          [id, buyer.farm_id],
+        );
+        if (!deleted.rows[0]) throw fail('Buyer was not found.', 'NOT_FOUND');
+        return true;
+      });
+    },
+
     createExportDispatch: async (_, { input }, context) => {
       const farmId = positiveId(input.farmId, 'Farm ID');
       const user = requireFarmSupervisorOrOwner(context, farmId);

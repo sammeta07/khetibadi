@@ -8,13 +8,22 @@
 }
 
 .workspace {
+  height: 0;
   min-height: 0;
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
   gap: 6px;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: hidden;
+}
+
+.workspace > app-farm-workspace-tab {
+  display: flex;
+  flex: 1 1 0%;
+  height: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .workspace-heading,
@@ -212,6 +221,11 @@
   }
 }
 
+.workspace-mobile-select-trigger.invalid {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.18);
+}
+
 .workspace-mobile-options {
   position: fixed;
   right: auto;
@@ -248,6 +262,10 @@
   flex: 0 0 auto;
 }
 
+.workspace-message {
+  flex: 0 0 auto;
+}
+
 .workspace-tabs .segmented-tab {
   flex: 1 0 auto;
 }
@@ -281,7 +299,7 @@
 
 .entry-chunk-field {
   min-width: 0;
-  margin: 0;
+  margin: 0 0 8px;
   border: 1px solid #9caf9f;
   border-radius: 8px;
   padding: 5px 9px 9px;
@@ -521,6 +539,10 @@
   }
 }
 
+.chunk-action-grade-pills.invalid button {
+  border-color: #dc2626;
+}
+
 .chunk-action-form input,
 .chunk-action-form select,
 .chunk-action-form textarea {
@@ -535,6 +557,11 @@
   color: #203326;
   font: inherit;
   font-size: 13px;
+}
+
+.chunk-action-form input.invalid {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.18);
 }
 
 .chunk-action-form textarea {
@@ -1467,6 +1494,11 @@
   text-overflow: ellipsis;
 }
 
+.plantation-form input.invalid {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.18);
+}
+
 .chunk-action-form select,
 .quick-add-form select,
 .plantation-form select {
@@ -1475,47 +1507,6 @@
   padding: 8px 36px 8px 12px;
   font-size: 16px;
   line-height: 1.4;
-}
-
-.plantation-date-trigger {
-  position: relative;
-  height: 36px;
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid #cbd8cf;
-  border-radius: 8px;
-  padding: 0 9px;
-  background: #ffffff;
-  color: #203326;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.plantation-date-trigger:focus-within {
-  outline: 2px solid rgba(46, 125, 50, 0.25);
-  outline-offset: 1px;
-}
-
-.plantation-date-trigger input[type='date'] {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.calendar-mark {
-  color: #34704d;
-  font-size: 14px;
-  pointer-events: none;
 }
 
 .dialog-actions {

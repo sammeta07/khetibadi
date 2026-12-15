@@ -10,6 +10,15 @@ test('Godown schema compiles into the executable GraphQL schema', () => {
   assert.ok(schema.getQueryType().getFields().godownStockSummary);
   assert.ok(schema.getQueryType().getFields().godownChunkInputCosts);
   assert.ok(schema.getMutationType().getFields().createGodownPurchase);
+  assert.ok(schema.getMutationType().getFields().createGodownSupplier);
+  assert.ok(schema.getMutationType().getFields().updateGodownSupplier);
+  assert.ok(schema.getMutationType().getFields().deleteGodownSupplier);
+  assert.ok(schema.getQueryType().getFields().godownSuppliers);
+  assert.ok(schema.getType('GodownPurchase').getFields().supplierId);
+  assert.equal(
+    schema.getType('CreateGodownPurchaseInput').getFields().supplierId.type.toString(),
+    'ID!',
+  );
   assert.ok(schema.getMutationType().getFields().deleteGodownItem);
   assert.equal(schema.getType('GodownItem').getFields().lowStockThreshold, undefined);
   assert.equal(schema.getType('GodownStockSummary').getFields().isLowStock, undefined);
@@ -111,6 +120,114 @@ test('godownStockSummary returns a farm-scoped non-null array', async () => {
   }
 });
 
+test('godownSuppliers returns only suppliers belonging to the selected farm', async () => {
+  const farmId = 24;
+  const originalQuery = pool.query;
+  let queryValues;
+  pool.query = async (_sql, values) => {
+    queryValues = values;
+    return { rows: [{ id: 'supplier-id', farmId, supplierName: 'Seed Supplier' }] };
+  };
+  try {
+    const result = await godownResolvers.Query.godownSuppliers(
+      null,
+      { farmId: String(farmId) },
+      {
+        user: { id: 9 },
+        farmRoles: new Map([[farmId, new Set(['OWNER'])]]),
+      },
+    );
+    assert.equal(result[0].supplierName, 'Seed Supplier');
+    assert.deepEqual(queryValues, [farmId]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('createGodownSupplier validates and stores the basic contact details', async () => {
+  const farmId = 24;
+  const originalQuery = pool.query;
+  let queryValues;
+  pool.query = async (_sql, values) => {
+    queryValues = values;
+    return { rows: [{ id: 'supplier-id', farmId, supplierName: 'Seed Supplier' }] };
+  };
+  try {
+    const result = await godownResolvers.Mutation.createGodownSupplier(
+      null,
+      {
+        farmId: String(farmId),
+        input: {
+          supplierName: ' Seed Supplier ',
+          contactPerson: ' Amit ',
+          contactMobile: '',
+          location: ' Durg ',
+        },
+      },
+      { user: { id: 9 }, ownedFarmIds: new Set([farmId]) },
+    );
+    assert.equal(result.supplierName, 'Seed Supplier');
+    assert.deepEqual(queryValues, [farmId, 'Seed Supplier', 'Amit', null, 'Durg']);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('updateGodownSupplier updates a farm-owned supplier', async () => {
+  const farmId = 24;
+  const supplierId = 'f7d8a041-4a14-4a74-93b1-6819d7af1082';
+  const originalQuery = pool.query;
+  let queryValues;
+  pool.query = async (_sql, values) => {
+    queryValues = values;
+    return { rows: [{ id: supplierId, farmId, supplierName: 'Updated supplier' }] };
+  };
+  try {
+    const result = await godownResolvers.Mutation.updateGodownSupplier(
+      null,
+      {
+        farmId: String(farmId),
+        supplierId,
+        input: {
+          supplierName: ' Updated supplier ',
+          contactPerson: ' Ana ',
+          contactMobile: null,
+          location: ' Farm Road ',
+        },
+      },
+      { user: { id: 9 }, ownedFarmIds: new Set([farmId]) },
+    );
+    assert.equal(result.supplierName, 'Updated supplier');
+    assert.deepEqual(queryValues, [
+      farmId, supplierId, 'Updated supplier', 'Ana', null, 'Farm Road',
+    ]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('deleteGodownSupplier is farm-scoped', async () => {
+  const farmId = 24;
+  const supplierId = 'f7d8a041-4a14-4a74-93b1-6819d7af1082';
+  const originalQuery = pool.query;
+  let queryValues;
+  pool.query = async (_sql, values) => {
+    queryValues = values;
+    return { rows: [{ id: supplierId }] };
+  };
+  try {
+    const deleted = await godownResolvers.Mutation.deleteGodownSupplier(
+      null,
+      { farmId: String(farmId), supplierId },
+      { user: { id: 9 }, ownedFarmIds: new Set([farmId]) },
+    );
+    assert.equal(deleted, true);
+    assert.deepEqual(queryValues, [farmId, supplierId]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('godownChunkInputCosts returns a farm-scoped non-null array and omits deleted-entry costs', async () => {
   const farmId = 24;
   const originalQuery = pool.query;
@@ -143,6 +260,7 @@ test('godownChunkInputCosts returns a farm-scoped non-null array and omits delet
 test('createGodownPurchase writes bill items and stock movements in one transaction', async () => {
   const farmId = 24;
   const purchaseId = 48;
+  const supplierId = 'f7d8a041-4a14-4a74-93b1-6819d7af1082';
   const calls = [];
   const originalQuery = pool.query;
   const originalConnect = pool.connect;
@@ -154,7 +272,7 @@ test('createGodownPurchase writes bill items and stock movements in one transact
           id: purchaseId,
           farmId,
           purchaseDate: '2026-12-01',
-          supplierName: 'Seed Supplier Ltd.',
+          supplierId,
           invoiceNo: 'INV-8',
           paymentStatus: 'PENDING',
           totalAmount: 50,
@@ -181,12 +299,16 @@ test('createGodownPurchase writes bill items and stock movements in one transact
   pool.connect = async () => ({
     async query(sql, values) {
       calls.push({ sql, values });
+      if (sql.includes('FROM godown_suppliers')) {
+        return { rows: [{ supplierName: 'Saved Seed Supplier' }] };
+      }
       if (sql.includes('FROM godown_items')) return { rows: [{ id: 7 }], rowCount: 1 };
       if (sql.includes('INSERT INTO godown_purchases')) return { rows: [{ id: purchaseId }] };
       return { rows: [] };
     },
     release() {},
   });
+
   try {
     const purchase = await godownResolvers.Mutation.createGodownPurchase(
       null,
@@ -194,7 +316,7 @@ test('createGodownPurchase writes bill items and stock movements in one transact
         input: {
           farmId: String(farmId),
           purchaseDate: '2026-12-01',
-          supplierName: 'Seed Supplier Ltd.',
+          supplierId,
           invoiceNo: 'INV-8',
           paymentStatus: 'PENDING',
           items: [{ itemId: '7', quantity: 2, unitPrice: 25 }],
@@ -205,10 +327,52 @@ test('createGodownPurchase writes bill items and stock movements in one transact
     assert.equal(purchase.totalAmount, 50);
     assert.ok(calls.some(({ sql }) => sql === 'BEGIN'));
     assert.ok(calls.some(({ sql }) => sql.includes('INSERT INTO godown_purchase_items')));
+    const purchaseInsert = calls.find(({ sql }) => sql.includes('INSERT INTO godown_purchases'));
+    assert.deepEqual(purchaseInsert.values.slice(0, 5), [
+      farmId,
+      '2026-12-01',
+      supplierId,
+      'Saved Seed Supplier',
+      'INV-8',
+    ]);
     assert.ok(calls.some(({ sql }) => sql.includes("'IN', $3, $4, 'PURCHASE'")));
     assert.ok(calls.some(({ sql }) => sql === 'COMMIT'));
   } finally {
     pool.query = originalQuery;
+    pool.connect = originalConnect;
+  }
+});
+
+test('createGodownPurchase rejects suppliers that do not belong to the farm', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes('FROM godown_suppliers')) return { rows: [] };
+      return { rows: [] };
+    },
+    release() {},
+  });
+  try {
+    await assert.rejects(
+      godownResolvers.Mutation.createGodownPurchase(
+        null,
+        {
+          input: {
+            farmId: '24',
+            purchaseDate: '2026-12-01',
+            supplierId: 'f7d8a041-4a14-4a74-93b1-6819d7af1082',
+            paymentStatus: 'PAID',
+            items: [{ itemId: '7', quantity: 1, unitPrice: 10 }],
+          },
+        },
+        { user: { id: 9 }, ownedFarmIds: new Set([24]) },
+      ),
+      /Selected supplier does not belong to this farm/,
+    );
+    assert.ok(calls.includes('ROLLBACK'));
+  } finally {
     pool.connect = originalConnect;
   }
 });
