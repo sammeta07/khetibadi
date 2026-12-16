@@ -82,6 +82,14 @@ export const appRoutes: Routes = [
               ),
           },
           {
+            path: 'stock-in',
+            data: { workspaceTab: 'stock-in' },
+            loadComponent: () =>
+              import('./features/dashboard/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
             path: 'chunks',
             pathMatch: 'full',
             redirectTo: '../../chunks',

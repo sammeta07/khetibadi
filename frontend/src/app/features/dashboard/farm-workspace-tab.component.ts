@@ -19,7 +19,7 @@ import { ChunkPlantation, HarvestPlantationSummary } from './farm-workspace.serv
 import { GodownItem } from '../farm-workspace/godown/godown.service';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
-type WorkspaceTab = 'entry' | 'chunks' | 'reports' | 'exports' | 'workers' | 'analytics';
+type WorkspaceTab = 'entry' | 'stock-in' | 'chunks' | 'reports' | 'exports' | 'workers' | 'analytics';
 type WorkspaceDropdown =
   | 'plantingMaterial'
   | 'yieldType'

@@ -845,6 +845,18 @@ export class GodownComponent implements OnInit {
     this.collapsedStockCategories.set(new Set());
   }
 
+  allStockCategoriesExpanded(): boolean {
+    return this.stockGroups.every((group) => !this.isStockCategoryCollapsed(group.category));
+  }
+
+  toggleAllStockCategories(): void {
+    if (this.allStockCategoriesExpanded()) {
+      this.collapseAllStockCategories();
+    } else {
+      this.expandAllStockCategories();
+    }
+  }
+
   collapseAllStockCategories(): void {
     this.collapsedStockCategories.set(new Set(this.stockGroups.map((group) => group.category)));
   }

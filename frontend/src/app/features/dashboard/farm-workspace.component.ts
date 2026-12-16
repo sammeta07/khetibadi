@@ -30,7 +30,7 @@ import {
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
 type ExpectedYieldType = ChunkPlantation['expected_yield_type'];
-const WORKSPACE_SECTIONS = new Set(['entry', 'exports']);
+const WORKSPACE_SECTIONS = new Set(['entry', 'stock-in', 'exports']);
 const ACTIONS_WITH_INVENTORY = new Set<ChunkActionCode>([
   'SETUP',
   'IRRIGATION',

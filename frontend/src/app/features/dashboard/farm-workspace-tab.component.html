@@ -247,10 +247,18 @@
   @if (activeTab() === 'reports') {
     <app-report />
   }
+  @if (activeTab() === 'stock-in' && farmId()) {
+    <app-export-dispatch
+      [farmId]="farmId()"
+      [readonly]="role() === 'OWNER'"
+      view="stock"
+    />
+  }
   @if (activeTab() === 'exports' && farmId()) {
     <app-export-dispatch
       [farmId]="farmId()"
       [readonly]="role() === 'OWNER'"
+      view="dispatches"
     />
   }
   @if (activeTab() === 'workers') {

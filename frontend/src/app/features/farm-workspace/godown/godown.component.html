@@ -35,8 +35,9 @@
 
           @if (stockGroups.length) {
             <div class="category-list-controls" role="group" aria-label="Stock In category controls">
-              <button type="button" class="category-control-button" (click)="expandAllStockCategories()">Expand all</button>
-              <button type="button" class="category-control-button" (click)="collapseAllStockCategories()">Collapse all</button>
+              <button type="button" class="category-control-button" (click)="toggleAllStockCategories()">
+                {{ allStockCategoriesExpanded() ? 'Collapse All' : 'Expand All' }}
+              </button>
             </div>
           }
         </div>
@@ -137,19 +138,18 @@
                               [attr.aria-label]="'Remove ' + stock.name"
                               (click)="removeSelectedItem(stock, group.category)"
                             >Remove</button>
-                          } @else {
-                            <span class="catalog-history-hint">History retained</span>
                           }
                         </div>
                       </div>
                       <div class="stock-footer-row">
                         <div class="stock-details">
-                          <span>Rate: <strong>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</strong></span>
-                          <span>·</span>
-                          <span>Value: <strong>₹{{ stock.stockValue | number:'1.0-0' }}</strong></span>
+                          <span>₹{{ stock.avgUnitCost | number:'1.0-2' }}/{{ stock.unit }}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Val: ₹{{ stock.stockValue | number:'1.0-0' }}</span>
                         </div>
                         <p class="stock-balance">
-                          <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> available · {{ stock.purchasedQty | number:'1.0-2' }} purchased {{ stock.unit }}
+                          <strong>{{ stock.availableQty | number:'1.0-2' }}</strong> /
+                          {{ stock.purchasedQty | number:'1.0-2' }} {{ stock.unit }}
                         </p>
                       </div>
                       <div

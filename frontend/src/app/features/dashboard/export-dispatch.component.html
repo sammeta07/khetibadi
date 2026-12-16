@@ -1,51 +1,46 @@
 <section class="exports-panel">
-  <div class="kpi-strip" aria-label="Dispatch financial summary">
-    <article class="kpi-pill kpi-total">
-      <span>Total:</span>
-      <strong>{{ formatMoney(totalDispatched()) }}</strong>
-    </article>
-    <article class="kpi-pill kpi-received">
-      <span>Received:</span>
-      <strong>{{ formatMoney(totalReceivedAmount()) }}</strong>
-    </article>
-    <article
-      class="kpi-pill"
-      [class.kpi-pending-positive]="pendingPayment() > 0"
-      [class.kpi-pending-zero]="pendingPayment() === 0"
-    >
-      <span>Pending:</span>
-      <strong>{{ formatMoney(pendingPayment()) }}</strong>
-    </article>
-  </div>
-
-  <div class="exports-toolbar">
-    <div class="exports-subtabs" role="tablist" aria-label="Export records">
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="activeTab() === 'stock'"
-        [class.active]="activeTab() === 'stock'"
-        (click)="selectTab('stock')"
-      >Stock</button>
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="activeTab() === 'dispatches'"
-        [class.active]="activeTab() === 'dispatches'"
-        (click)="selectTab('dispatches')"
-      >Dispatches</button>
+  @if (view() === 'dispatches') {
+    <div class="kpi-strip" aria-label="Dispatch financial summary">
+      <article class="kpi-pill kpi-total">
+        <span>Total:</span>
+        <strong>{{ formatMoney(totalDispatched()) }}</strong>
+      </article>
+      <article class="kpi-pill kpi-received">
+        <span>Received:</span>
+        <strong>{{ formatMoney(totalReceivedAmount()) }}</strong>
+      </article>
+      <article
+        class="kpi-pill"
+        [class.kpi-pending-positive]="pendingPayment() > 0"
+        [class.kpi-pending-zero]="pendingPayment() === 0"
+      >
+        <span>Pending:</span>
+        <strong>{{ formatMoney(pendingPayment()) }}</strong>
+      </article>
     </div>
-    @if (!readOnly() && activeTab() === 'dispatches') {
+  }
+
+  @if (view() === 'dispatches' && (!readOnly() || companyDispatchGroups().length > 0)) {
+    <div class="exports-toolbar">
       <div class="exports-toolbar-actions">
-        <button
-          class="primary-action"
-          type="button"
-          [disabled]="busy() || loading() || !availableDispatchItems().length"
-          (click)="openDispatchModal()"
-        >+ New Dispatch</button>
+        @if (companyDispatchGroups().length > 0) {
+          <button
+            class="accordion-bulk-action"
+            type="button"
+            (click)="toggleAllDispatchBuyers()"
+          >{{ allDispatchBuyersExpanded() ? 'Collapse All' : 'Expand All' }}</button>
+        }
+        @if (!readOnly()) {
+          <button
+            class="primary-action"
+            type="button"
+            [disabled]="busy() || loading() || !availableDispatchItems().length"
+            (click)="openDispatchModal()"
+          >+ New Dispatch</button>
+        }
       </div>
-    }
-  </div>
+    </div>
+  }
 
   @if (errorMessage()) {
     <div class="exports-error" role="alert">
@@ -60,9 +55,17 @@
   <div class="exports-content">
     @if (loading()) {
       <div class="exports-loading" role="status">Loading stock and dispatches…</div>
-    } @else if (activeTab() === 'stock') {
+    } @else if (view() === 'stock') {
       @if (stockGroups().length) {
-        <div class="record-list stock-list">
+        <div class="record-list-toolbar">
+          <span>{{ stockGroups().length }} {{ stockGroups().length === 1 ? 'Crop' : 'Crops' }}</span>
+          <button
+            class="accordion-bulk-action"
+            type="button"
+            (click)="toggleAllStockCrops()"
+          >{{ allStockCropsExpanded() ? 'Collapse All' : 'Expand All' }}</button>
+        </div>
+        <div class="record-list stock-crops-list">
         @for (crop of stockGroups(); track crop.key) {
           <article class="stock-group-card">
             <button
@@ -141,7 +144,7 @@
       }
     } @else {
       @if (companyDispatchGroups().length) {
-        <div class="record-list dispatch-list">
+        <div class="record-list dispatch-buyers-list">
         @for (company of companyDispatchGroups(); track company.key) {
           <article class="company-dispatch-card">
             <button
@@ -152,14 +155,10 @@
             >
               <span class="company-dispatch-header">
                 <span class="company-dispatch-top-row">
-                  <span class="company-dispatch-identity">
-                    <span class="company-dispatch-name" role="heading" aria-level="3">
-                      {{ company.companyName | smartTitleCase }}
-                    </span>
-                    <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
+                  <span class="company-dispatch-name" role="heading" aria-level="3">
+                    {{ company.companyName | smartTitleCase }}
                   </span>
                   <span class="company-dispatch-header-actions">
-                    <span class="company-dispatch-total">{{ formatMoney(company.totalAmount) }}</span>
                     <svg
                       class="dispatch-group-chevron"
                       [class.expanded]="isDispatchBuyerExpanded(company.key)"
@@ -170,17 +169,22 @@
                     </svg>
                   </span>
                 </span>
+                @if (company.contactSummary) {
+                  <span class="company-contact-summary">{{ company.contactSummary }}</span>
+                }
                 <span class="company-dispatch-summary-row">
-                  @if (company.contactSummary) {
-                    <span class="company-contact-summary">{{ company.contactSummary }}</span>
-                  }
-                  @if (company.totalDue === 0) {
-                    <span class="payment-badge payment-paid">PAID</span>
-                  } @else {
-                    <span class="company-payment-summary">
-                      Rec {{ formatMoney(company.totalReceived) }} · Due {{ formatMoney(company.totalDue) }}
-                    </span>
-                  }
+                  <span class="company-dispatch-summary-left">
+                    <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
+                    @if (company.totalDue === 0) {
+                      <span class="payment-badge payment-paid">PAID</span>
+                    } @else {
+                      <span class="company-payment-summary">
+                        <span class="received-amount">Rec {{ formatMoney(company.totalReceived) }}</span>
+                        · <span class="due-amount">Due {{ formatMoney(company.totalDue) }}</span>
+                      </span>
+                    }
+                  </span>
+                  <span class="company-dispatch-total">{{ formatMoney(company.totalAmount) }}</span>
                 </span>
               </span>
             </button>
@@ -212,30 +216,47 @@
                     </div>
                     @if (dispatch.record.items.length) {
                       <div class="dispatch-items">
-                        @for (item of dispatch.record.items; track item.id) {
-                          <div class="dispatch-item-row">
-                            <span class="dispatch-item-name">
-                              {{ cleanOutputName(item.crop_name) | smartTitleCase }}
-                              @if (supportedGradeName(item.grade_name); as grade) { · {{ grade }} }
-                            </span>
-                            <span class="dispatch-item-quantity">
-                              {{ formatQuantity(item.quantity) }} {{ formatUnit(item.unit) }} &#64;
-                              {{ formatMoney(item.rate_per_unit) }}/{{ formatRateUnit(item.unit) }}
-                            </span>
-                          </div>
-                        }
+                        <table class="dispatch-items-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Item name</th>
+                              <th scope="col">Grade</th>
+                              <th scope="col">Quantity</th>
+                              <th scope="col">Rate</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (item of dispatch.record.items; track item.id) {
+                              <tr>
+                                <td class="dispatch-item-name">
+                                  {{ cleanOutputName(item.crop_name) | smartTitleCase }}
+                                </td>
+                                <td class="dispatch-item-grade">
+                                  {{ supportedGradeName(item.grade_name) || '—' }}
+                                </td>
+                                <td class="dispatch-item-quantity">
+                                  {{ formatQuantity(item.quantity) }} {{ formatUnit(item.unit) }}
+                                </td>
+                                <td class="dispatch-item-rate">
+                                  {{ formatMoney(item.rate_per_unit) }}/{{ formatRateUnit(item.unit) }}
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
                       </div>
                     }
                     @if (dispatch.dueAmount > 0) {
                       <div class="dispatch-payment-summary">
-                        Rec {{ formatMoney(dispatch.receivedAmount) }} · Due {{ formatMoney(dispatch.dueAmount) }}
+                        <span class="received-amount">Rec {{ formatMoney(dispatch.receivedAmount) }}</span>
+                        · <span class="due-amount">Due {{ formatMoney(dispatch.dueAmount) }}</span>
                       </div>
                     }
                     @if (!readOnly() && paymentEditId() === dispatch.id) {
                       <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch.record)">
                         <div class="payment-fields-grid">
                           <label>
-                            Status
+                            Payment status
                             <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch.record, paymentAmountInput)">
                               <option value="PENDING">Pending</option>
                               <option value="PARTIAL">Partial</option>
@@ -303,11 +324,19 @@
         <div class="form-grid dispatch-top-fields">
           <label>
             Dispatch date
-            <input formControlName="dispatchDate" type="date" [max]="todayIsoDate" />
+            <input
+              formControlName="dispatchDate"
+              type="date"
+              [max]="todayIsoDate"
+              [attr.aria-invalid]="dispatchDateError() ? 'true' : null"
+            />
+            @if (dispatchDateError(); as error) {
+              <small class="dispatch-field-error">{{ error }}</small>
+            }
           </label>
           <div class="form-span buyer-select-field">
             <span class="buyer-select-label">
-              <label for="dispatch-buyer-id">Company name</label>
+              <label for="dispatch-buyer-id">Buyer name</label>
             </span>
             <div class="buyer-select-row">
               <div
@@ -321,6 +350,7 @@
                   type="button"
                   aria-haspopup="listbox"
                   [attr.aria-expanded]="buyerDropdownOpen()"
+                  [attr.aria-invalid]="dispatchBuyerError() ? 'true' : null"
                   aria-controls="dispatch-company-options"
                   [disabled]="busy() || !buyers().length"
                   (click)="toggleBuyerDropdown()"
@@ -342,7 +372,7 @@
                       [class.selected]="!dispatchForm.controls.buyerId.value"
                       [attr.aria-selected]="!dispatchForm.controls.buyerId.value"
                       (click)="selectBuyer('')"
-                    >Select a saved company</button>
+                    >Select Buyer</button>
                 @for (buyer of buyers(); track buyer.id) {
                       <button
                         type="button"
@@ -357,6 +387,9 @@
                 }
               </div>
             </div>
+            @if (dispatchBuyerError(); as error) {
+              <small class="dispatch-field-error">{{ error }}</small>
+            }
           </div>
         </div>
 
@@ -365,7 +398,10 @@
             <h3>Select items to dispatch</h3>
             <span class="dispatch-selected-count">{{ selectedDispatchItemCount() }} selected</span>
           </div>
-          <div class="dispatch-stock-checklist">
+          <div
+            class="dispatch-stock-checklist"
+            [attr.aria-invalid]="dispatchItemsError() ? 'true' : null"
+          >
             @if (!dispatchItems.length) {
               <p class="dispatch-stock-empty">No harvested stock is currently available to dispatch.</p>
             }
@@ -381,7 +417,6 @@
                       formControlName="selected"
                       type="checkbox"
                       [attr.aria-label]="'Dispatch ' + stockItem.cropName + ', ' + stockItem.gradeName"
-                      [disabled]="busy()"
                       (change)="onDispatchItemSelectionChange(item, $event)"
                     />
                     <span class="dispatch-stock-item-info">
@@ -417,16 +452,14 @@
               </article>
             }
           </div>
+          @if (dispatchItemsError(); as error) {
+            <small class="dispatch-field-error">{{ error }}</small>
+          }
         </section>
-
-        <div class="dispatch-grand-total">
-          <span>{{ totalQuantitySummary() }}</span>
-          <strong>{{ formatMoney(grandTotal()) }}</strong>
-        </div>
 
         <div class="payment-fields-grid">
           <div class="status-select-field">
-            <span>Status</span>
+            <span>Payment status</span>
             <div
               class="status-select-dropdown"
               [class.is-open]="paymentStatusDropdownOpen()"
@@ -437,7 +470,7 @@
                 type="button"
                 role="combobox"
                 aria-haspopup="listbox"
-                aria-label="Status"
+                aria-label="Payment status"
                 aria-controls="dispatch-payment-status-options"
                 [attr.aria-expanded]="paymentStatusDropdownOpen()"
                 [disabled]="busy()"
@@ -482,7 +515,7 @@
               <span>Amt Received (₹)</span>
               <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
             </span>
-            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" [readonly]="dispatchForm.controls.paymentStatus.value === 'PENDING'" (input)="onDispatchAmountChange()" />
+            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
           </label>
         </div>
         <div class="dialog-actions">
@@ -531,6 +564,7 @@
                     min="0.01"
                     [max]="stockItem.availableQuantity"
                     step="0.01"
+                    placeholder="0"
                     [attr.aria-invalid]="!!draftQuantityError()"
                   />
                 </label>
@@ -546,9 +580,25 @@
                     type="number"
                     min="0.01"
                     step="0.01"
+                    placeholder="0"
                     [attr.aria-invalid]="!!draftRateError()"
                   />
                 </label>
+                @if (lastSoldRates(stockItem); as rates) {
+                  <div class="dispatch-last-sold-rates">
+                    <span>Last sold rates by buyer</span>
+                    @if (rates.length) {
+                      @for (rate of rates; track rate.buyerKey) {
+                        <small>
+                          <span>{{ rate.buyerName }}</span>
+                          <strong>{{ formatMoney(rate.rate) }} / {{ formatRateUnit(rate.unit) }}</strong>
+                        </small>
+                      }
+                    } @else {
+                      <small>No previous sales recorded.</small>
+                    }
+                  </div>
+                }
                 @if (draftRateError(); as error) {
                   <small class="dispatch-field-error">{{ error }}</small>
                 }
@@ -560,7 +610,15 @@
             </div>
             <div class="dispatch-item-config-actions">
               <button class="secondary-action" type="button" (click)="cancelDispatchItemDialog()">Cancel</button>
-              <button class="primary-action" type="submit">Confirm item</button>
+              <button
+                class="primary-action"
+                type="submit"
+                [disabled]="
+                  dispatchItemDraftForm.invalid ||
+                  !!draftQuantityError() ||
+                  !!draftRateError()
+                "
+              >Confirm item</button>
             </div>
           </form>
         </section>

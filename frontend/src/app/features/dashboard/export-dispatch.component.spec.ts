@@ -74,13 +74,29 @@ describe('ExportDispatchComponent', () => {
 
     const fixture = TestBed.createComponent(ExportDispatchComponent);
     fixture.componentRef.setInput('farmId', '1');
+    fixture.componentRef.setInput('view', 'stock');
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    expect(fixture.nativeElement.querySelector('.kpi-pending-zero')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.kpi-strip')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.record-list-toolbar')?.textContent)
+      .toContain('1 Crop');
+    const stockExpandButton = fixture.nativeElement.querySelector(
+      '.record-list-toolbar .accordion-bulk-action',
+    ) as HTMLButtonElement;
+    expect(stockExpandButton.textContent).toContain('Expand All');
+    stockExpandButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.stock-group-toggle').getAttribute('aria-expanded'))
+      .toBe('true');
+    expect(stockExpandButton.textContent).toContain('Collapse All');
+    stockExpandButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.stock-group-toggle').getAttribute('aria-expanded'))
+      .toBe('false');
     expect(component['availableDispatchItems']().map((item) => item.gradeName)).toEqual(['Grade A']);
     component['dispatches'].set([{
       id: '61',
@@ -101,6 +117,7 @@ describe('ExportDispatchComponent', () => {
       created_at: '2026-12-07T10:00:00Z',
       items: [],
     } satisfies ExportDispatch]);
+    fixture.componentRef.setInput('view', 'dispatches');
     fixture.detectChanges();
     expect(component['totalReceivedAmount']()).toBe(820);
     const kpiPills = [...fixture.nativeElement.querySelectorAll('.kpi-pill')] as HTMLElement[];
@@ -115,6 +132,8 @@ describe('ExportDispatchComponent', () => {
     expect(kpiPills[2].textContent).toContain('₹2,000.00');
     expect(kpiPills[2].classList.contains('kpi-pending-positive')).toBe(true);
 
+    fixture.componentRef.setInput('view', 'stock');
+    fixture.detectChanges();
     const stockGroup = fixture.nativeElement.querySelector('.stock-group-card') as HTMLElement;
     expect(stockGroup.textContent).toContain('Jaam');
     expect(stockGroup.querySelector('.stock-total-badge')?.textContent).toContain('150 kg');
@@ -208,7 +227,7 @@ describe('ExportDispatchComponent', () => {
     component['batches'].set([batch]);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelectorAll('.exports-subtabs button')[1].click();
+    fixture.componentRef.setInput('view', 'dispatches');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.exports-toolbar .primary-action').textContent.trim()).toBe('+ New Dispatch');
   });
@@ -241,26 +260,106 @@ describe('ExportDispatchComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
+    const makePriorSale = (
+      id: string,
+      buyerId: string,
+      companyName: string,
+      dispatchDate: string,
+      rate: number,
+    ): ExportDispatch => ({
+      id,
+      farm_id: '1',
+      buyer_id: buyerId,
+      dispatch_date: dispatchDate,
+      company_name: companyName,
+      location: '',
+      contact_person: '',
+      contact_mobile: null,
+      total_boxes: 1,
+      total_weight_kg: 1,
+      total_amount: rate,
+      amount_received: rate,
+      payment_status: 'PAID',
+      notes: null,
+      created_by: '2',
+      created_at: `${dispatchDate}T10:00:00Z`,
+      items: [{
+        id: `item-${id}`,
+        dispatch_id: id,
+        harvest_batch_id: null,
+        chunk_id: null,
+        crop_name: 'Jaam',
+        grade_name: 'Grade A',
+        quantity: 1,
+        unit: 'kg',
+        rate_per_unit: rate,
+        boxes_sold: null,
+        weight_kg: 1,
+        rate_per_kg: rate,
+        line_amount: rate,
+        chunk_code: null,
+      }],
+    });
+    component['dispatches'].set([
+      makePriorSale('buyer-a-old', savedBuyers[0].id, 'Other Produce', '2026-12-05', 9),
+      makePriorSale('buyer-a-new', savedBuyers[0].id, 'Other Produce', '2026-12-06', 12),
+      makePriorSale('buyer-b', savedBuyers[1].id, 'Fresh Exports', '2026-12-04', 11),
+    ]);
     component['openDispatchModal']();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.buyer-select-trigger').getAttribute('aria-invalid'))
+      .toBe('true');
+    expect(fixture.nativeElement.querySelector('.buyer-select-field .dispatch-field-error').textContent)
+      .toContain('Please select a buyer.');
+    expect(fixture.nativeElement.querySelector('.dispatch-stock-checklist').getAttribute('aria-invalid'))
+      .toBe('true');
+    expect(fixture.nativeElement.querySelector('.dispatch-items-editor > .dispatch-field-error').textContent)
+      .toContain('Select at least one stock item');
+    expect((fixture.nativeElement.querySelector('.dispatch-stock-item-header input') as HTMLInputElement).disabled)
+      .toBe(true);
     await component['saveDispatch']();
     fixture.detectChanges();
     expect(exportService.createExportDispatch).not.toHaveBeenCalled();
-    expect(notifications.error).toHaveBeenCalledWith('Select a saved company before creating the dispatch.');
-    expect(fixture.nativeElement.querySelector('.dispatch-dialog [role="alert"]').textContent).toContain('Select a saved company');
+    expect(notifications.error).toHaveBeenCalledWith('Please select a buyer before creating the dispatch.');
+    expect(fixture.nativeElement.querySelector('.dispatch-dialog [role="alert"]').textContent).toContain('Please select a buyer');
 
     component['dispatchForm'].patchValue({
       dispatchDate: '2026-12-07',
-      buyerId: savedBuyers[1].id,
       paymentStatus: 'PARTIAL',
       amountReceived: 50,
     });
+    component['selectBuyer'](savedBuyers[1].id);
+    fixture.detectChanges();
     const dispatchItem = component['dispatchItems'].at(0);
     const dispatchCheckbox = fixture.nativeElement.querySelector('.dispatch-stock-item-header input') as HTMLInputElement;
+    expect(dispatchCheckbox.disabled).toBe(false);
     dispatchCheckbox.checked = true;
     dispatchCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.dispatch-item-config-dialog')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#dispatch-item-config-title').textContent).toContain('Jaam · Grade A');
+    const priorRates = [...fixture.nativeElement.querySelectorAll('.dispatch-last-sold-rates small')] as HTMLElement[];
+    expect(priorRates).toHaveLength(2);
+    expect(priorRates[0].textContent).toContain('Other Produce');
+    expect(priorRates[0].textContent).toContain('₹12.00 / kg');
+    expect(priorRates[1].textContent).toContain('Fresh Exports');
+    expect(priorRates[1].textContent).toContain('₹11.00 / kg');
+    expect(priorRates.map((rate) => rate.textContent).join(' ')).not.toContain('₹9.00');
+    const draftInputs = fixture.nativeElement.querySelectorAll('.dispatch-item-config-fields input') as NodeListOf<HTMLInputElement>;
+    expect(draftInputs[0].value).toBe('');
+    expect(draftInputs[0].placeholder).toBe('0');
+    expect(draftInputs[0].getAttribute('aria-invalid')).toBe('true');
+    expect(draftInputs[1].value).toBe('');
+    expect(draftInputs[1].placeholder).toBe('0');
+    expect(draftInputs[1].getAttribute('aria-invalid')).toBe('true');
+    expect((fixture.nativeElement.querySelector('.dispatch-item-config-actions .primary-action') as HTMLButtonElement).disabled).toBe(true);
+    component['dispatchItemDraftForm'].patchValue({
+      quantity: 151,
+      ratePerUnit: 10.5,
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.dispatch-item-config-actions .primary-action') as HTMLButtonElement).disabled).toBe(true);
+
     component['cancelDispatchItemDialog']();
     fixture.detectChanges();
     expect((fixture.nativeElement.querySelector('.dispatch-stock-item-header input') as HTMLInputElement).checked).toBe(false);
@@ -274,6 +373,8 @@ describe('ExportDispatchComponent', () => {
       quantity: 20,
       ratePerUnit: 10.5,
     });
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.dispatch-item-config-actions .primary-action') as HTMLButtonElement).disabled).toBe(false);
     component['confirmDispatchItemDialog']();
     fixture.detectChanges();
 
@@ -365,6 +466,61 @@ describe('ExportDispatchComponent', () => {
     expect(component['dispatchForm'].controls.dispatchDate.value).toBe('2026-12-06');
     expect(component['dispatchForm'].controls.buyerId.value).toBe(savedBuyers[0].id);
     expect(fixture.nativeElement.textContent).toContain(savedBuyers[0].contact_person);
+  });
+
+  it('prefills the total as paid unless the user manually selects a payment status', async () => {
+    const exportService = {
+      getHarvestBatches: vi.fn().mockResolvedValue([batch]),
+      getExportDispatches: vi.fn().mockResolvedValue([]),
+      getDispatchBuyers: vi.fn().mockResolvedValue(savedBuyers),
+      createDispatchBuyer: vi.fn(),
+      updateDispatchBuyer: vi.fn(),
+      createExportDispatch: vi.fn(),
+      updateDispatchPayment: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [ExportDispatchComponent],
+      providers: [
+        { provide: ExportDispatchService, useValue: exportService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDispatchComponent);
+    fixture.componentRef.setInput('farmId', '1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+
+    const component = fixture.componentInstance;
+    component['openDispatchModal']();
+    const item = component['dispatchItems'].at(0);
+    item.controls.selected.setValue(true);
+    item.controls.configured.setValue(true);
+    item.controls.quantity.setValue(2);
+    item.controls.ratePerUnit.setValue(45);
+    component['onDispatchTotalsChange']();
+
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PAID');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBe(90);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.payment-fields-grid input[formControlName="amountReceived"]') as HTMLInputElement).value).toBe('90');
+
+    component['selectDispatchPaymentStatus']('PENDING');
+    item.controls.quantity.setValue(3);
+    component['onDispatchTotalsChange']();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PENDING');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBe(0);
+
+    const receivedAmountInput = fixture.nativeElement.querySelector(
+      '.payment-fields-grid input[formControlName="amountReceived"]',
+    ) as HTMLInputElement;
+    expect(receivedAmountInput.readOnly).toBe(false);
+    receivedAmountInput.value = '45';
+    receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PARTIAL');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBe(45);
   });
 
   it('caps additional payment at the due amount and submits the cumulative received total', async () => {
@@ -595,7 +751,6 @@ describe('ExportDispatchComponent', () => {
         dispatch_date: '2026-12-04',
       }),
     ]);
-    component['selectTab']('dispatches');
     fixture.detectChanges();
 
     const groups = component['companyDispatchGroups']();
@@ -618,14 +773,36 @@ describe('ExportDispatchComponent', () => {
     expect(companyCards[0].querySelector('.company-dispatch-toggle')?.getAttribute('aria-expanded'))
       .toBe('false');
     expect(companyCards[0].querySelectorAll('.dispatch-subcard')).toHaveLength(0);
+    const buyerExpandButton = fixture.nativeElement.querySelector(
+      '.exports-toolbar .accordion-bulk-action',
+    ) as HTMLButtonElement;
+    expect(buyerExpandButton.textContent).toContain('Expand All');
+    buyerExpandButton.click();
+    fixture.detectChanges();
+    expect(companyCards.every((card) =>
+      card.querySelector('.company-dispatch-toggle')?.getAttribute('aria-expanded') === 'true',
+    )).toBe(true);
+    expect(buyerExpandButton.textContent).toContain('Collapse All');
+    buyerExpandButton.click();
+    fixture.detectChanges();
+    expect(companyCards.every((card) =>
+      card.querySelector('.company-dispatch-toggle')?.getAttribute('aria-expanded') === 'false',
+    )).toBe(true);
     component['toggleDispatchBuyer'](groups[0].key);
     fixture.detectChanges();
     expect(companyCards[0].querySelectorAll('.dispatch-subcard')).toHaveLength(2);
     expect(companyCards[0].textContent).toContain('Ganesh Gupta · 457896895 · Durg');
     expect(companyCards[0].querySelector('.dispatch-item-name')?.textContent)
-      .toContain('Sitafal · Grade B');
+      .toContain('Sitafal');
+    expect(companyCards[0].querySelector('.dispatch-item-grade')?.textContent)
+      .toContain('Grade B');
     expect(companyCards[0].querySelector('.dispatch-item-quantity')?.textContent)
-      .toContain('1 Boxes (12 kg) @ ₹55.00/kg');
+      .toContain('12 kg');
+    expect(companyCards[0].querySelector('.dispatch-item-rate')?.textContent)
+      .toContain('₹55.00/kg');
+    const itemTables = [...companyCards[0].querySelectorAll('.dispatch-items-table')] as HTMLTableElement[];
+    expect(itemTables).toHaveLength(2);
+    expect(itemTables.map((table) => table.querySelectorAll('thead th').length)).toEqual([4, 4]);
     expect(companyCards[0].querySelectorAll('.payment-open')).toHaveLength(1);
     expect(companyCards[0].querySelectorAll('.dispatch-payment-summary')).toHaveLength(1);
   });
@@ -657,7 +834,6 @@ describe('ExportDispatchComponent', () => {
 
     const component = fixture.componentInstance;
     expect(fixture.nativeElement.querySelector('.exports-toolbar .primary-action')).toBeNull();
-    component['activeTab'].set('dispatches');
     const dispatch: ExportDispatch = {
       id: 'readonly-dispatch',
       farm_id: '1',
