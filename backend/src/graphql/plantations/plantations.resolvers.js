@@ -13,6 +13,7 @@ const yieldUnits = new Set(['kg', 'quintal', 'ton', 'litre', 'pieces', 'crates',
 
 function validatePlantationInput(input, { requireMaterial = false } = {}) {
   const plantName = requiredText(normalizeLower(input.plantName), 'Plant name', 100);
+  const outputName = requiredText(input.outputName, 'Output name', 150);
   const requestedPlantCount = input.plantCount == null ? null : Number(input.plantCount);
   const expectedYieldQty = Number(input.expectedYieldQty);
   const expectedYieldUnit = requiredText(normalizeLower(input.expectedYieldUnit), 'Expected yield unit', 20);
@@ -62,6 +63,7 @@ function validatePlantationInput(input, { requireMaterial = false } = {}) {
   return {
     chunkId: positiveId(input.chunkId, 'Chunk ID'),
     plantName,
+    outputName,
     plantCategory: input.plantCategory ?? null,
     plantCount,
     expectedYieldType: input.expectedYieldType,
@@ -73,9 +75,30 @@ function validatePlantationInput(input, { requireMaterial = false } = {}) {
   };
 }
 
+async function validatePlantationOutputLock(client, farmId, values, excludePlantationId = null) {
+  const result = await client.query(
+    `SELECT expected_yield_type, expected_yield_unit
+     FROM chunk_plantations
+     WHERE farm_id = $1 AND chunk_id = $2
+       AND LOWER(BTRIM(output_name)) = LOWER(BTRIM($3))
+       AND ($4::int IS NULL OR id <> $4)
+     ORDER BY id
+     FOR UPDATE`,
+    [farmId, values.chunkId, values.outputName, excludePlantationId],
+  );
+  if (
+    result.rows.some((existing) =>
+      existing.expected_yield_type !== values.expectedYieldType ||
+      existing.expected_yield_unit !== values.expectedYieldUnit,
+    )
+  ) {
+    throw fail('Output type and unit are locked to match earlier plantations for this output in this chunk.');
+  }
+}
+
 async function loadPlantation(client, farmId, plantationId) {
   const result = await client.query(
-    `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name,
+    `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.output_name,
             cp.plant_category, cp.plant_count,
             expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
             expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
@@ -142,7 +165,7 @@ export const plantationResolvers = {
         }
       }
       const result = await pool.query(
-        `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name,
+        `SELECT cp.id, cp.chunk_id, cp.farm_id, cp.plant_name, cp.output_name,
                 cp.plant_category, cp.plant_count,
                 expected_yield_type, expected_yield_qty::float8 AS expected_yield_qty,
                 expected_yield_unit, TO_CHAR(planted_date, 'YYYY-MM-DD') AS planted_date,
@@ -177,6 +200,8 @@ export const plantationResolvers = {
           [values.chunkId, id],
         );
         if (!chunk.rows[0]) throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
+
+        await validatePlantationOutputLock(client, id, values);
 
         let unitCost = 0;
         if (values.materialItemId !== null) {
@@ -222,15 +247,16 @@ export const plantationResolvers = {
         const materialCost = Math.round(values.materialQuantity * unitCost * 100) / 100;
         const inserted = await client.query(
           `INSERT INTO chunk_plantations
-             (chunk_id, farm_id, plant_name, plant_category, plant_count,
+             (chunk_id, farm_id, plant_name, output_name, plant_category, plant_count,
               expected_yield_type, expected_yield_qty, expected_yield_unit,
               planted_date, created_by, material_item_id, material_quantity, material_cost)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
            RETURNING id`,
           [
-            values.chunkId, id, values.plantName, values.plantCategory, values.plantCount,
-            values.expectedYieldType, values.expectedYieldQty, values.expectedYieldUnit,
-            values.plantedDate, user.id, values.materialItemId, values.materialQuantity, materialCost,
+            values.chunkId, id, values.plantName, values.outputName,
+            values.plantCategory, values.plantCount, values.expectedYieldType,
+            values.expectedYieldQty, values.expectedYieldUnit, values.plantedDate,
+            user.id, values.materialItemId, values.materialQuantity, materialCost,
           ],
         );
         const createdId = inserted.rows[0].id;
@@ -259,37 +285,67 @@ export const plantationResolvers = {
       if (values.materialItemId !== null || values.materialQuantity !== null) {
         throw fail('Planting material can only be recorded when creating a plantation.');
       }
-      const chunk = await pool.query(
-        `SELECT id FROM plots
-         WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
-        [values.chunkId, id],
-      );
-      if (!chunk.rows[0]) {
-        throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
-      }
-      const updated = await pool.query(
-        `UPDATE chunk_plantations
-         SET chunk_id = $3, plant_name = $4, plant_category = $5, plant_count = $6,
-             expected_yield_type = $7, expected_yield_qty = $8,
-             expected_yield_unit = $9, planted_date = $10,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE farm_id = $1 AND id = $2`,
-        [
-          id,
-          plantation,
-          values.chunkId,
-          values.plantName,
-          values.plantCategory,
-          values.plantCount,
-          values.expectedYieldType,
-          values.expectedYieldQty,
-          values.expectedYieldUnit,
-          values.plantedDate,
-        ],
-      );
-      if (updated.rowCount === 0) {
-        throw fail('Plantation was not found for this farm.', 'NOT_FOUND');
-      }
+      await withTransaction(async (client) => {
+        const current = await client.query(
+          `SELECT chunk_id FROM chunk_plantations WHERE farm_id = $1 AND id = $2`,
+          [id, plantation],
+        );
+        if (!current.rows[0]) {
+          throw fail('Plantation was not found for this farm.', 'NOT_FOUND');
+        }
+        const chunkIds = [...new Set([Number(current.rows[0].chunk_id), values.chunkId])].sort((a, b) => a - b);
+        const chunks = await client.query(
+          `SELECT id, is_active, is_disabled FROM plots
+           WHERE farm_id = $1 AND id = ANY($2::int[])
+           ORDER BY id
+           FOR UPDATE`,
+          [id, chunkIds],
+        );
+        const targetChunk = chunks.rows.find((chunk) => Number(chunk.id) === values.chunkId);
+        if (
+          chunks.rows.length !== chunkIds.length ||
+          !targetChunk ||
+          !targetChunk.is_active ||
+          targetChunk.is_disabled
+        ) {
+          throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
+        }
+        const lockedPlantation = await client.query(
+          `SELECT chunk_id FROM chunk_plantations
+           WHERE farm_id = $1 AND id = $2
+           FOR UPDATE`,
+          [id, plantation],
+        );
+        if (
+          !lockedPlantation.rows[0] ||
+          Number(lockedPlantation.rows[0].chunk_id) !== Number(current.rows[0].chunk_id)
+        ) {
+          throw fail('Plantation changed while it was being edited. Refresh and try again.');
+        }
+        await validatePlantationOutputLock(client, id, values, plantation);
+        await client.query(
+          `UPDATE chunk_plantations
+           SET chunk_id = $3, plant_name = $4, output_name = $5,
+               plant_category = $6, plant_count = $7,
+               expected_yield_type = $8, expected_yield_qty = $9,
+               expected_yield_unit = $10, planted_date = $11,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE farm_id = $1 AND id = $2`,
+          [
+            id,
+            plantation,
+            values.chunkId,
+            values.plantName,
+            values.outputName,
+            values.plantCategory,
+            values.plantCount,
+            values.expectedYieldType,
+            values.expectedYieldQty,
+            values.expectedYieldUnit,
+            values.plantedDate,
+          ],
+        );
+      });
       return loadPlantation(pool, id, plantation);
     },
 

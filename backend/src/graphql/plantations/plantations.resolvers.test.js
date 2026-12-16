@@ -52,6 +52,7 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
         chunk_id: chunkId,
         farm_id: farmId,
         plant_name: 'mango',
+        output_name: 'Mango',
         plant_category: null,
         plant_count: 2,
         expected_yield_type: 'FRUIT',
@@ -87,6 +88,7 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
         input: {
           chunkId: String(chunkId),
           plantName: 'Mango',
+          outputName: 'Mango',
           plantCategory: null,
           plantCount: 7,
           expectedYieldType: 'FRUIT',
@@ -105,11 +107,63 @@ test('addChunkPlantation accepts box as an expected yield unit', async () => {
     );
 
     assert.equal(plantation.expected_yield_unit, 'box');
+    assert.equal(plantation.output_name, 'Mango');
     const insert = calls.find(({ sql }) => sql.startsWith('INSERT INTO chunk_plantations'));
-    assert.equal(insert.values[7], 'box');
-    assert.equal(insert.values[4], 2);
+    assert.equal(insert.values[8], 'box');
+    assert.equal(insert.values[5], 2);
   } finally {
     pool.query = originalQuery;
+    pool.connect = originalConnect;
+  }
+});
+
+test('addChunkPlantation rejects a conflicting output type or unit for the same output name and chunk', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT id FROM plots')) return { rows: [{ id: 31 }] };
+      if (sql.includes('FROM chunk_plantations')) {
+        return { rows: [{ expected_yield_type: 'FRUIT', expected_yield_unit: 'pieces' }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plantationResolvers.Mutation.addChunkPlantation(
+        null,
+        {
+          farmId: '24',
+          input: {
+            chunkId: '31',
+            plantName: 'Banana Sapling',
+            outputName: ' Thai Pink Guava ',
+            plantCategory: 'TREE',
+            plantCount: 2,
+            expectedYieldType: 'FRUIT',
+            expectedYieldQty: 5,
+            expectedYieldUnit: 'kg',
+            plantedDate: null,
+            materialItemId: '58',
+            materialQuantity: 1,
+          },
+        },
+        {
+          user: { id: 9 },
+          ownedFarmIds: new Set(),
+          supervisorFarmIds: new Set([24]),
+        },
+      ),
+      /Output type and unit are locked to match earlier plantations for this output in this chunk/,
+    );
+    const outputLockQuery = calls.find(({ sql }) => sql.includes('FROM chunk_plantations'));
+    assert.match(outputLockQuery.sql, /LOWER\(BTRIM\(output_name\)\)/);
+    assert.equal(outputLockQuery.values[2], 'Thai Pink Guava');
+  } finally {
     pool.connect = originalConnect;
   }
 });
@@ -123,6 +177,7 @@ test('addChunkPlantation requires planting material from Godown stock', async ()
         input: {
           chunkId: '31',
           plantName: 'Mango',
+          outputName: 'Mango',
           plantCategory: 'TREE',
           plantCount: 2,
           expectedYieldType: 'FRUIT',
@@ -150,6 +205,7 @@ test('addChunkPlantation uses whole Godown quantities as plant counts', async ()
         input: {
           chunkId: '31',
           plantName: 'Mango',
+          outputName: 'Mango',
           plantCategory: null,
           plantCount: 1,
           expectedYieldType: 'FRUIT',
@@ -192,6 +248,7 @@ test('addChunkPlantation requires the planted name to match the selected Godown 
           input: {
             chunkId: '31',
             plantName: 'Mango',
+            outputName: 'Mango',
             plantCategory: 'TREE',
             plantCount: 2,
             expectedYieldType: 'FRUIT',
@@ -240,6 +297,7 @@ test('addChunkPlantation rejects material quantity when Godown has no stock', as
           input: {
             chunkId: '31',
             plantName: 'Mango',
+            outputName: 'Mango',
             plantCategory: 'TREE',
             plantCount: 2,
             expectedYieldType: 'FRUIT',

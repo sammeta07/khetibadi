@@ -56,6 +56,31 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('app-toast-notifications')).not.toBeNull();
   });
 
+  it('omits Workspace and labels the Godown navigation link', () => {
+    const fixture = TestBed.createComponent(App);
+    vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
+    const authState = TestBed.inject(AuthStateService);
+    authState.setAccessToken('test-token');
+    authState.setUser({
+      id: 'user-1',
+      name: 'Supervisor',
+      mobile: null,
+      email: 'supervisor@example.com',
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+    authState.markAuthenticatedSessionReady();
+
+    fixture.detectChanges();
+
+    const navigation = fixture.nativeElement.querySelector('.bottom-nav') as HTMLElement;
+    expect(navigation.textContent).not.toContain('Workspace');
+    expect(navigation.textContent).toContain('Godown');
+    expect(navigation.textContent).not.toContain('Stock In');
+  });
+
   it('shows login error notifications without an authenticated session', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/login');

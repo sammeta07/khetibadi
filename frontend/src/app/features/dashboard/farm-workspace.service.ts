@@ -13,6 +13,7 @@ export interface ChunkPlantation {
   chunk_id: string;
   farm_id: string;
   plant_name: string;
+  output_name: string;
   plant_category: 'TREE' | 'PLANT' | 'CROP' | 'HERB' | null;
   plant_count: number;
   expected_yield_type: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
@@ -23,6 +24,14 @@ export interface ChunkPlantation {
   material_item_id?: string | null;
   material_quantity?: number | null;
   material_cost?: number | null;
+}
+
+export interface HarvestPlantationSummary {
+  plantationId: string;
+  outputName: string;
+  outputType: ChunkPlantation['expected_yield_type'];
+  expectedQuantity: number;
+  unit: string;
 }
 
 export interface WorkspaceMasterData {
@@ -49,6 +58,7 @@ interface FarmMasterDataResponse {
 export interface PlantationInput {
   chunkId: string;
   plantName: string;
+  outputName: string;
   plantCategory: 'TREE' | 'PLANT' | 'CROP' | 'HERB' | null;
   plantCount: number;
   expectedYieldType: 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
@@ -97,6 +107,7 @@ export interface SaveChunkActionEntryInput {
   waterUnit?: string | null;
   durationMinutes?: number | null;
   plantationId?: string | null;
+  unit?: string | null;
   cropName?: string | null;
   gradeName?: string | null;
   totalBoxes?: number | null;
@@ -171,7 +182,7 @@ export class FarmWorkspaceService {
     const result = await this.graphql.request<{ getChunkPlantations: ChunkPlantation[] }>(`
       query($farmId: ID!) {
         getChunkPlantations(farmId: $farmId) {
-          id chunk_id farm_id plant_name plant_category plant_count
+          id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
           material_item_id material_quantity material_cost
         }
@@ -252,7 +263,7 @@ export class FarmWorkspaceService {
     const response = await this.graphql.request<{ addChunkPlantation: ChunkPlantation }>(`
       mutation($farmId: ID!, $input: ChunkPlantationInput!) {
         addChunkPlantation(farmId: $farmId, input: $input) {
-          id chunk_id farm_id plant_name plant_category plant_count
+          id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
           material_item_id material_quantity material_cost
         }
@@ -269,7 +280,7 @@ export class FarmWorkspaceService {
     const response = await this.graphql.request<{ updateChunkPlantation: ChunkPlantation }>(`
       mutation($farmId: ID!, $plantationId: ID!, $input: ChunkPlantationInput!) {
         updateChunkPlantation(farmId: $farmId, plantationId: $plantationId, input: $input) {
-          id chunk_id farm_id plant_name plant_category plant_count
+          id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
           material_item_id material_quantity material_cost
         }

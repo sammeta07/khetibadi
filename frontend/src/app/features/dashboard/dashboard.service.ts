@@ -5,6 +5,7 @@ import {
   AppUser,
   ChunkAction,
   Farm,
+  FarmActionUsageCount,
   FarmInvitation,
 } from '../../shared/models/domain.models';
 import { RegisterFarmInput } from '../farm-setup/farm-setup.models';
@@ -89,6 +90,7 @@ export class DashboardService {
       godownStockValue: number;
       chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
       effectiveActions: ChunkAction[];
+      actionUsageCounts: FarmActionUsageCount[];
     }) => void,
   ): Promise<{
     chunksCount: number;
@@ -97,10 +99,12 @@ export class DashboardService {
     godownStockValue: number;
     chunks: Array<{ id: string; chunkCode: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
     effectiveActions: ChunkAction[];
+    actionUsageCounts: FarmActionUsageCount[];
   }> {
     const toStats = (masterData: {
       chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
       effectiveActions: ChunkAction[];
+      actionUsageCounts: FarmActionUsageCount[];
       members: Array<{ role: string; is_active: boolean }>;
       workers: Array<{ id: string }>;
       stock: Array<{ stockValue: number }>;
@@ -119,11 +123,13 @@ export class DashboardService {
         canDisable: chunk.canDisable,
       })),
       effectiveActions: masterData.effectiveActions ?? [],
+      actionUsageCounts: masterData.actionUsageCounts ?? [],
     });
     const result = await this.graphql.request<{
       getFarmMasterData: {
         chunks: Array<{ id: string; chunk_code: string; is_active: boolean; isDisabled: boolean; canDisable: boolean }>;
         effectiveActions: ChunkAction[];
+        actionUsageCounts: FarmActionUsageCount[];
         members: Array<{ role: string; is_active: boolean }>;
       };
       farmWorkers: Array<{ id: string }>;
@@ -133,6 +139,7 @@ export class DashboardService {
         getFarmMasterData(farmId: $farmId) {
           chunks { id chunk_code is_active isDisabled canDisable }
           effectiveActions { id code label sortOrder isActive }
+          actionUsageCounts { code recordedEntryCount }
           members { role is_active }
         }
         farmWorkers(farmId: $farmId) { id }

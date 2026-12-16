@@ -13,6 +13,9 @@ export interface HarvestBatch {
   remaining_boxes: number;
   total_weight_kg: number;
   remaining_weight_kg: number;
+  quantity: number;
+  remaining_quantity: number;
+  unit: string;
   notes: string | null;
   created_by: string | null;
   created_at: string;
@@ -44,9 +47,12 @@ export interface ExportDispatchItem {
   chunk_id: string | null;
   crop_name: string;
   grade_name: string;
-  boxes_sold: number;
-  weight_kg: number;
-  rate_per_kg: number;
+  quantity: number;
+  unit: string;
+  rate_per_unit: number;
+  boxes_sold: number | null;
+  weight_kg: number | null;
+  rate_per_kg: number | null;
   line_amount: number;
   chunk_code: string | null;
 }
@@ -103,15 +109,14 @@ export interface CreateExportDispatchInput {
   dispatchDate: string;
   amountReceived: number;
   paymentStatus: DispatchPaymentStatus;
-  packagingItemId?: string;
-  packagingQuantity?: number;
   notes: string | null;
   items: Array<{
+    harvestBatchId: string;
     cropName: string;
     gradeName: string;
-    boxesSold: number;
-    weightKg: number;
-    ratePerKg: number;
+    quantity: number;
+    unit: string;
+    ratePerUnit: number;
   }>;
 }
 
@@ -125,6 +130,7 @@ export class ExportDispatchService {
         harvestBatches(farmId: $farmId, onlyAvailable: $onlyAvailable) {
           id farm_id chunk_id plantation_id crop_name grade_name harvest_date
           total_boxes remaining_boxes total_weight_kg remaining_weight_kg
+          quantity remaining_quantity unit
           notes created_by created_at chunk_code plantation_name
         }
       }
@@ -153,7 +159,7 @@ export class ExportDispatchService {
           notes created_by created_at
           items {
             id dispatch_id harvest_batch_id chunk_id crop_name grade_name
-            boxes_sold weight_kg rate_per_kg line_amount chunk_code
+            quantity unit rate_per_unit boxes_sold weight_kg rate_per_kg line_amount chunk_code
           }
         }
       }
@@ -214,7 +220,7 @@ export class ExportDispatchService {
           notes created_by created_at
           items {
             id dispatch_id harvest_batch_id chunk_id crop_name grade_name
-            boxes_sold weight_kg rate_per_kg line_amount chunk_code
+            quantity unit rate_per_unit boxes_sold weight_kg rate_per_kg line_amount chunk_code
           }
         }
       }
@@ -239,7 +245,7 @@ export class ExportDispatchService {
           notes created_by created_at
           items {
             id dispatch_id harvest_batch_id chunk_id crop_name grade_name
-            boxes_sold weight_kg rate_per_kg line_amount chunk_code
+            quantity unit rate_per_unit boxes_sold weight_kg rate_per_kg line_amount chunk_code
           }
         }
       }

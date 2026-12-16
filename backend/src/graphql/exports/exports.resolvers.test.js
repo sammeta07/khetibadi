@@ -309,10 +309,11 @@ test('createExportDispatch rejects a future dispatch date', async () => {
           amountReceived: 0,
           paymentStatus: 'PENDING',
           items: [{
-            harvestBatchId: '51',
-            boxesSold: 1,
-            weightKg: 10,
-            ratePerKg: 10,
+            cropName: 'Jaam',
+            gradeName: 'Type 1',
+            quantity: 10,
+            unit: 'kg',
+            ratePerUnit: 10,
           }],
         },
       },
@@ -350,6 +351,9 @@ test('createHarvestBatch initializes remaining boxes and weight to the packed to
           remaining_boxes: 15,
           total_weight_kg: 150.25,
           remaining_weight_kg: 150.25,
+          quantity: 150.25,
+          remaining_quantity: 150.25,
+          unit: 'kg',
           chunk_code: 'C1',
           plantation_name: 'Jaam',
         }],
@@ -379,6 +383,8 @@ test('createHarvestBatch initializes remaining boxes and weight to the packed to
 
     assert.equal(batch.remaining_boxes, 15);
     assert.equal(batch.remaining_weight_kg, 150.25);
+    assert.equal(batch.quantity, 150.25);
+    assert.equal(batch.unit, 'kg');
     const insert = mock.calls.find((call) => call.sql.includes('INSERT INTO harvest_batches'));
     assert.deepEqual(insert.values, [
       farmId, chunkId, 41, 'Jaam', 'Type 1', '2026-12-07', 15, 150.25, null, 8,
@@ -411,8 +417,8 @@ test('createExportDispatch atomically saves items and deducts available stock', 
           chunk_id: chunkId,
           crop_name: 'Jaam',
           grade_name: 'Type 1',
-          remaining_boxes: 15,
-          remaining_weight_kg: 150,
+          remaining_quantity: 150,
+          unit: 'kg',
         }],
       };
     }
@@ -455,6 +461,9 @@ test('createExportDispatch atomically saves items and deducts available stock', 
           chunk_id: chunkId,
           crop_name: 'Jaam',
           grade_name: 'Type 1',
+          quantity: 20,
+          unit: 'kg',
+          rate_per_unit: 10.5,
           boxes_sold: 3,
           weight_kg: 20,
           rate_per_kg: 10.5,
@@ -479,9 +488,11 @@ test('createExportDispatch atomically saves items and deducts available stock', 
           notes: null,
           items: [{
             harvestBatchId: '51',
-            boxesSold: 3,
-            weightKg: 20,
-            ratePerKg: 10.5,
+            cropName: 'Jaam',
+            gradeName: 'Type 1',
+            quantity: 20,
+            unit: 'kg',
+            ratePerUnit: 10.5,
           }],
         },
       },
@@ -493,17 +504,17 @@ test('createExportDispatch atomically saves items and deducts available stock', 
     const header = mock.calls.find((call) => call.sql.includes('INSERT INTO export_dispatches'));
     assert.deepEqual(header.values, [
       farmId, buyerId, '2026-12-07', 'Fresh Exports', 'Mumbai', 'Ravi Sharma', null,
-      3, 20, 210, 50, 'PARTIAL', null, 8,
+      0, 20, 210, 50, 'PARTIAL', null, 8,
     ]);
     const deduction = mock.calls.find((call) => call.sql.includes('UPDATE harvest_batches'));
-    assert.deepEqual(deduction.values, [3, 20, 51, farmId]);
+    assert.deepEqual(deduction.values, [20, 'kg', 51, farmId]);
     assert.equal(mock.calls.at(-1).sql, 'COMMIT');
   } finally {
     mock.restore();
   }
 });
 
-test('createExportDispatch allocates grouped crop-grade stock across batches in FIFO order', async () => {
+test('createExportDispatch allocates matching-unit stock across batches in FIFO order', async () => {
   const mock = installClient(async (sql) => {
     if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
       return { rows: [] };
@@ -528,16 +539,16 @@ test('createExportDispatch allocates grouped crop-grade stock across batches in 
             chunk_id: 31,
             crop_name: 'Jaam',
             grade_name: 'Grade A',
-            remaining_boxes: 5,
-            remaining_weight_kg: 50,
+            remaining_quantity: 50,
+            unit: 'Boxes',
           },
           {
             id: 52,
             chunk_id: 32,
             crop_name: 'Jaam',
             grade_name: 'Grade A',
-            remaining_boxes: 10,
-            remaining_weight_kg: 100,
+            remaining_quantity: 100,
+            unit: 'Boxes',
           },
         ],
       };
@@ -563,8 +574,8 @@ test('createExportDispatch allocates grouped crop-grade stock across batches in 
           contact_person: 'Ravi Sharma',
           contact_mobile: null,
           total_boxes: 12,
-          total_weight_kg: 120,
-          total_amount: 1200,
+          total_weight_kg: 0,
+          total_amount: 120,
           amount_received: 0,
           payment_status: 'PENDING',
           notes: null,
@@ -592,25 +603,25 @@ test('createExportDispatch allocates grouped crop-grade stock across batches in 
           items: [{
             cropName: 'jaam',
             gradeName: 'grade a',
-            boxesSold: 12,
-            weightKg: 120,
-            ratePerKg: 10,
+            quantity: 12,
+            unit: 'Boxes',
+            ratePerUnit: 10,
           }],
         },
       },
       ownerContext,
     );
-    assert.equal(dispatch.total_boxes, 12);
+    assert.equal(dispatch.total_boxes, 0);
     const itemInserts = mock.calls.filter((call) => call.sql.includes('INSERT INTO export_dispatch_items'));
     assert.equal(itemInserts.length, 2);
     assert.deepEqual(itemInserts.map((call) => call.values), [
-      [61, 51, 31, 'Jaam', 'Grade A', 5, 50, 10, 500],
-      [61, 52, 32, 'Jaam', 'Grade A', 7, 70, 10, 700],
+      [61, 51, 31, 'Jaam', 'Grade A', 5, 'Boxes', 10, null, null, null, 50],
+      [61, 52, 32, 'Jaam', 'Grade A', 7, 'Boxes', 10, null, null, null, 70],
     ]);
     const deductions = mock.calls.filter((call) => call.sql.includes('UPDATE harvest_batches'));
     assert.deepEqual(deductions.map((call) => call.values), [
-      [5, 50, 51, farmId],
-      [7, 70, 52, farmId],
+      [5, 'Boxes', 51, farmId],
+      [7, 'Boxes', 52, farmId],
     ]);
     assert.equal(mock.calls.at(-1).sql, 'COMMIT');
   } finally {
@@ -641,8 +652,8 @@ test('createExportDispatch rolls back when the requested stock exceeds the batch
           chunk_id: chunkId,
           crop_name: 'Jaam',
           grade_name: 'Type 1',
-          remaining_boxes: 2,
-          remaining_weight_kg: 20,
+          remaining_quantity: 20,
+          unit: 'kg',
         }],
       };
     }
@@ -662,9 +673,11 @@ test('createExportDispatch rolls back when the requested stock exceeds the batch
             paymentStatus: 'PENDING',
             items: [{
               harvestBatchId: '51',
-              boxesSold: 3,
-              weightKg: 10,
-              ratePerKg: 10,
+              cropName: 'Jaam',
+              gradeName: 'Type 1',
+              quantity: 30,
+              unit: 'kg',
+              ratePerUnit: 10,
             }],
           },
         },

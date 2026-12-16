@@ -37,6 +37,7 @@ export const chunkActionTypeDefs = `
     waterUnit: String
     durationMinutes: Float
     plantationId: ID
+    unit: String
     cropName: String
     gradeName: String
     totalBoxes: Int

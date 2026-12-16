@@ -95,6 +95,12 @@
     outline: 2px solid #2e7d32;
     outline-offset: 2px;
   }
+
+  &:disabled {
+    color: #65756a;
+    cursor: default;
+    opacity: 1;
+  }
 }
 
 .workspace-farm-switcher svg {
@@ -500,6 +506,34 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.harvest-quantity-row {
+  align-items: end;
+}
+
+.harvest-unit-field {
+  display: grid;
+  gap: 5px;
+  color: #4c5c50;
+  font-size: 11px;
+  font-weight: 700;
+
+  strong {
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    border: 1px solid #d5e2d6;
+    border-radius: 8px;
+    padding: 0 10px;
+    background: #edf4ee;
+    color: #24553c;
+    font-size: 13px;
+  }
+}
+
+.harvest-expected-hint {
+  padding-top: 1px;
 }
 
 .chunk-action-grade-field {

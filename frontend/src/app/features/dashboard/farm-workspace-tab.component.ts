@@ -15,7 +15,7 @@ import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.comp
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { ChunkAction, Fertilizer, Plot } from '../../shared/models/domain.models';
-import { ChunkPlantation } from './farm-workspace.service';
+import { ChunkPlantation, HarvestPlantationSummary } from './farm-workspace.service';
 import { GodownItem } from '../farm-workspace/godown/godown.service';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 
@@ -26,6 +26,7 @@ type WorkspaceDropdown =
   | 'yieldUnit'
   | 'chunkMaterial'
   | 'harvestChunk'
+  | 'harvestOutputType'
   | 'harvestPlantation';
 type ExpectedYieldType = 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
 type WorkspaceDropdownPosition = { top: number; left: number; width: number; maxHeight: number };
@@ -85,6 +86,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly fertilizerStockChangingIds = this.workspace.fertilizerStockChangingIds;
   readonly plantationChunkId = this.workspace.plantationChunkId;
   readonly editingPlantation = this.workspace.editingPlantation;
+  readonly plantationOutputLock = this.workspace.plantationOutputLock;
   readonly plantationMaterials = this.workspace.plantationMaterials;
   readonly activeWorkspaceDropdown = signal<WorkspaceDropdown | null>(null);
   readonly workspaceDropdownPosition = signal<WorkspaceDropdownPosition | null>(null);
@@ -120,11 +122,13 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly totalPlants = this.workspace.totalPlants;
   readonly expectedYieldSummary = this.workspace.expectedYieldSummary;
   readonly selectedChunkCode = this.workspace.selectedChunkCode;
-  harvestPlantationsFor = (chunkId: string): ChunkPlantation[] =>
-    this.workspace.harvestPlantationsFor(chunkId);
+  harvestPlantationsFor = (chunkId: string, outputType?: ExpectedYieldType | ''): HarvestPlantationSummary[] =>
+    this.workspace.harvestPlantationsFor(chunkId, outputType);
+  harvestOutputTypesFor = (chunkId: string): ExpectedYieldType[] =>
+    this.workspace.harvestOutputTypesFor(chunkId);
 
   protected plantationLabel(plantation: ChunkPlantation): string {
-    return plantation.plant_name;
+    return plantation.output_name;
   }
   readonly plantationToDelete = signal<ChunkPlantation | null>(null);
   readonly viewingPlantationsChunk = signal<Plot | null>(null);
@@ -167,6 +171,10 @@ export class FarmWorkspaceTabComponent implements OnInit {
   openPlantationForm = (chunkId: string, plantation?: ChunkPlantation): void => {
     this.closeWorkspaceDropdown();
     this.workspace.openPlantationForm(chunkId, plantation);
+  };
+  selectHarvestOutputType = (outputType: ExpectedYieldType): void => {
+    this.closeWorkspaceDropdown();
+    this.workspace.selectHarvestOutputType(outputType);
   };
   openPlantationDetails = (chunk: Plot): void => this.viewingPlantationsChunk.set(chunk);
   closePlantationDetails = (): void => this.viewingPlantationsChunk.set(null);
@@ -249,10 +257,24 @@ export class FarmWorkspaceTabComponent implements OnInit {
   };
   selectedHarvestPlantationLabel = (): string => {
     const plantationId = this.chunkActionForm.controls.plantationId.value;
-    const plantations = this.harvestPlantationsFor(this.activeChunkAction()?.chunk.id ?? '');
-    return plantations.find((plantation) => plantation.id === plantationId)?.plant_name ??
-      'Select planted crop';
+    const outputType = this.chunkActionForm.controls.outputType.value;
+    const plantations = this.harvestPlantationsFor(
+      this.activeChunkAction()?.chunk.id ?? '',
+      outputType,
+    );
+    return plantations.find((plantation) => plantation.plantationId === plantationId)?.outputName ??
+      'Select output name';
   };
+  selectedHarvestOutputTypeLabel = (): string =>
+    this.expectedYieldTypeOptions.find(
+      (option) => option.value === this.chunkActionForm.controls.outputType.value,
+    )?.label ?? 'Select output type';
+  harvestOutputTypeLabel = (value: ExpectedYieldType): string =>
+    this.expectedYieldTypeOptions.find((option) => option.value === value)?.label ?? value;
+  selectedHarvestPlantation = (): HarvestPlantationSummary | null =>
+    this.workspace.selectedHarvestPlantation();
+  harvestUnitLabel = (unit: string): string =>
+    this.expectedYieldUnitOptions.find((option) => option.value === unit)?.label ?? unit;
   toggleWorkspaceDropdown = (dropdown: WorkspaceDropdown, event: Event): void => {
     if (this.activeWorkspaceDropdown() === dropdown) {
       this.closeWorkspaceDropdown();
@@ -270,9 +292,14 @@ export class FarmWorkspaceTabComponent implements OnInit {
           ? this.expectedYieldUnitOptions.length
           : dropdown === 'harvestChunk'
             ? this.harvestableChunks().length
-            : dropdown === 'harvestPlantation'
-              ? this.harvestPlantationsFor(this.activeChunkAction()?.chunk.id ?? '').length
-              : this.chunkActionMaterials().length + 1;
+            : dropdown === 'harvestOutputType'
+              ? this.harvestOutputTypesFor(this.activeChunkAction()?.chunk.id ?? '').length
+              : dropdown === 'harvestPlantation'
+                ? this.harvestPlantationsFor(
+                  this.activeChunkAction()?.chunk.id ?? '',
+                  this.chunkActionForm.controls.outputType.value,
+                ).length
+                : this.chunkActionMaterials().length + 1;
     const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
@@ -295,12 +322,11 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.workspaceDropdownPosition.set(null);
   };
   selectPlantingMaterial = (itemId: string): void => {
-    const control = this.plantationForm.controls.materialItemId;
-    control.setValue(itemId);
-    control.markAsDirty();
-    control.markAsTouched();
+    this.workspace.selectPlantingMaterial(itemId);
     this.closeWorkspaceDropdown();
   };
+  updatePlantationOutputLockForName = (): void =>
+    this.workspace.updatePlantationOutputLockForName();
   selectChunkActionMaterial = (itemId: string): void => {
     const control = this.chunkActionForm.controls.itemId;
     control.setValue(itemId);
@@ -309,6 +335,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.closeWorkspaceDropdown();
   };
   selectExpectedYieldType = (value: ExpectedYieldType): void => {
+    if (this.plantationOutputLock()) return;
     const control = this.plantationForm.controls.expectedYieldType;
     control.setValue(value);
     control.markAsDirty();
@@ -316,6 +343,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.closeWorkspaceDropdown();
   };
   selectExpectedYieldUnit = (value: string): void => {
+    if (this.plantationOutputLock()) return;
     const control = this.plantationForm.controls.expectedYieldUnit;
     control.setValue(value);
     control.markAsDirty();
@@ -331,10 +359,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.workspace.selectHarvestChunk(chunkId);
   };
   selectHarvestGrade = (grade: HarvestGrade): void => {
-    const control = this.chunkActionForm.controls.gradeName;
-    control.setValue(grade);
-    control.markAsDirty();
-    control.markAsTouched();
+    this.workspace.selectHarvestGrade(grade);
   };
   availablePlantingMaterialQuantity = (): number | null =>
     this.workspace.availablePlantingMaterialQuantity();

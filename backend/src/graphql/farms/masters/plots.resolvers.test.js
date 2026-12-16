@@ -268,3 +268,49 @@ test('syncFarmChunkActions removes only unselected actions without history', asy
     pool.connect = originalConnect;
   }
 });
+
+test('syncFarmChunkActions rejects removing an action with recorded history', async () => {
+  const originalConnect = pool.connect;
+  const calls = [];
+  pool.connect = async () => ({
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT code')) {
+        return { rows: [{ code: 'PLANTATION' }, { code: 'IRRIGATION' }] };
+      }
+      if (sql.startsWith('SELECT id, is_active')) {
+        return { rows: [{ id: 31, is_active: true, is_disabled: false }] };
+      }
+      if (sql.startsWith('SELECT id, code')) {
+        return {
+          rows: [
+            { id: 1, code: 'PLANTATION', recordedEntryCount: 1 },
+            { id: 2, code: 'IRRIGATION', recordedEntryCount: 0 },
+          ],
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() {},
+  });
+
+  try {
+    await assert.rejects(
+      plotsResolvers.Mutation.syncFarmChunkActions(
+        null,
+        { farmId: String(farmId), actionCodes: ['IRRIGATION'] },
+        ownerContext,
+      ),
+      (error) =>
+        error.extensions.code === 'BAD_USER_INPUT' &&
+        error.message === 'Cannot remove actions with recorded entries: PLANTATION.',
+    );
+    assert.equal(
+      calls.some(({ sql }) => sql.startsWith('DELETE FROM chunk_actions assigned')),
+      false,
+    );
+    assert.equal(calls.some(({ sql }) => sql === 'ROLLBACK'), true);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});

@@ -1,22 +1,19 @@
 <section class="exports-panel">
-  <div class="kpi-strip" aria-label="Export summary">
-    <article class="kpi-pill">
-      <div class="kpi-heading">
-        <span>Available Stock</span>
-        <small class="kpi-weight">{{ formatWeight(availableWeight()) }} kg</small>
-      </div>
-      <strong>{{ availableBoxes() }} Boxes</strong>
-    </article>
-    <article class="kpi-pill">
-      <span>Total</span>
+  <div class="kpi-strip" aria-label="Dispatch financial summary">
+    <article class="kpi-pill kpi-total">
+      <span>Total:</span>
       <strong>{{ formatMoney(totalDispatched()) }}</strong>
     </article>
-    <article class="kpi-pill">
-      <span>Received</span>
+    <article class="kpi-pill kpi-received">
+      <span>Received:</span>
       <strong>{{ formatMoney(totalReceivedAmount()) }}</strong>
     </article>
-    <article class="kpi-pill">
-      <span>Pending</span>
+    <article
+      class="kpi-pill"
+      [class.kpi-pending-positive]="pendingPayment() > 0"
+      [class.kpi-pending-zero]="pendingPayment() === 0"
+    >
+      <span>Pending:</span>
       <strong>{{ formatMoney(pendingPayment()) }}</strong>
     </article>
   </div>
@@ -43,7 +40,7 @@
         <button
           class="primary-action"
           type="button"
-          [disabled]="busy() || loading() || !availableStockGroups().length"
+          [disabled]="busy() || loading() || !availableDispatchItems().length"
           (click)="openDispatchModal()"
         >+ New Dispatch</button>
       </div>
@@ -75,12 +72,15 @@
               (click)="toggleStockCrop(crop.key, $event)"
             >
               <span class="stock-description">
-                <strong>{{ crop.cropName | smartTitleCase }}</strong>
-                <small>{{ crop.totalRemainingBoxes }} Boxes <span>•</span> {{ formatWeight(crop.totalRemainingWeightKg) }} kg remaining</small>
-                <span class="stock-grade-badges" aria-label="Available grades">
-                  @for (grade of crop.grades; track grade.key) {
-                    <span class="stock-grade-badge">{{ grade.gradeName }}</span>
-                  }
+                <span class="stock-title-row">
+                  <strong>{{ crop.cropName | smartTitleCase }}</strong>
+                  <span class="stock-total-badges" aria-label="Total remaining">
+                    @for (total of crop.remainingByUnit; track total.unit) {
+                      <span class="stock-total-badge">
+                        {{ total.quantity | number:'1.0-2' }} {{ formatUnit(total.unit) }}
+                      </span>
+                    }
+                  </span>
                 </span>
               </span>
               <svg
@@ -100,36 +100,33 @@
               @for (grade of crop.grades; track grade.key) {
                 <article class="stock-grade-card">
                   <header class="stock-grade-header">
-                    <span class="stock-grade-badge">{{ grade.gradeName }}</span>
-                    <span class="stock-grade-batch-count">
-                      {{ grade.batches.length }} {{ grade.batches.length === 1 ? 'batch' : 'batches' }}
+                    <span class="stock-grade-label">
+                      <span class="stock-grade-badge">{{ grade.gradeName }}</span>
+                      <span class="stock-grade-batch-count">
+                        {{ grade.batches.length }} {{ grade.batches.length === 1 ? 'batch' : 'batches' }}
+                      </span>
+                    </span>
+                    <span class="stock-grade-availability">
+                      @for (total of grade.remainingByUnit; track total.unit) {
+                        @if (!$first) { <span> · </span> }
+                        <strong>{{ total.quantity | number:'1.0-2' }} {{ formatUnit(total.unit) }} avail</strong>
+                      }
                     </span>
                   </header>
-                  <div class="stock-grade-totals">
-                    <span><strong>{{ grade.totalRemainingBoxes }}</strong><small>Boxes available</small></span>
-                    <span><strong>{{ formatWeight(grade.totalRemainingWeightKg) }}</strong><small>kg remaining</small></span>
-                  </div>
                   <div class="stock-grade-batches">
                     @for (batch of grade.batches; track batch.id) {
                       <div class="stock-batch-row">
-                        <span class="stock-batch-date">
-                          <small>Harvested</small>
-                          <time [attr.datetime]="batch.harvest_date">{{ batch.harvest_date }}</time>
+                        <time class="stock-batch-date" [attr.datetime]="batch.harvest_date">
+                          {{ batch.harvest_date | date:'dd MMM yyyy':'UTC' }}
+                        </time>
+                        <span class="stock-batch-quantity">
+                          <strong>{{ batch.remaining_quantity | number:'1.0-2' }} / {{ batch.quantity | number:'1.0-2' }}</strong>
+                          {{ formatUnit(batch.unit) }}
                         </span>
                         <span class="chunk-badge">{{ batch.chunk_code | smartTitleCase:'uppercase' }}</span>
-                        <span><strong>{{ batch.remaining_boxes }} / {{ batch.total_boxes }}</strong> Boxes remaining</span>
-                        <span><strong>{{ formatWeight(batch.remaining_weight_kg) }}</strong> kg remaining</span>
                       </div>
                     }
                   </div>
-                  @if (!readOnly()) {
-                    <button
-                      class="stock-grade-dispatch"
-                      type="button"
-                      [disabled]="loading() || busy()"
-                      (click)="openDispatchForStockGrade(crop.cropName, grade.gradeName)"
-                    >Dispatch {{ grade.gradeName }}</button>
-                  }
                 </article>
               }
             </div>
@@ -147,97 +144,131 @@
         <div class="record-list dispatch-list">
         @for (company of companyDispatchGroups(); track company.key) {
           <article class="company-dispatch-card">
-            <header class="company-dispatch-header">
-              <h3 class="company-dispatch-name">{{ company.companyName | smartTitleCase }}</h3>
-              <div class="company-dispatch-meta">
-                <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
-                @if (company.contactSummary) {
-                  <span class="company-contact-summary">{{ company.contactSummary }}</span>
-                }
-              </div>
-              <div class="company-financial-summary">
-                <strong>{{ formatMoney(company.totalAmount) }}</strong>
-                <small>
-                  Rec: {{ formatMoney(company.totalReceived) }}
-                  <span aria-hidden="true">•</span>
-                  Due: {{ formatMoney(company.totalDue) }}
-                </small>
-              </div>
-            </header>
-            <div class="company-dispatch-rows">
-              @for (dispatch of company.dispatches; track dispatch.id) {
-                <article class="dispatch-subcard">
-                  <div class="dispatch-subrow dispatch-subrow-header">
-                    <div class="dispatch-meta-info">
-                      <time [attr.datetime]="dispatch.dispatchDate">{{ dispatch.dispatchDate | date:'dd MMM yyyy':'UTC' }}</time>
-                      <span
-                        class="payment-badge"
-                        [class.payment-paid]="dispatch.status === 'PAID'"
-                        [class.payment-partial]="dispatch.status === 'PARTIAL'"
-                        [class.payment-pending]="dispatch.status === 'UNPAID'"
-                      >{{ dispatch.status }}</span>
-                    </div>
-                    @if (!readOnly() && dispatch.dueAmount > 0 && paymentEditId() !== dispatch.id) {
-                      <button type="button" class="payment-open" (click)="startPaymentEdit(dispatch.record)">Update Payment</button>
-                    }
-                  </div>
-                  <div class="dispatch-subrow dispatch-subrow-summary">
-                    <span class="dispatch-quantity-summary">
-                      {{ dispatch.boxes }} Boxes • {{ formatWeight(dispatch.weightKg) }} kg
+            <button
+              class="company-dispatch-toggle"
+              type="button"
+              [attr.aria-expanded]="isDispatchBuyerExpanded(company.key)"
+              (click)="toggleDispatchBuyer(company.key)"
+            >
+              <span class="company-dispatch-header">
+                <span class="company-dispatch-top-row">
+                  <span class="company-dispatch-identity">
+                    <span class="company-dispatch-name" role="heading" aria-level="3">
+                      {{ company.companyName | smartTitleCase }}
                     </span>
-                    <div class="dispatch-financial-summary">
-                      <strong>{{ formatMoney(dispatch.totalAmount) }}</strong>
-                      <small>
-                        Rec: {{ formatMoney(dispatch.receivedAmount) }}
-                        <span aria-hidden="true">•</span>
-                        Due: {{ formatMoney(dispatch.dueAmount) }}
-                      </small>
-                    </div>
-                  </div>
-                  @if (dispatch.record.items.length) {
-                    <div class="dispatch-items">
-                      @for (item of dispatch.record.items; track item.id) {
-                        <span>{{ item.crop_name | titlecase }}@if (supportedGradeName(item.grade_name); as grade) { • {{ grade }} }• {{ item.boxes_sold }} Boxes ({{ formatWeight(item.weight_kg) }} kg) &#64; {{ formatMoney(item.rate_per_kg) }}/kg</span>
+                    <span class="dispatch-count-pill">{{ company.dispatchCount }} {{ company.dispatchCount === 1 ? 'Dispatch' : 'Dispatches' }}</span>
+                  </span>
+                  <span class="company-dispatch-header-actions">
+                    <span class="company-dispatch-total">{{ formatMoney(company.totalAmount) }}</span>
+                    <svg
+                      class="dispatch-group-chevron"
+                      [class.expanded]="isDispatchBuyerExpanded(company.key)"
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
+                </span>
+                <span class="company-dispatch-summary-row">
+                  @if (company.contactSummary) {
+                    <span class="company-contact-summary">{{ company.contactSummary }}</span>
+                  }
+                  @if (company.totalDue === 0) {
+                    <span class="payment-badge payment-paid">PAID</span>
+                  } @else {
+                    <span class="company-payment-summary">
+                      Rec {{ formatMoney(company.totalReceived) }} · Due {{ formatMoney(company.totalDue) }}
+                    </span>
+                  }
+                </span>
+              </span>
+            </button>
+            @if (isDispatchBuyerExpanded(company.key)) {
+              <div class="company-dispatch-rows">
+                @for (dispatch of company.dispatches; track dispatch.id) {
+                  <article class="dispatch-subcard">
+                    <div class="dispatch-subrow-header">
+                      <div class="dispatch-meta-info">
+                        <time class="dispatch-date" [attr.datetime]="dispatch.dispatchDate">
+                          {{ dispatch.dispatchDate | date:'dd MMM yyyy':'UTC' }}
+                        </time>
+                        <span
+                          class="payment-badge"
+                          [class.payment-paid]="dispatch.status === 'PAID'"
+                          [class.payment-partial]="dispatch.status === 'PARTIAL'"
+                          [class.payment-due]="dispatch.status === 'DUE'"
+                        >{{ dispatch.status }}</span>
+                      </div>
+                      <span class="dispatch-header-total">{{ formatMoney(dispatch.totalAmount) }}</span>
+                      @if (!readOnly() && dispatch.dueAmount > 0 && paymentEditId() !== dispatch.id) {
+                        <button
+                          type="button"
+                          class="payment-open"
+                          [attr.aria-label]="'Update payment for dispatch dated ' + dispatch.dispatchDate"
+                          (click)="startPaymentEdit(dispatch.record)"
+                        >Update</button>
                       }
                     </div>
-                  }
-                  @if (!readOnly() && paymentEditId() === dispatch.id) {
-                    <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch.record)">
-                      <div class="payment-fields-grid">
-                        <label>
-                          Status
-                          <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch.record, paymentAmountInput)">
-                            <option value="PENDING">Pending</option>
-                            <option value="PARTIAL">Partial</option>
-                            <option value="PAID">Paid</option>
-                          </select>
-                        </label>
-                        <label class="payment-received-field">
-                          <span class="payment-label-row">
-                            <span>Amt Received (₹)</span>
-                            <small class="payment-limit">Max: ₹{{ dueAmount(dispatch.record) | number:'1.2-2' }}</small>
-                          </span>
-                          <input
-                            #paymentAmountInput
-                            formControlName="amountReceived"
-                            type="number"
-                            placeholder="0"
-                            min="0"
-                            step="0.01"
-                            [max]="dueAmount(dispatch.record)"
-                            (input)="onPaymentAmountChange(dispatch.record)"
-                          />
-                        </label>
+                    @if (dispatch.record.items.length) {
+                      <div class="dispatch-items">
+                        @for (item of dispatch.record.items; track item.id) {
+                          <div class="dispatch-item-row">
+                            <span class="dispatch-item-name">
+                              {{ cleanOutputName(item.crop_name) | smartTitleCase }}
+                              @if (supportedGradeName(item.grade_name); as grade) { · {{ grade }} }
+                            </span>
+                            <span class="dispatch-item-quantity">
+                              {{ formatQuantity(item.quantity) }} {{ formatUnit(item.unit) }} &#64;
+                              {{ formatMoney(item.rate_per_unit) }}/{{ formatRateUnit(item.unit) }}
+                            </span>
+                          </div>
+                        }
                       </div>
-                      <div class="payment-edit-actions">
-                        <button type="button" class="secondary-action" [disabled]="busy()" (click)="cancelPaymentEdit()">Cancel</button>
-                        <button type="submit" class="primary-action" [disabled]="!canSavePayment(dispatch.record)">Save Payment</button>
+                    }
+                    @if (dispatch.dueAmount > 0) {
+                      <div class="dispatch-payment-summary">
+                        Rec {{ formatMoney(dispatch.receivedAmount) }} · Due {{ formatMoney(dispatch.dueAmount) }}
                       </div>
-                    </form>
-                  }
-                </article>
-              }
-            </div>
+                    }
+                    @if (!readOnly() && paymentEditId() === dispatch.id) {
+                      <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch.record)">
+                        <div class="payment-fields-grid">
+                          <label>
+                            Status
+                            <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch.record, paymentAmountInput)">
+                              <option value="PENDING">Pending</option>
+                              <option value="PARTIAL">Partial</option>
+                              <option value="PAID">Paid</option>
+                            </select>
+                          </label>
+                          <label class="payment-received-field">
+                            <span class="payment-label-row">
+                              <span>Amt Received (₹)</span>
+                              <small class="payment-limit">Max: ₹{{ dueAmount(dispatch.record) | number:'1.2-2' }}</small>
+                            </span>
+                            <input
+                              #paymentAmountInput
+                              formControlName="amountReceived"
+                              type="number"
+                              placeholder="0"
+                              min="0"
+                              step="0.01"
+                              [max]="dueAmount(dispatch.record)"
+                              (input)="onPaymentAmountChange(dispatch.record)"
+                            />
+                          </label>
+                        </div>
+                        <div class="payment-edit-actions">
+                          <button type="button" class="secondary-action" [disabled]="busy()" (click)="cancelPaymentEdit()">Cancel</button>
+                          <button type="submit" class="primary-action" [disabled]="!canSavePayment(dispatch.record)">Save Payment</button>
+                        </div>
+                      </form>
+                    }
+                  </article>
+                }
+              </div>
+            }
           </article>
         }
         </div>
@@ -253,7 +284,14 @@
 
 @if (!readOnly() && dispatchModalOpen()) {
   <div class="exports-backdrop dispatch-backdrop">
-    <section class="exports-dialog dispatch-dialog" role="dialog" aria-modal="true" aria-labelledby="dispatch-dialog-title">
+    <section
+      class="exports-dialog dispatch-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dispatch-dialog-title"
+      [attr.aria-hidden]="dispatchItemDialogOpen() ? 'true' : null"
+      [attr.inert]="dispatchItemDialogOpen() ? '' : null"
+    >
       <header class="dialog-heading">
         <h2 id="dispatch-dialog-title">New Dispatch</h2>
         <button class="dialog-close" type="button" aria-label="Close" title="Close" [disabled]="busy()" (click)="closeDispatchModal()">×</button>
@@ -262,7 +300,7 @@
         @if (errorMessage()) {
           <div class="exports-error" role="alert">{{ errorMessage() }}</div>
         }
-        <div class="form-grid">
+        <div class="form-grid dispatch-top-fields">
           <label>
             Dispatch date
             <input formControlName="dispatchDate" type="date" [max]="todayIsoDate" />
@@ -283,27 +321,19 @@
                   type="button"
                   aria-haspopup="listbox"
                   [attr.aria-expanded]="buyerDropdownOpen()"
+                  aria-controls="dispatch-company-options"
                   [disabled]="busy() || !buyers().length"
-                  (click)="toggleBuyerDropdown($event)"
+                  (click)="toggleBuyerDropdown()"
                 >
                   <span>{{ selectedBuyerLabel() }}</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                 </button>
                 @if (buyerDropdownOpen()) {
-                  <button
-                    class="buyer-select-backdrop"
-                    type="button"
-                    aria-label="Close company options"
-                    (click)="closeBuyerDropdown()"
-                  ></button>
                   <div
-                    class="buyer-select-options"
+                    class="buyer-select-options company-select-options"
+                    id="dispatch-company-options"
                     role="listbox"
                     aria-label="Saved companies"
-                    [style.top.px]="buyerDropdownPosition()?.top"
-                    [style.left.px]="buyerDropdownPosition()?.left"
-                    [style.width.px]="buyerDropdownPosition()?.width"
-                    [style.max-height.px]="buyerDropdownPosition()?.maxHeight"
                   >
                     <button
                       type="button"
@@ -327,88 +357,70 @@
                 }
               </div>
             </div>
-            @if (selectedBuyer(); as buyer) {
-              <span class="buyer-summary" role="status">
-                <span><strong>Contact</strong> {{ buyer.contact_person | titlecase }}</span>
-                <span><strong>Location</strong> {{ buyer.location | titlecase }}</span>
-                @if (buyer.contact_mobile) {
-                  <span><strong>Mobile</strong> {{ buyer.contact_mobile }}</span>
-                }
-              </span>
-            }
           </div>
         </div>
 
         <section class="dispatch-items-editor" formArrayName="items">
           <div class="items-heading">
-            <h3>Dispatch items</h3>
-          <button type="button" class="text-action" [disabled]="dispatchItems.length >= availableStockGroups().length" (click)="addDispatchItem()">+ Add Item</button>
+            <h3>Select items to dispatch</h3>
+            <span class="dispatch-selected-count">{{ selectedDispatchItemCount() }} selected</span>
           </div>
-          @for (item of dispatchItems.controls; track $index) {
-            <div class="dispatch-item-editor" [formGroupName]="$index">
-              <label>
-                Stock batch
-                <select formControlName="stockGroupKey" (change)="onDispatchTotalsChange()">
-                  <option value="">Select crop and grade</option>
-                  @for (group of availableStockGroups(); track groupKeyForItem(group)) {
-                    <option [value]="groupKeyForItem(group)" [disabled]="isStockGroupUsed(groupKeyForItem(group), $index)">
-                      {{ group.cropName | titlecase }} • {{ group.gradeName | titlecase }} — {{ group.totalRemainingBoxes }} Boxes ({{ formatWeight(group.totalRemainingWeightKg) }} kg)
-                    </option>
+          <div class="dispatch-stock-checklist">
+            @if (!dispatchItems.length) {
+              <p class="dispatch-stock-empty">No harvested stock is currently available to dispatch.</p>
+            }
+            @for (item of dispatchItems.controls; track item.controls.batchId.value; let index = $index) {
+              <article
+                class="dispatch-stock-item"
+                [class.selected]="item.controls.selected.value"
+                [formGroupName]="index"
+              >
+                @if (dispatchStockItemForForm(item); as stockItem) {
+                  <label class="dispatch-stock-item-header">
+                    <input
+                      formControlName="selected"
+                      type="checkbox"
+                      [attr.aria-label]="'Dispatch ' + stockItem.cropName + ', ' + stockItem.gradeName"
+                      [disabled]="busy()"
+                      (change)="onDispatchItemSelectionChange(item, $event)"
+                    />
+                    <span class="dispatch-stock-item-info">
+                      <strong>{{ stockItem.cropName | titlecase }} · {{ stockItem.gradeName | titlecase }}</strong>
+                    </span>
+                    <span class="dispatch-stock-available">
+                      {{ formatQuantity(stockItem.availableQuantity) }} {{ formatUnit(stockItem.unit) }} avail
+                    </span>
+                  </label>
+                  @if (item.controls.selected.value && item.controls.configured.value) {
+                    <div class="dispatch-stock-item-summary">
+                      <span>
+                        Qty: {{ formatQuantity(item.controls.quantity.value) }} {{ formatUnit(stockItem.unit) }}
+                        &#64; {{ formatDispatchRate(item.controls.ratePerUnit.value) }}/{{ formatRateUnit(stockItem.unit) }}
+                      </span>
+                      <div class="dispatch-stock-item-summary-actions">
+                        <strong>{{ formatMoney(lineTotal(item)) }}</strong>
+                        <button
+                          class="dispatch-stock-item-edit"
+                          type="button"
+                          [attr.aria-label]="'Edit quantity and rate for ' + stockItem.cropName + ', ' + stockItem.gradeName"
+                          [disabled]="busy()"
+                          (click)="openDispatchItemDialog(item)"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
                   }
-                </select>
-              </label>
-              <div class="item-quantity-grid">
-                <label>
-                  Boxes
-                  <input formControlName="boxesSold" type="number" min="1" step="1" placeholder="0" (input)="onDispatchTotalsChange()" />
-                </label>
-                <label>
-                  Weight (kg)
-                  <input formControlName="weightKg" type="number" min="0.01" step="0.01" placeholder="0" (input)="onDispatchTotalsChange()" />
-                </label>
-                <label>
-                  Rate / kg (₹)
-                  <input formControlName="ratePerKg" type="number" min="0" step="0.01" placeholder="0" (input)="onDispatchTotalsChange()" />
-                </label>
-              </div>
-              <div class="line-summary">
-                <span>Line total</span>
-                <strong>{{ formatMoney(lineTotal(item)) }}</strong>
-                @if (!readOnly() && dispatchItems.length > 1) {
-                  <button type="button" class="text-action remove-item" (click)="removeDispatchItem($index)">Remove</button>
                 }
-              </div>
-            </div>
-          }
-
-        </section>
-
-        <section class="packaging-editor">
-          <h3>Packaging from Godown (optional)</h3>
-          <div class="packaging-fields">
-            <label>
-              Packaging box
-              <select formControlName="packagingItemId">
-                <option value="">Do not deduct packaging stock</option>
-                @for (item of packagingStock(); track item.itemId) {
-                  <option [value]="item.itemId" [disabled]="item.availableQty <= 0">{{ packagingLabel(item) }}</option>
-                }
-              </select>
-            </label>
-            @if (dispatchForm.controls.packagingItemId.value) {
-              <label>
-                Boxes used
-                <input formControlName="packagingQuantity" type="number" min="1" step="1" placeholder="0" [max]="packagingAvailable(dispatchForm.controls.packagingItemId.value)" />
-              </label>
+              </article>
             }
           </div>
-          @if (!packagingStock().length) {
-            <p>Add packaging items with unit “box” in Godown to track box deductions.</p>
-          }
         </section>
 
         <div class="dispatch-grand-total">
-          <span>{{ totalBoxesForForm() }} boxes · {{ formatWeight(totalWeightForForm()) }} kg</span>
+          <span>{{ totalQuantitySummary() }}</span>
           <strong>{{ formatMoney(grandTotal()) }}</strong>
         </div>
 
@@ -470,19 +482,94 @@
               <span>Amt Received (₹)</span>
               <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
             </span>
-            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
+            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" [readonly]="dispatchForm.controls.paymentStatus.value === 'PENDING'" (input)="onDispatchAmountChange()" />
           </label>
         </div>
-        <label class="notes-field">
-          Notes (optional)
-          <textarea formControlName="notes" rows="2" maxlength="2000"></textarea>
-        </label>
         <div class="dialog-actions">
-          <button class="primary-action" type="submit" [disabled]="busy()">
+          <button class="primary-action" type="submit" [disabled]="!canSaveDispatch()">
             {{ busy() ? 'Saving…' : 'Save Dispatch' }}
           </button>
         </div>
       </form>
     </section>
   </div>
+  @if (dispatchItemDialogOpen()) {
+    <div class="dispatch-item-config-backdrop" (click)="cancelDispatchItemDialog()">
+      @if (activeDispatchStockItem(); as stockItem) {
+        <section
+          class="dispatch-item-config-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dispatch-item-config-title"
+          (click)="$event.stopPropagation()"
+          (keydown.escape)="cancelDispatchItemDialog()"
+        >
+          <header class="dispatch-item-config-heading">
+            <div>
+              <h2 id="dispatch-item-config-title">
+                {{ stockItem.cropName | titlecase }} · {{ stockItem.gradeName | titlecase }}
+              </h2>
+              <span class="dispatch-stock-available">
+                {{ formatQuantity(stockItem.availableQuantity) }} {{ formatUnit(stockItem.unit) }} avail
+              </span>
+            </div>
+            <button
+              class="dialog-close"
+              type="button"
+              aria-label="Close item details"
+              (click)="cancelDispatchItemDialog()"
+            >×</button>
+          </header>
+          <form [formGroup]="dispatchItemDraftForm" (ngSubmit)="confirmDispatchItemDialog()">
+            <div class="dispatch-item-config-fields">
+              <div class="dispatch-item-config-field">
+                <label>
+                  Dispatch Qty ({{ formatUnit(stockItem.unit) }}) *
+                  <input
+                    formControlName="quantity"
+                    type="number"
+                    min="0.01"
+                    [max]="stockItem.availableQuantity"
+                    step="0.01"
+                    [attr.aria-invalid]="!!draftQuantityError()"
+                  />
+                </label>
+                @if (draftQuantityError(); as error) {
+                  <small class="dispatch-field-error">{{ error }}</small>
+                }
+              </div>
+              <div class="dispatch-item-config-field">
+                <label>
+                  Rate / {{ formatRateUnit(stockItem.unit) }} (₹) *
+                  <input
+                    formControlName="ratePerUnit"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    [attr.aria-invalid]="!!draftRateError()"
+                  />
+                </label>
+                @if (draftRateError(); as error) {
+                  <small class="dispatch-field-error">{{ error }}</small>
+                }
+              </div>
+            </div>
+            <div class="dispatch-item-config-total">
+              <span>Line total</span>
+              <strong>{{ formatMoney(draftLineTotal()) }}</strong>
+            </div>
+            <div class="dispatch-item-config-actions">
+              <button class="secondary-action" type="button" (click)="cancelDispatchItemDialog()">Cancel</button>
+              <button class="primary-action" type="submit">Confirm item</button>
+            </div>
+          </form>
+        </section>
+      } @else {
+        <section class="dispatch-item-config-dialog" role="dialog" aria-modal="true">
+          <p>This stock item is no longer available.</p>
+          <button class="secondary-action" type="button" (click)="cancelDispatchItemDialog()">Close</button>
+        </section>
+      }
+    </div>
+  }
 }

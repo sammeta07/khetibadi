@@ -81,9 +81,15 @@ function validateInput(input) {
   if (!isValidDate(input.entryDate)) throw fail('Enter a valid activity date.');
 
   const itemId = input.itemId == null ? null : positiveId(input.itemId, 'Godown item');
-  const quantity = optionalQuantity(input.quantity, 'Item quantity');
-  if ((itemId === null) !== (quantity === null)) {
+  let quantity = optionalQuantity(input.quantity, actionCode === 'HARVESTING' ? 'Harvest quantity' : 'Item quantity');
+  let unit = input.unit == null || input.unit.trim() === ''
+    ? null
+    : requiredText(normalizeLower(input.unit), 'Harvest unit', 20);
+  if (actionCode !== 'HARVESTING' && (itemId === null) !== (quantity === null)) {
     throw fail('Select a Godown item and enter its quantity together.');
+  }
+  if (actionCode === 'HARVESTING' && itemId !== null) {
+    throw fail('Harvest quantities cannot be recorded as Godown usage.');
   }
   if (itemId !== null && !materialAllowedActions.has(actionCode)) {
     throw fail('Godown materials are not supported for this action.');
@@ -116,12 +122,20 @@ function validateInput(input) {
     if (plantationId === null || !gradeName) {
       throw fail('Select a planted crop and enter a harvest grade.');
     }
-    if (!Number.isSafeInteger(totalBoxes) || totalBoxes < 1 || totalBoxes > 2147483647) {
+    if (quantity === null && weightKg !== null) {
+      quantity = weightKg;
+      unit ??= 'kg';
+      if (!Number.isSafeInteger(totalBoxes) || totalBoxes < 1 || totalBoxes > 2147483647) {
+        throw fail('Harvest boxes must be a positive whole number.');
+      }
+    }
+    if (quantity === null) throw fail('Enter a positive harvest quantity.');
+    if (totalBoxes !== null &&
+      (!Number.isSafeInteger(totalBoxes) || totalBoxes < 1 || totalBoxes > 2147483647)) {
       throw fail('Harvest boxes must be a positive whole number.');
     }
-    if (weightKg === null) throw fail('Enter the total harvest weight in kilograms.');
   } else if (
-    plantationId !== null || cropName !== null || gradeName !== null ||
+    plantationId !== null || unit !== null || cropName !== null || gradeName !== null ||
     totalBoxes !== null || weightKg !== null
   ) {
     throw fail('Harvest details can only be recorded for the Harvesting action.');
@@ -138,6 +152,7 @@ function validateInput(input) {
     waterUnit,
     durationMinutes,
     plantationId,
+    unit,
     cropName,
     gradeName,
     totalBoxes,
@@ -240,14 +255,21 @@ export const chunkActionResolvers = {
 
         if (values.plantationId !== null) {
           const plantationResult = await client.query(
-            `SELECT id, plant_name
+            `SELECT id, output_name, expected_yield_unit
              FROM chunk_plantations
-             WHERE id = $1 AND farm_id = $2 AND chunk_id = $3`,
+             WHERE id = $1 AND farm_id = $2 AND chunk_id = $3 AND plant_count > 0`,
             [values.plantationId, values.farmId, values.chunkId],
           );
           const plantation = plantationResult.rows[0];
           if (!plantation) throw fail('Plantation was not found in the selected chunk.', 'NOT_FOUND');
-          values.cropName = plantation.plant_name;
+          values.cropName = plantation.output_name;
+          if (values.actionCode === 'HARVESTING') {
+            const plantationUnit = normalizeLower(plantation.expected_yield_unit);
+            if (values.unit !== null && values.unit !== plantationUnit) {
+              throw fail('Harvest unit must match the unit defined by plantation in this chunk.');
+            }
+            values.unit = plantationUnit;
+          }
         }
 
         let item = null;
@@ -299,13 +321,13 @@ export const chunkActionResolvers = {
             `INSERT INTO harvest_batches
                (farm_id, chunk_id, plantation_id, crop_name, grade_name, harvest_date,
                 total_boxes, remaining_boxes, total_weight_kg, remaining_weight_kg,
-                notes, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $8, $9, $10)
+                quantity, remaining_quantity, unit, notes, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $8, $9, $9, $10, $11, $12)
              RETURNING id`,
             [
               values.farmId, values.chunkId, values.plantationId, values.cropName,
-              values.gradeName, values.entryDate, values.totalBoxes, values.weightKg,
-              values.notes, user.id,
+              values.gradeName, values.entryDate, values.totalBoxes ?? 0, values.weightKg ?? 0,
+              values.quantity, values.unit, values.notes, user.id,
             ],
           );
           harvestBatchId = batchResult.rows[0].id;
@@ -322,7 +344,7 @@ export const chunkActionResolvers = {
            RETURNING id`,
           [
             values.farmId, values.chunkId, values.actionCode, values.entryDate,
-            values.itemId, values.quantity, item?.unit ?? null, values.waterQuantity,
+            values.itemId, values.quantity, item?.unit ?? values.unit, values.waterQuantity,
             values.waterUnit, values.durationMinutes, values.plantationId, values.cropName,
             values.gradeName, values.totalBoxes, values.weightKg, harvestBatchId,
             materialCost, values.notes, user.id,

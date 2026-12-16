@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { AuthStateService } from '../../core/auth/auth-state.service';
-import { ChunkAction, Farm, FarmInvitation } from '../../shared/models/domain.models';
+import { ChunkAction, Farm, FarmActionUsageCount, FarmInvitation } from '../../shared/models/domain.models';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 import { DashboardService } from './dashboard.service';
@@ -19,6 +19,7 @@ export interface FarmCardStats {
   godownStockValue: number;
   chunks: FarmCardChunk[];
   effectiveActions?: ChunkAction[];
+  actionUsageCounts: FarmActionUsageCount[];
 }
 
 export interface FarmCardChunk {
@@ -349,7 +350,22 @@ export class FarmsHubComponent implements OnInit {
     const activeCodes = new Set<string>(this.chunkActions().map((action) => action.code));
     const selectedCodes = this.chunkActionCodesByFarm()[farmId] ??
       (this.farmStats()[farmId]?.effectiveActions ?? []).map((action) => action.code);
-    return selectedCodes.filter((code) => activeCodes.has(code));
+    const lockedCodes = (this.farmStats()[farmId]?.actionUsageCounts ?? [])
+      .filter((usage) => usage.recordedEntryCount > 0)
+      .map((usage) => usage.code);
+    return [...new Set([...selectedCodes, ...lockedCodes])]
+      .filter((code) => activeCodes.has(code));
+  }
+
+  public isChunkActionLockedForFarm(farmId: string, code: string): boolean {
+    return (this.farmStats()[farmId]?.actionUsageCounts ?? [])
+      .some((usage) => usage.code === code && usage.recordedEntryCount > 0);
+  }
+
+  public allChunkActionsLockedForFarm(farmId: string): boolean {
+    const activeCodes = this.chunkActions().map((action) => action.code);
+    return activeCodes.length > 0 &&
+      activeCodes.every((code) => this.isChunkActionLockedForFarm(farmId, code));
   }
 
   public allChunkActionsSelectedForFarm(farmId: string): boolean {
@@ -368,7 +384,10 @@ export class FarmsHubComponent implements OnInit {
     code: string,
     checked: boolean,
   ): Promise<void> {
-    if (this.syncingChunkActionFarmIds().has(farmId)) {
+    if (
+      this.syncingChunkActionFarmIds().has(farmId) ||
+      this.isChunkActionLockedForFarm(farmId, code)
+    ) {
       return;
     }
     const previousCodes = this.selectedChunkActionCodesForFarm(farmId);
@@ -416,11 +435,18 @@ export class FarmsHubComponent implements OnInit {
   }
 
   public async selectAllChunkActionsForFarm(farmId: string, checked: boolean): Promise<void> {
-    if (this.syncingChunkActionFarmIds().has(farmId)) {
+    if (
+      this.syncingChunkActionFarmIds().has(farmId) ||
+      this.allChunkActionsLockedForFarm(farmId)
+    ) {
       return;
     }
     const previousCodes = this.selectedChunkActionCodesForFarm(farmId);
-    const actionCodes = checked ? this.chunkActions().map((action) => action.code) : [];
+    const actionCodes = checked
+      ? this.chunkActions().map((action) => action.code)
+      : this.chunkActions()
+        .map((action) => action.code)
+        .filter((code) => this.isChunkActionLockedForFarm(farmId, code));
     this.chunkActionCodesByFarm.update((codesByFarm) => ({
       ...codesByFarm,
       [farmId]: actionCodes,

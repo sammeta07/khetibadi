@@ -12,7 +12,6 @@ import { DashboardService } from './features/dashboard/dashboard.service';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
-import { normalizeFarmId } from './shared/utils/farm-id.util';
 import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-analytics-availability.service';
 
 @Component({
@@ -118,14 +117,6 @@ export class App implements OnInit, OnDestroy {
 
   protected get isFarmRoute(): boolean {
     return this.router.url.startsWith('/farms/');
-  }
-
-  protected get isWorkspaceRoute(): boolean {
-    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
-    const segments = path.split('/');
-    return segments[1] === 'farms' &&
-      normalizeFarmId(segments[2]) !== null &&
-      segments[3] === 'workspace';
   }
 
   protected activeFarmLink(section: string): string[] {

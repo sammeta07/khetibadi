@@ -171,7 +171,24 @@
                 >
                   <div class="farm-actions-sheet-grabber" aria-hidden="true"></div>
                   <header class="farm-actions-sheet-header">
-                    <h2 [id]="'farm-chunk-actions-title-' + farm.id">Chunk Actions</h2>
+                    <div class="farm-actions-sheet-title">
+                      @if (activeChunksCount(farm.id) > 0) {
+                        <label
+                          class="farm-chunk-action-select-all"
+                          [class.is-locked]="allChunkActionsLockedForFarm(farm.id)"
+                        >
+                          <input
+                            type="checkbox"
+                            [disabled]="isSyncingChunkActionsForFarm(farm.id) || allChunkActionsLockedForFarm(farm.id)"
+                            aria-label="Select all chunk actions"
+                            [checked]="allChunkActionsSelectedForFarm(farm.id)"
+                            [indeterminate]="someChunkActionsSelectedForFarm(farm.id)"
+                            (change)="selectAllChunkActionsForFarm(farm.id, $event)"
+                          />
+                        </label>
+                      }
+                      <h2 [id]="'farm-chunk-actions-title-' + farm.id">Chunk Actions</h2>
+                    </div>
                     <button
                       class="farm-actions-sheet-close"
                       type="button"
@@ -184,31 +201,28 @@
                     </button>
                   </header>
                   @if (activeChunksCount(farm.id) > 0) {
-                    <div class="farm-actions-sheet-actions-header">
-                      <span>Available for active chunks</span>
-                      <label class="farm-chunk-action-select-all">
-                        <input
-                          type="checkbox"
-                          [disabled]="isSyncingChunkActionsForFarm(farm.id)"
-                          aria-label="Select all chunk actions"
-                          [checked]="allChunkActionsSelectedForFarm(farm.id)"
-                          [indeterminate]="someChunkActionsSelectedForFarm(farm.id)"
-                          (change)="selectAllChunkActionsForFarm(farm.id, $event)"
-                        />
-                      </label>
-                    </div>
                     <div class="farm-chunk-action-options">
                       @for (action of chunkActions(); track action.id) {
-                        <label class="farm-chunk-action-option" [for]="'chunk-action-' + farm.id + '-' + action.code">
+                        <label
+                          class="farm-chunk-action-option"
+                          [class.is-locked]="isChunkActionLockedForFarm(farm.id, action.code)"
+                          [for]="'chunk-action-' + farm.id + '-' + action.code"
+                        >
                           <input
                             type="checkbox"
                             [id]="'chunk-action-' + farm.id + '-' + action.code"
                             [checked]="selectedChunkActionCodesForFarm(farm.id).includes(action.code)"
-                            [disabled]="isSyncingChunkActionsForFarm(farm.id)"
-                            [attr.aria-label]="action.label + ' action for ' + farm.farm_name"
+                            [disabled]="isSyncingChunkActionsForFarm(farm.id) || isChunkActionLockedForFarm(farm.id, action.code)"
+                            [attr.aria-label]="action.label + ' action for ' + farm.farm_name + (isChunkActionLockedForFarm(farm.id, action.code) ? ', locked because entries exist' : '')"
                             (change)="toggleChunkActionForFarm(farm.id, action.code, $event)"
                           />
                           <span>{{ action.label }}</span>
+                          @if (isChunkActionLockedForFarm(farm.id, action.code)) {
+                            <svg class="farm-chunk-action-lock" aria-hidden="true" viewBox="0 0 16 16">
+                              <rect x="3" y="7" width="10" height="7" rx="1.5" />
+                              <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+                            </svg>
+                          }
                         </label>
                       }
                     </div>

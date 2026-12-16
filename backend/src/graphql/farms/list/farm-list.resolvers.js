@@ -21,7 +21,7 @@ export const farmListResolvers = {
         throw fail('Farm was not found.', 'NOT_FOUND');
       }
 
-      const [chunks, fertilizers, members, effectiveActions] = await Promise.all([
+      const [chunks, fertilizers, members, effectiveActions, actionUsageCounts] = await Promise.all([
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
                   notes, created_by, is_active, is_disabled AS "isDisabled",
@@ -75,11 +75,31 @@ export const farmListResolvers = {
            ORDER BY action.sort_order, action.id`,
           [id],
         ),
+        pool.query(
+          `SELECT action.code,
+                  CASE
+                    WHEN action.code = 'PLANTATION' THEN (
+                      SELECT COUNT(*)::int
+                      FROM chunk_plantations plantation
+                      WHERE plantation.farm_id = $1
+                    )
+                    ELSE (
+                      SELECT COUNT(*)::int
+                      FROM chunk_action_entries entry
+                      WHERE entry.farm_id = $1 AND entry.action_code = action.code
+                    )
+                  END AS "recordedEntryCount"
+           FROM chunk_actions_master action
+           WHERE action.is_active = TRUE
+           ORDER BY action.sort_order, action.id`,
+          [id],
+        ),
       ]);
       return {
         farm,
         chunks: Array.isArray(chunks.rows) ? chunks.rows : [],
         effectiveActions: Array.isArray(effectiveActions.rows) ? effectiveActions.rows : [],
+        actionUsageCounts: Array.isArray(actionUsageCounts.rows) ? actionUsageCounts.rows : [],
         fertilizers: Array.isArray(fertilizers) ? fertilizers : [],
         members: Array.isArray(members.rows) ? members.rows : [],
       };

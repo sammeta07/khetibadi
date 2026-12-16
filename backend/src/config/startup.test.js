@@ -44,6 +44,10 @@ test('initializeDatabase creates the base schema before compatibility and index 
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions_master/);
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions/);
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_action_entries/);
+  assert.match(statements[1], /chunk_action_entries_harvest_details_check/);
+  assert.match(statements[1], /harvest_batches_quantity_positive_check/);
+  assert.match(statements[1], /ADD COLUMN IF NOT EXISTS output_name TEXT/);
+  assert.match(statements[1], /chunk_plantations_output_lock_idx/);
   assert.match(statements[1], /'CHUNK_ACTION'/);
   assert.match(statements[1], /'SETUP'.*'PLANTATION'.*'IRRIGATION'.*'FERTILIZER'.*'SPRAY'/s);
   assert.match(statements[1], /ALTER TABLE chunk_plantations\s+ALTER COLUMN plant_category DROP NOT NULL/);

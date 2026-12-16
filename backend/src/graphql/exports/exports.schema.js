@@ -11,6 +11,9 @@ export const exportsTypeDefs = `
     remaining_boxes: Int!
     total_weight_kg: Float!
     remaining_weight_kg: Float!
+    quantity: Float!
+    remaining_quantity: Float!
+    unit: String!
     notes: String
     created_by: ID
     created_at: String!
@@ -40,9 +43,12 @@ export const exportsTypeDefs = `
     chunk_id: ID
     crop_name: String!
     grade_name: String!
-    boxes_sold: Int!
-    weight_kg: Float!
-    rate_per_kg: Float!
+    quantity: Float!
+    unit: String!
+    rate_per_unit: Float!
+    boxes_sold: Int
+    weight_kg: Float
+    rate_per_kg: Float
     line_amount: Float!
     chunk_code: String
   }
@@ -92,11 +98,11 @@ export const exportsTypeDefs = `
 
   input CreateExportDispatchItemInput {
     harvestBatchId: ID
-    cropName: String
-    gradeName: String
-    boxesSold: Int!
-    weightKg: Float!
-    ratePerKg: Float!
+    cropName: String!
+    gradeName: String!
+    quantity: Float!
+    unit: String!
+    ratePerUnit: Float!
   }
 
   input CreateExportDispatchInput {

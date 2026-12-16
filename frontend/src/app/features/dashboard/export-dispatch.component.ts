@@ -1,45 +1,73 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../shared/utils/local-date.util';
-import { GodownService, GodownStock } from '../farm-workspace/godown/godown.service';
 import {
   CreateExportDispatchInput,
   DispatchBuyer,
   DispatchPaymentStatus,
   ExportDispatch,
   ExportDispatchService,
-  GroupedStockItem,
   HarvestBatch,
 } from './export-dispatch.service';
 
 type ExportTab = 'stock' | 'dispatches';
 
+const STOCK_UNIT_LABELS: Record<string, string> = {
+  piece: 'Pieces',
+  pieces: 'Pieces',
+  box: 'Boxes',
+  boxes: 'Boxes',
+  crate: 'Crates',
+  crates: 'Crates',
+  bunch: 'Bunches',
+  bunches: 'Bunches',
+  litre: 'Litres',
+  litres: 'Litres',
+  quintal: 'Quintal',
+  ton: 'Ton',
+};
+
 interface StockGradeGroup {
   key: string;
   gradeName: string;
-  totalRemainingBoxes: number;
-  totalRemainingWeightKg: number;
+  remainingByUnit: Array<{ unit: string; quantity: number }>;
   batches: HarvestBatch[];
 }
 
 interface StockCropGroup {
   key: string;
   cropName: string;
-  totalRemainingBoxes: number;
-  totalRemainingWeightKg: number;
+  remainingByUnit: Array<{ unit: string; quantity: number }>;
   grades: StockGradeGroup[];
+}
+
+interface StockGradeGroupBuilder {
+  key: string;
+  gradeName: string;
+  quantities: Map<string, number>;
+  batches: HarvestBatch[];
 }
 
 interface StockCropGroupBuilder {
   key: string;
   cropName: string;
-  grades: Map<string, StockGradeGroup>;
+  grades: Map<string, StockGradeGroupBuilder>;
 }
 
-type DispatchDisplayStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
+interface DispatchStockItem {
+  batchId: string;
+  cropName: string;
+  gradeName: string;
+  unit: string;
+  availableQuantity: number;
+  chunkCode: string;
+  harvestDate: string;
+}
+
+type DispatchDisplayStatus = 'PAID' | 'PARTIAL' | 'DUE';
 
 interface DispatchRecordView {
   record: ExportDispatch;
@@ -74,10 +102,11 @@ interface DropdownPosition {
 }
 
 type DispatchItemForm = FormGroup<{
-  stockGroupKey: FormControl<string>;
-  boxesSold: FormControl<number>;
-  weightKg: FormControl<number>;
-  ratePerKg: FormControl<number>;
+  selected: FormControl<boolean>;
+  configured: FormControl<boolean>;
+  batchId: FormControl<string>;
+  quantity: FormControl<number>;
+  ratePerUnit: FormControl<number>;
 }>;
 
 @Component({
@@ -93,7 +122,6 @@ export class ExportDispatchComponent implements OnInit {
 
   private readonly exportService = inject(ExportDispatchService);
   private readonly notifications = inject(NotificationService);
-  private readonly godownService = inject(GodownService);
   private loadRequestId = 0;
 
   protected readonly activeTab = signal<ExportTab>('stock');
@@ -101,11 +129,16 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly todayIsoDate = getTodayDate();
   protected readonly dispatchModalOpen = signal(false);
+  protected readonly dispatchItemDialogOpen = signal(false);
+  protected readonly activeDispatchItem = signal<DispatchItemForm | null>(null);
+  protected readonly dispatchItemDraftForm = new FormGroup({
+    quantity: new FormControl(0, { nonNullable: true }),
+    ratePerUnit: new FormControl(0, { nonNullable: true }),
+  });
   protected readonly paymentEditId = signal<string | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly buyers = signal<DispatchBuyer[]>([]);
   protected readonly buyerDropdownOpen = signal(false);
-  protected readonly buyerDropdownPosition = signal<DropdownPosition | null>(null);
   protected readonly paymentStatusDropdownOpen = signal(false);
   protected readonly paymentStatusDropdownPosition = signal<DropdownPosition | null>(null);
   protected readonly paymentStatusOptions: { value: DispatchPaymentStatus; label: string }[] = [
@@ -113,9 +146,7 @@ export class ExportDispatchComponent implements OnInit {
     { value: 'PARTIAL', label: 'Partial' },
     { value: 'PAID', label: 'Paid' },
   ];
-  protected readonly packagingStock = signal<GodownStock[]>([]);
   protected readonly batches = signal<HarvestBatch[]>([]);
-  protected readonly availableStockGroups = signal<GroupedStockItem[]>([]);
   protected readonly dispatches = signal<ExportDispatch[]>([]);
   protected readonly companyDispatchGroups = computed<CompanyDispatchGroup[]>(() => {
     const groups = new Map<string, CompanyDispatchGroup>();
@@ -150,11 +181,16 @@ export class ExportDispatchComponent implements OnInit {
       group.totalAmount += dispatch.total_amount;
       group.totalReceived += dispatch.amount_received;
       group.totalDue += dueAmount;
+      const status: DispatchDisplayStatus = dueAmount === 0
+        ? 'PAID'
+        : dispatch.payment_status === 'PARTIAL'
+          ? 'PARTIAL'
+          : 'DUE';
       group.dispatches.push({
         record: dispatch,
         id: dispatch.id,
         dispatchDate: dispatch.dispatch_date,
-        status: dispatch.payment_status === 'PENDING' ? 'UNPAID' : dispatch.payment_status,
+        status,
         boxes: dispatch.total_boxes,
         weightKg: dispatch.total_weight_kg,
         totalAmount: dispatch.total_amount,
@@ -169,11 +205,12 @@ export class ExportDispatchComponent implements OnInit {
     }));
   });
   protected readonly expandedStockCrops = signal<Set<string>>(new Set());
+  protected readonly expandedDispatchBuyers = signal<Set<string>>(new Set());
   protected readonly stockGroups = computed(() => {
     const groups = new Map<string, StockCropGroupBuilder>();
     for (const batch of this.batches()) {
       const gradeName = this.supportedGradeName(batch.grade_name);
-      if (!gradeName) {
+      if (!gradeName || batch.remaining_quantity <= 0) {
         continue;
       }
       const cropName = batch.crop_name.trim().replace(/\s+/g, ' ');
@@ -183,46 +220,68 @@ export class ExportDispatchComponent implements OnInit {
         cropGroup = { key: cropKey, cropName, grades: new Map() };
         groups.set(cropKey, cropGroup);
       }
-
       const gradeKey = gradeName.toLowerCase();
       let gradeGroup = cropGroup.grades.get(gradeKey);
       if (!gradeGroup) {
         gradeGroup = {
           key: gradeKey,
           gradeName,
-          totalRemainingBoxes: 0,
-          totalRemainingWeightKg: 0,
+          quantities: new Map(),
           batches: [],
         };
         cropGroup.grades.set(gradeKey, gradeGroup);
       }
-      gradeGroup.totalRemainingBoxes += batch.remaining_boxes;
-      gradeGroup.totalRemainingWeightKg += batch.remaining_weight_kg;
+      const unitKey = batch.unit.trim().toLowerCase();
+      gradeGroup.quantities.set(
+        unitKey,
+        (gradeGroup.quantities.get(unitKey) ?? 0) + batch.remaining_quantity,
+      );
       gradeGroup.batches.push(batch);
     }
     return [...groups.values()]
       .map<StockCropGroup>((group) => {
         const grades = [...group.grades.values()]
-          .filter((grade) => grade.totalRemainingBoxes > 0)
+          .map(({ quantities, ...grade }) => ({
+            ...grade,
+            remainingByUnit: [...quantities].map(([unit, quantity]) => ({ unit, quantity })),
+          }))
           .sort((a, b) =>
             a.gradeName.localeCompare(b.gradeName, undefined, { numeric: true, sensitivity: 'base' }),
           );
+        const cropQuantities = new Map<string, number>();
+        for (const grade of grades) {
+          for (const total of grade.remainingByUnit) {
+            cropQuantities.set(total.unit, (cropQuantities.get(total.unit) ?? 0) + total.quantity);
+          }
+        }
         return {
           key: group.key,
           cropName: group.cropName,
           grades,
-          totalRemainingBoxes: grades.reduce((total, grade) => total + grade.totalRemainingBoxes, 0),
-          totalRemainingWeightKg: grades.reduce((total, grade) => total + grade.totalRemainingWeightKg, 0),
+          remainingByUnit: [...cropQuantities].map(([unit, quantity]) => ({ unit, quantity })),
         };
       })
       .filter((group) => group.grades.length > 0)
       .sort((a, b) => a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }));
   });
-  protected readonly availableBoxes = computed(() =>
-    this.availableStockGroups().reduce((total, group) => total + group.totalRemainingBoxes, 0),
-  );
-  protected readonly availableWeight = computed(() =>
-    this.availableStockGroups().reduce((total, group) => total + group.totalRemainingWeightKg, 0),
+  protected readonly availableDispatchItems = computed<DispatchStockItem[]>(() =>
+    this.batches()
+      .filter((batch) => batch.remaining_quantity > 0)
+      .map((batch) => ({
+        batchId: batch.id,
+        cropName: batch.crop_name.trim().replace(/\s+/g, ' '),
+        gradeName: batch.grade_name.trim().replace(/\s+/g, ' '),
+        unit: batch.unit,
+        availableQuantity: batch.remaining_quantity,
+        chunkCode: batch.chunk_code,
+        harvestDate: batch.harvest_date,
+      }))
+      .sort((first, second) =>
+        first.cropName.localeCompare(second.cropName, undefined, { sensitivity: 'base' }) ||
+        first.gradeName.localeCompare(second.gradeName, undefined, { sensitivity: 'base' }) ||
+        first.harvestDate.localeCompare(second.harvestDate) ||
+        first.chunkCode.localeCompare(second.chunkCode, undefined, { numeric: true }),
+      ),
   );
   protected readonly totalDispatched = computed(() =>
     this.dispatches().reduce((total, dispatch) => total + dispatch.total_amount, 0),
@@ -242,9 +301,6 @@ export class ExportDispatchComponent implements OnInit {
     buyerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     paymentStatus: new FormControl<DispatchPaymentStatus>('PENDING', { nonNullable: true }),
     amountReceived: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
-    packagingItemId: new FormControl('', { nonNullable: true }),
-    packagingQuantity: new FormControl<number | null>(null),
-    notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
     items: new FormArray<DispatchItemForm>([]),
   });
 
@@ -255,7 +311,6 @@ export class ExportDispatchComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadData();
-    void this.loadPackagingStock();
   }
 
   protected get dispatchItems(): FormArray<DispatchItemForm> {
@@ -277,7 +332,7 @@ export class ExportDispatchComponent implements OnInit {
     return buyer ? `${buyer.company_name} — ${buyer.location}` : 'Select a saved company';
   }
 
-  protected toggleBuyerDropdown(event: Event): void {
+  protected toggleBuyerDropdown(): void {
     if (this.busy() || !this.buyers().length) {
       return;
     }
@@ -287,9 +342,6 @@ export class ExportDispatchComponent implements OnInit {
     }
 
     this.closePaymentStatusDropdown();
-    this.buyerDropdownPosition.set(
-      this.dropdownPosition(event.currentTarget as HTMLElement, this.buyers().length + 1),
-    );
     this.buyerDropdownOpen.set(true);
   }
 
@@ -374,7 +426,18 @@ export class ExportDispatchComponent implements OnInit {
 
   protected closeBuyerDropdown(): void {
     this.buyerDropdownOpen.set(false);
-    this.buyerDropdownPosition.set(null);
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected closeDropdownsWhenClickingOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (
+      !(target instanceof Element) ||
+      !target.closest('.buyer-select-dropdown, .status-select-dropdown')
+    ) {
+      this.closeBuyerDropdown();
+      this.closePaymentStatusDropdown();
+    }
   }
 
   protected openDispatchModal(): void {
@@ -383,18 +446,19 @@ export class ExportDispatchComponent implements OnInit {
     }
     this.closeBuyerDropdown();
     this.closePaymentStatusDropdown();
+    this.dispatchItemDialogOpen.set(false);
+    this.activeDispatchItem.set(null);
     this.clearMessages();
     this.dispatchForm.reset({
       dispatchDate: getTodayDate(),
       buyerId: '',
       paymentStatus: 'PENDING',
       amountReceived: 0,
-      packagingItemId: '',
-      packagingQuantity: null,
-      notes: '',
     });
     this.dispatchItems.clear();
-    this.addDispatchItem();
+    for (const stockItem of this.availableDispatchItems()) {
+      this.addDispatchItem(stockItem);
+    }
     this.dispatchModalOpen.set(true);
   }
 
@@ -404,40 +468,216 @@ export class ExportDispatchComponent implements OnInit {
     }
     this.closeBuyerDropdown();
     this.closePaymentStatusDropdown();
+    if (this.dispatchItemDialogOpen()) {
+      this.cancelDispatchItemDialog();
+    }
     this.dispatchModalOpen.set(false);
     this.clearMessages();
   }
 
-  protected addDispatchItem(): void {
+  private addDispatchItem(stockItem: DispatchStockItem): void {
     if (this.readOnly()) {
       return;
     }
     this.dispatchItems.push(new FormGroup({
-      stockGroupKey: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-      boxesSold: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
-      weightKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0.01)] }),
-      ratePerKg: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+      selected: new FormControl(false, { nonNullable: true }),
+      configured: new FormControl(false, { nonNullable: true }),
+      batchId: new FormControl(stockItem.batchId, { nonNullable: true }),
+      quantity: new FormControl(0, { nonNullable: true }),
+      ratePerUnit: new FormControl(0, { nonNullable: true }),
     }));
   }
 
-  protected removeDispatchItem(index: number): void {
-    if (!this.readOnly() && this.dispatchItems.length > 1) {
-      this.dispatchItems.removeAt(index);
+  protected onDispatchItemSelectionChange(item: DispatchItemForm, event: Event): void {
+    const stockItem = this.dispatchStockItemForForm(item);
+    const selected = (event.currentTarget as HTMLInputElement).checked;
+    if (selected && stockItem) {
+      item.controls.selected.setValue(true, { emitEvent: false });
+      this.openDispatchItemDialog(item);
+    } else {
+      item.controls.selected.setValue(false, { emitEvent: false });
+      item.controls.configured.setValue(false, { emitEvent: false });
+      item.controls.quantity.setValue(0, { emitEvent: false });
+      item.controls.ratePerUnit.setValue(0, { emitEvent: false });
       this.onDispatchTotalsChange();
     }
   }
 
-  protected stockGroupForItem(item: DispatchItemForm): GroupedStockItem | undefined {
-    const key = item.controls.stockGroupKey.value;
-    return this.availableStockGroups().find(
-      (group) => this.stockGroupKey(group.cropName, group.gradeName) === key,
+  protected openDispatchItemDialog(item: DispatchItemForm): void {
+    if (this.busy() || this.dispatchItemDialogOpen()) {
+      return;
+    }
+    const stockItem = this.dispatchStockItemForForm(item);
+    if (!stockItem) {
+      item.controls.selected.setValue(false, { emitEvent: false });
+      item.controls.configured.setValue(false, { emitEvent: false });
+      return;
+    }
+    const quantity = this.dispatchItemDraftForm.controls.quantity;
+    const rate = this.dispatchItemDraftForm.controls.ratePerUnit;
+    quantity.setValidators([
+      Validators.required,
+      Validators.min(0.01),
+      Validators.max(stockItem.availableQuantity),
+    ]);
+    rate.setValidators([Validators.required, Validators.min(0.01)]);
+    this.dispatchItemDraftForm.setValue({
+      quantity: item.controls.configured.value
+        ? item.controls.quantity.value
+        : Math.min(1, stockItem.availableQuantity),
+      ratePerUnit: item.controls.configured.value ? item.controls.ratePerUnit.value : 0,
+    });
+    this.dispatchItemDraftForm.markAsPristine();
+    this.dispatchItemDraftForm.markAsUntouched();
+    this.dispatchItemDraftForm.updateValueAndValidity();
+    this.activeDispatchItem.set(item);
+    this.dispatchItemDialogOpen.set(true);
+  }
+
+  protected cancelDispatchItemDialog(): void {
+    const item = this.activeDispatchItem();
+    if (item && !item.controls.configured.value) {
+      item.controls.selected.setValue(false, { emitEvent: false });
+      item.controls.quantity.setValue(0, { emitEvent: false });
+      item.controls.ratePerUnit.setValue(0, { emitEvent: false });
+    }
+    this.dispatchItemDialogOpen.set(false);
+    this.activeDispatchItem.set(null);
+  }
+
+  protected confirmDispatchItemDialog(): void {
+    const item = this.activeDispatchItem();
+    const stockItem = item ? this.dispatchStockItemForForm(item) : undefined;
+    if (!item || !stockItem) {
+      this.cancelDispatchItemDialog();
+      return;
+    }
+    this.dispatchItemDraftForm.markAllAsTouched();
+    const quantity = Number(this.dispatchItemDraftForm.controls.quantity.value);
+    const ratePerUnit = Number(this.dispatchItemDraftForm.controls.ratePerUnit.value);
+    if (
+      this.dispatchItemQuantityError(quantity, stockItem) ||
+      this.dispatchItemRateError(ratePerUnit) ||
+      this.dispatchItemDraftForm.invalid
+    ) {
+      return;
+    }
+    item.controls.quantity.setValue(quantity, { emitEvent: false });
+    item.controls.ratePerUnit.setValue(ratePerUnit, { emitEvent: false });
+    item.controls.selected.setValue(true, { emitEvent: false });
+    item.controls.configured.setValue(true, { emitEvent: false });
+    this.dispatchItemDialogOpen.set(false);
+    this.activeDispatchItem.set(null);
+    this.onDispatchTotalsChange();
+  }
+
+  protected activeDispatchStockItem(): DispatchStockItem | undefined {
+    const item = this.activeDispatchItem();
+    return item ? this.dispatchStockItemForForm(item) : undefined;
+  }
+
+  protected draftQuantityError(): string | null {
+    const control = this.dispatchItemDraftForm.controls.quantity;
+    if (!control.touched && !control.dirty) {
+      return null;
+    }
+    return this.dispatchItemQuantityError(Number(control.value), this.activeDispatchStockItem());
+  }
+
+  protected draftRateError(): string | null {
+    const control = this.dispatchItemDraftForm.controls.ratePerUnit;
+    if (!control.touched && !control.dirty) {
+      return null;
+    }
+    return this.dispatchItemRateError(Number(control.value));
+  }
+
+  protected draftLineTotal(): number {
+    const quantity = Number(this.dispatchItemDraftForm.controls.quantity.value);
+    const rate = Number(this.dispatchItemDraftForm.controls.ratePerUnit.value);
+    return this.roundMoney(
+      Number.isFinite(quantity) && Number.isFinite(rate) ? quantity * rate : 0,
     );
   }
 
-  protected isStockGroupUsed(key: string, itemIndex: number): boolean {
-    return this.dispatchItems.controls.some(
-      (item, index) => index !== itemIndex && item.controls.stockGroupKey.value === key,
+  private dispatchItemQuantityError(value: number, stockItem?: DispatchStockItem): string | null {
+    if (!Number.isFinite(value) || value <= 0) {
+      return 'Enter a quantity greater than zero.';
+    }
+    if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-8) {
+      return 'Use no more than two decimal places.';
+    }
+    if (!stockItem) {
+      return 'This stock item is no longer available. Close and reopen the dialog.';
+    }
+    return value > stockItem.availableQuantity
+      ? `Maximum available is ${this.formatQuantity(stockItem.availableQuantity)} ${this.formatUnit(stockItem.unit)}.`
+      : null;
+  }
+
+  private dispatchItemRateError(value: number): string | null {
+    if (!Number.isFinite(value) || value <= 0) {
+      return 'Enter a rate greater than zero.';
+    }
+    return Math.abs(value * 100 - Math.round(value * 100)) > 1e-8
+      ? 'Use no more than two decimal places.'
+      : null;
+  }
+
+  protected dispatchStockItemForForm(item: DispatchItemForm): DispatchStockItem | undefined {
+    const batchId = item.controls.batchId.value;
+    return this.availableDispatchItems().find((stockItem) => stockItem.batchId === batchId);
+  }
+
+  protected selectedDispatchItemCount(): number {
+    return this.dispatchItems.controls.filter((item) =>
+      item.controls.selected.value && item.controls.configured.value,
+    ).length;
+  }
+
+  protected canSaveDispatch(): boolean {
+    if (
+      this.busy() ||
+      this.dispatchItemDialogOpen() ||
+      this.dispatchForm.invalid ||
+      this.selectedDispatchItemCount() === 0
+    ) {
+      return false;
+    }
+    const form = this.dispatchForm.getRawValue();
+    if (
+      !form.buyerId ||
+      !this.buyers().some((buyer) => buyer.id === form.buyerId) ||
+      !form.dispatchDate ||
+      form.dispatchDate > this.todayIsoDate
+    ) {
+      return false;
+    }
+    for (const item of this.dispatchItems.controls) {
+      if (!item.controls.selected.value || !item.controls.configured.value) {
+        continue;
+      }
+      if (!this.dispatchStockItemForForm(item) || this.quantityError(item) || this.rateError(item)) {
+        return false;
+      }
+    }
+    const total = this.grandTotal();
+    const amountReceived = Number(form.amountReceived);
+    return Number.isFinite(amountReceived) &&
+      amountReceived >= 0 &&
+      amountReceived <= total &&
+      this.expectedPaymentStatus(this.roundMoney(amountReceived), total) === form.paymentStatus;
+  }
+
+  protected quantityError(item: DispatchItemForm): string | null {
+    return this.dispatchItemQuantityError(
+      Number(item.controls.quantity.value),
+      this.dispatchStockItemForForm(item),
     );
+  }
+
+  protected rateError(item: DispatchItemForm): string | null {
+    return this.dispatchItemRateError(Number(item.controls.ratePerUnit.value));
   }
 
   protected toggleStockCrop(cropKey: string, event?: Event): void {
@@ -478,30 +718,29 @@ export class ExportDispatchComponent implements OnInit {
     return this.expandedStockCrops().has(cropKey);
   }
 
-  protected openDispatchForStockGrade(cropName: string, gradeName: string): void {
-    const stockGroupKey = this.stockGroupKey(cropName, gradeName);
-    if (
-      this.readOnly() ||
-      !this.availableStockGroups().some((group) => this.groupKeyForItem(group) === stockGroupKey)
-    ) {
-      return;
-    }
-
-    this.openDispatchModal();
-    this.dispatchItems.at(0)?.controls.stockGroupKey.setValue(stockGroupKey);
+  protected isDispatchBuyerExpanded(buyerKey: string): boolean {
+    return this.expandedDispatchBuyers().has(buyerKey);
   }
 
-  protected groupKeyForItem(group: GroupedStockItem): string {
-    return this.stockGroupKey(group.cropName, group.gradeName);
+  protected toggleDispatchBuyer(buyerKey: string): void {
+    this.expandedDispatchBuyers.update((expanded) => {
+      const next = new Set(expanded);
+      if (next.has(buyerKey)) {
+        next.delete(buyerKey);
+      } else {
+        next.add(buyerKey);
+      }
+      return next;
+    });
+  }
+
+  protected cleanOutputName(value: string): string {
+    return value.trim().replace(/\s+/g, ' ').replace(/\s+Sapling$/i, '').trim();
   }
 
   protected supportedGradeName(value: string): string | null {
     const grade = value.trim().replace(/\s+/g, ' ').toLowerCase();
     return grade === 'grade a' ? 'Grade A' : grade === 'grade b' ? 'Grade B' : grade === 'grade c' ? 'Grade C' : null;
-  }
-
-  private stockGroupKey(cropName: string, gradeName: string): string {
-    return JSON.stringify([this.normalizeCropName(cropName), gradeName.trim().replace(/\s+/g, ' ').toLowerCase()]);
   }
 
   private normalizeCropName(value: string): string {
@@ -513,21 +752,42 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected lineTotal(item: DispatchItemForm): number {
-    const weight = item.controls.weightKg.value;
-    const rate = item.controls.ratePerKg.value;
-    return this.roundMoney(weight * rate);
+    if (!item.controls.selected.value || !item.controls.configured.value) {
+      return 0;
+    }
+    const quantity = Number(item.controls.quantity.value);
+    const rate = Number(item.controls.ratePerUnit.value);
+    return this.roundMoney(
+      Number.isFinite(quantity) && Number.isFinite(rate) ? quantity * rate : 0,
+    );
   }
 
   protected grandTotal(): number {
     return this.roundMoney(this.dispatchItems.controls.reduce((total, item) => total + this.lineTotal(item), 0));
   }
 
-  protected totalBoxesForForm(): number {
-    return this.dispatchItems.controls.reduce((total, item) => total + item.controls.boxesSold.value, 0);
-  }
-
-  protected totalWeightForForm(): number {
-    return this.roundMoney(this.dispatchItems.controls.reduce((total, item) => total + item.controls.weightKg.value, 0));
+  protected totalQuantitySummary(): string {
+    const quantities = new Map<string, { unit: string; quantity: number }>();
+    for (const item of this.dispatchItems.controls) {
+      if (!item.controls.selected.value || !item.controls.configured.value) {
+        continue;
+      }
+      const stockItem = this.dispatchStockItemForForm(item);
+      const quantity = Number(item.controls.quantity.value);
+      if (!stockItem || !Number.isFinite(quantity) || quantity <= 0) {
+        continue;
+      }
+      const unitLabel = this.formatUnit(stockItem.unit);
+      const unit = unitLabel.trim().toLowerCase();
+      const current = quantities.get(unit);
+      quantities.set(unit, {
+        unit: current?.unit ?? unitLabel,
+        quantity: (current?.quantity ?? 0) + quantity,
+      });
+    }
+    return [...quantities]
+      .map(([, total]) => `${this.formatQuantity(total.quantity)} ${total.unit}`)
+      .join(' · ') || '0';
   }
 
   protected onDispatchPaymentStatusChange(amountInput?: HTMLInputElement): void {
@@ -590,62 +850,54 @@ export class ExportDispatchComponent implements OnInit {
       this.showDispatchError('Dispatch date cannot be in the future.');
       return;
     }
-    if (value.packagingItemId || value.packagingQuantity != null) {
-      const packaging = this.packagingStock().find((item) => item.itemId === value.packagingItemId);
-      const quantity = Number(value.packagingQuantity);
-      if (!packaging || !Number.isSafeInteger(quantity) || quantity < 1) {
-        this.showDispatchError('Choose a packaging item and enter a positive whole number of boxes.');
-        return;
-      }
-      if (quantity > packaging.availableQty) {
-        this.showDispatchError(`${packaging.name} has ${packaging.availableQty} boxes available.`);
-        return;
-      }
-    }
-    if (!this.dispatchItems.length) {
-      this.showDispatchError('Add at least one dispatch item.');
+    const selectedForms = this.dispatchItems.controls.filter((item) =>
+      item.controls.selected.value && item.controls.configured.value,
+    );
+    if (!selectedForms.length) {
+      this.showDispatchError('Select at least one stock item to dispatch.');
       return;
     }
     const selectedItems: Array<{
-      stockGroup: GroupedStockItem;
-      boxesSold: number;
-      weightKg: number;
-      ratePerKg: number;
+      stockItem: DispatchStockItem;
+      quantity: number;
+      ratePerUnit: number;
     }> = [];
-    for (const [index, item] of this.dispatchItems.controls.entries()) {
-      const group = this.stockGroupForItem(item);
-      if (!group) {
-        this.showDispatchError(`Select available crop and grade stock for item ${index + 1}.`);
+    const selectedBatchIds = new Set<string>();
+    for (const [index, item] of selectedForms.entries()) {
+      const stockItem = this.dispatchStockItemForForm(item);
+      if (!stockItem) {
+        this.showDispatchError(`Stock item ${index + 1} is no longer available. Close and reopen the dialog.`);
         return;
       }
-      const boxesSold = Number(item.controls.boxesSold.value);
-      if (!Number.isSafeInteger(boxesSold) || boxesSold < 1) {
-        this.showDispatchError(`Enter at least one whole box for item ${index + 1}.`);
+      if (selectedBatchIds.has(stockItem.batchId)) {
+        this.showDispatchError('A stock batch can only be selected once.');
         return;
       }
-      if (boxesSold > group.totalRemainingBoxes) {
-        this.showDispatchError(`Boxes exceed available stock for ${group.cropName} • ${group.gradeName}.`);
+      selectedBatchIds.add(stockItem.batchId);
+      const quantity = Number(item.controls.quantity.value);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        this.showDispatchError(`Enter a quantity greater than zero for item ${index + 1}.`);
         return;
       }
-      const weightKg = Number(item.controls.weightKg.value);
-      if (!Number.isFinite(weightKg) || weightKg <= 0) {
-        this.showDispatchError(`Enter a weight greater than zero for item ${index + 1}.`);
+      const quantityIssue = this.quantityError(item);
+      if (quantityIssue) {
+        this.showDispatchError(`Check the quantity for item ${index + 1}: ${quantityIssue}`);
         return;
       }
-      if (weightKg > group.totalRemainingWeightKg) {
-        this.showDispatchError(`Weight exceeds available stock for ${group.cropName} • ${group.gradeName}.`);
+      const ratePerUnit = Number(item.controls.ratePerUnit.value);
+      if (!Number.isFinite(ratePerUnit) || ratePerUnit <= 0) {
+        this.showDispatchError(`Enter a rate greater than zero for item ${index + 1}.`);
         return;
       }
-      const ratePerKg = Number(item.controls.ratePerKg.value);
-      if (!Number.isFinite(ratePerKg) || ratePerKg < 0) {
-        this.showDispatchError(`Enter a non-negative rate for item ${index + 1}.`);
+      const rateIssue = this.rateError(item);
+      if (rateIssue) {
+        this.showDispatchError(`Check the rate for item ${index + 1}: ${rateIssue}`);
         return;
       }
       selectedItems.push({
-        stockGroup: group,
-        boxesSold,
-        weightKg,
-        ratePerKg,
+        stockItem,
+        quantity,
+        ratePerUnit,
       });
     }
     const total = this.grandTotal();
@@ -671,19 +923,14 @@ export class ExportDispatchComponent implements OnInit {
         dispatchDate: value.dispatchDate,
         amountReceived,
         paymentStatus: value.paymentStatus,
-        ...(value.packagingItemId
-          ? {
-            packagingItemId: value.packagingItemId,
-            packagingQuantity: Number(value.packagingQuantity),
-          }
-          : {}),
-        notes: value.notes.trim() || null,
-        items: selectedItems.map(({ stockGroup, ...item }) => ({
-          cropName: stockGroup.cropName,
-          gradeName: stockGroup.gradeName,
-          boxesSold: item.boxesSold,
-          weightKg: item.weightKg,
-          ratePerKg: item.ratePerKg,
+        notes: null,
+        items: selectedItems.map(({ stockItem, ...item }) => ({
+          harvestBatchId: stockItem.batchId,
+          cropName: stockItem.cropName,
+          gradeName: stockItem.gradeName,
+          quantity: item.quantity,
+          unit: stockItem.unit,
+          ratePerUnit: item.ratePerUnit,
         })),
       };
       await this.exportService.createExportDispatch(input);
@@ -697,26 +944,6 @@ export class ExportDispatchComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  protected async loadPackagingStock(): Promise<void> {
-    try {
-      const stock = await this.godownService.getStockSummary(this.farmId());
-      this.packagingStock.set(stock.filter((item) =>
-        (item.category === 'PACKING' || item.category === 'PACKAGING') &&
-        item.unit === 'box',
-      ));
-    } catch (error) {
-      this.showDispatchError(error instanceof Error ? error.message : 'Packaging stock could not be loaded.');
-    }
-  }
-
-  protected packagingAvailable(itemId: string): number {
-    return this.packagingStock().find((item) => item.itemId === itemId)?.availableQty ?? 0;
-  }
-
-  protected packagingLabel(item: GodownStock): string {
-    return `${item.name} — Available: ${item.availableQty} boxes`;
   }
 
   protected startPaymentEdit(dispatch: ExportDispatch): void {
@@ -860,8 +1087,43 @@ export class ExportDispatchComponent implements OnInit {
     }).format(amount);
   }
 
+  protected formatDispatchRate(amount: number): string {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  }
+
   protected formatWeight(weight: number): string {
     return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(weight);
+  }
+
+  protected formatQuantity(quantity: number): string {
+    return this.formatWeight(quantity);
+  }
+
+  protected formatUnit(unit: string): string {
+    const normalized = unit.trim().toLowerCase();
+    return STOCK_UNIT_LABELS[normalized] ?? unit;
+  }
+
+  protected formatRateUnit(unit: string): string {
+    const normalized = unit.trim().toLowerCase();
+    const singular: Record<string, string> = {
+      box: 'Box',
+      boxes: 'Box',
+      piece: 'Piece',
+      pieces: 'Piece',
+      crate: 'Crate',
+      crates: 'Crate',
+      bunch: 'Bunch',
+      bunches: 'Bunch',
+      litre: 'Litre',
+      litres: 'Litre',
+    };
+    return singular[normalized] ?? this.formatUnit(unit);
   }
 
   private contactSummary(dispatch: ExportDispatch): string {
@@ -869,7 +1131,7 @@ export class ExportDispatchComponent implements OnInit {
       dispatch.contact_person.trim(),
       dispatch.contact_mobile?.trim(),
       dispatch.location.trim(),
-    ].filter((value): value is string => Boolean(value)).join(' • ');
+    ].filter((value): value is string => Boolean(value)).join(' · ');
   }
 
   private async loadData(): Promise<boolean> {
@@ -877,11 +1139,10 @@ export class ExportDispatchComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const [batches, dispatches, buyers, availableStock] = await Promise.all([
+      const [batches, dispatches, buyers] = await Promise.all([
         this.exportService.getHarvestBatches(this.farmId()),
         this.exportService.getExportDispatches(this.farmId()),
         this.exportService.getDispatchBuyers(this.farmId()),
-        this.exportService.getGroupedAvailableStock(this.farmId()),
       ]);
       if (requestId !== this.loadRequestId) {
         return false;
@@ -889,9 +1150,6 @@ export class ExportDispatchComponent implements OnInit {
       this.batches.set(batches);
       this.dispatches.set(dispatches);
       this.buyers.set(buyers);
-      this.availableStockGroups.set(
-        availableStock.filter((group) => this.isSupportedGrade(group.gradeName)),
-      );
       return true;
     } catch (error) {
       if (requestId === this.loadRequestId) {

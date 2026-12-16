@@ -20,6 +20,7 @@ export const plantationTypeDefs = `
     chunk_id: ID!
     farm_id: ID!
     plant_name: String!
+    output_name: String!
     plant_category: PlantCategory
     plant_count: Int!
     expected_yield_type: ExpectedYieldType!
@@ -39,6 +40,7 @@ export const plantationTypeDefs = `
   input ChunkPlantationInput {
     chunkId: ID!
     plantName: String!
+    outputName: String!
     plantCategory: PlantCategory
     plantCount: Int!
     expectedYieldType: ExpectedYieldType!

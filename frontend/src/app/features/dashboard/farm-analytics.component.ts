@@ -402,11 +402,11 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     const cropNames = new Map<string, string>();
     const averageBoxWeights = this.averageBoxWeightByCrop();
     for (const plantation of this.plantations()) {
-      const crop = this.cropKey(plantation.plant_name);
+      const crop = this.cropKey(plantation.output_name);
       if (!crop) {
         continue;
       }
-      cropNames.set(crop, cropNames.get(crop) ?? this.titleCase(plantation.plant_name));
+      cropNames.set(crop, cropNames.get(crop) ?? this.titleCase(plantation.output_name));
       const factor = this.kilogramFactor(
         plantation.expected_yield_unit,
         averageBoxWeights.get(crop) ?? 12,

@@ -22,12 +22,14 @@ import {
   ChunkActionEntry,
   ChunkPlantation,
   FarmWorkspaceService,
+  HarvestPlantationSummary,
   parseChunkCodeInput,
   PlantationInput,
   SaveChunkActionEntryInput,
 } from './farm-workspace.service';
 
 type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
+type ExpectedYieldType = ChunkPlantation['expected_yield_type'];
 const WORKSPACE_SECTIONS = new Set(['entry', 'exports']);
 const ACTIONS_WITH_INVENTORY = new Set<ChunkActionCode>([
   'SETUP',
@@ -48,6 +50,7 @@ const ACTIONS_REQUIRING_INVENTORY = new Set<ChunkActionCode>([
   'COVERING',
   'PACKING',
 ]);
+const HARVEST_GRADES = new Set(['Grade A', 'Grade B', 'Grade C']);
 const INVENTORY_CATEGORIES_BY_ACTION: Partial<Record<ChunkActionCode, readonly string[]>> = {
   SETUP: ['SETUP', 'FIELD_SUPPLY', 'OTHER'],
   IRRIGATION: ['IRRIGATION'],
@@ -103,6 +106,7 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly fertilizerRestockQuantity = signal('');
   public readonly fertilizerStockChangingIds = signal<ReadonlySet<string>>(new Set());
   public readonly plantationChunkId = signal('');
+  public readonly plantationOutputLock = signal<Pick<ChunkPlantation, 'expected_yield_type' | 'expected_yield_unit'> | null>(null);
   public readonly plantationMaterials = signal<Array<GodownItem & { availableQty: number }>>([]);
   public readonly plantationMaterialsLoading = signal(false);
   public readonly plantationMaterialsError = signal('');
@@ -141,9 +145,8 @@ export class FarmWorkspaceComponent implements OnInit {
   );
 
   public readonly plantationForm = new FormGroup({
-    expectedYieldType: new FormControl<
-      'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER'
-    >('FRUIT', { nonNullable: true, validators: [Validators.required] }),
+    expectedYieldType: new FormControl<ExpectedYieldType>('FRUIT', { nonNullable: true, validators: [Validators.required] }),
+    outputName: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     expectedYieldQty: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(0)] }),
     expectedYieldUnit: new FormControl('kg', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     materialItemId: new FormControl('', { nonNullable: true }),
@@ -152,10 +155,9 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly chunkActionForm = new FormGroup({
     itemId: new FormControl('', { nonNullable: true }),
     quantity: new FormControl<number | null>(null),
+    outputType: new FormControl<ExpectedYieldType | ''>('', { nonNullable: true }),
     plantationId: new FormControl('', { nonNullable: true }),
     gradeName: new FormControl('Grade A', { nonNullable: true }),
-    totalBoxes: new FormControl<number | null>(null),
-    weightKg: new FormControl<number | null>(null),
   });
 
   private farmId = '';
@@ -217,15 +219,36 @@ export class FarmWorkspaceComponent implements OnInit {
     return this.plantations().filter((plantation) => plantation.chunk_id === chunkId);
   }
 
-  public harvestPlantationsFor(chunkId: string): ChunkPlantation[] {
-    const seenNames = new Set<string>();
-    return this.plantationsFor(chunkId).filter((plantation) => {
-      if (plantation.plant_count <= 0) return false;
-      const key = plantation.plant_name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-      if (seenNames.has(key)) return false;
-      seenNames.add(key);
-      return true;
-    });
+  public harvestPlantationsFor(
+    chunkId: string,
+    outputType?: ExpectedYieldType | '',
+  ): HarvestPlantationSummary[] {
+    const summaries = new Map<string, HarvestPlantationSummary>();
+    for (const plantation of this.plantationsFor(chunkId)) {
+      if (plantation.plant_count <= 0 ||
+        (outputType && plantation.expected_yield_type !== outputType)) {
+        continue;
+      }
+      const outputName = plantation.output_name.trim();
+      const key = outputName.toLowerCase();
+      const summary = summaries.get(key);
+      if (summary) {
+        summary.expectedQuantity += plantation.expected_yield_qty;
+      } else {
+        summaries.set(key, {
+          plantationId: plantation.id,
+          outputName,
+          outputType: plantation.expected_yield_type,
+          expectedQuantity: plantation.expected_yield_qty,
+          unit: plantation.expected_yield_unit,
+        });
+      }
+    }
+    return [...summaries.values()];
+  }
+
+  public harvestOutputTypesFor(chunkId: string): ExpectedYieldType[] {
+    return [...new Set(this.harvestPlantationsFor(chunkId).map((plantation) => plantation.outputType))];
   }
 
   public inputCostForChunk(chunkId: string): number {
@@ -294,8 +317,19 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public requiredHarvestDetailsInvalid(): boolean {
     if (!this.actionNeedsHarvestDetails()) return false;
-    const { plantationId, gradeName, totalBoxes, weightKg } = this.chunkActionForm.controls;
-    return plantationId.invalid || gradeName.invalid || totalBoxes.invalid || weightKg.invalid;
+    const { outputType, plantationId, gradeName, quantity } = this.chunkActionForm.controls;
+    return outputType.invalid || plantationId.invalid || gradeName.invalid || quantity.invalid ||
+      !this.selectedHarvestPlantation();
+  }
+
+  public selectedHarvestPlantation(): HarvestPlantationSummary | null {
+    const context = this.activeChunkAction();
+    const { outputType, plantationId } = this.chunkActionForm.controls;
+    if (!context || context.action.code !== 'HARVESTING' || !outputType.value || !plantationId.value) {
+      return null;
+    }
+    return this.harvestPlantationsFor(context.chunk.id, outputType.value)
+      .find((plantation) => plantation.plantationId === plantationId.value) ?? null;
   }
 
   public selectedChunkActionMaterial(): GodownItem | null {
@@ -351,7 +385,7 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public chunkActionEntrySummary(entry: ChunkActionEntry): string {
     if (entry.actionCode === 'HARVESTING') {
-      return `${entry.cropName} · ${entry.weightKg} kg`;
+      return `${entry.cropName} · ${entry.quantity} ${entry.unit}`;
     }
     if (entry.itemName && entry.quantity !== null) {
       return `${entry.itemName} · ${this.formatStockQuantity(entry.quantity)} ${entry.unit ?? ''}`.trim();
@@ -382,21 +416,15 @@ export class FarmWorkspaceComponent implements OnInit {
     this.chunkActionForm.reset({
       itemId: '',
       quantity: null,
+      outputType: '',
       plantationId: '',
       gradeName: 'Grade A',
-      totalBoxes: null,
-      weightKg: null,
     });
     this.setChunkActionInventoryValidators(ACTIONS_REQUIRING_INVENTORY.has(action.code));
     this.setChunkActionHarvestValidators(action.code === 'HARVESTING');
 
     if (action.code === 'HARVESTING') {
-      const plantedCrop = this.harvestPlantationsFor(chunk.id)[0];
-      if (plantedCrop) {
-        this.chunkActionForm.patchValue({
-          plantationId: plantedCrop.id,
-        });
-      }
+      this.initializeHarvestSelection(chunk.id);
     }
 
     if (ACTIONS_WITH_INVENTORY.has(action.code)) {
@@ -422,27 +450,22 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   private setChunkActionHarvestValidators(required: boolean): void {
-    const { plantationId, gradeName, totalBoxes, weightKg } = this.chunkActionForm.controls;
+    const { outputType, plantationId, gradeName, quantity } = this.chunkActionForm.controls;
     if (required) {
+      outputType.setValidators(Validators.required);
       plantationId.setValidators(Validators.required);
       gradeName.setValidators(Validators.required);
-      totalBoxes.setValidators([
-        Validators.required,
-        Validators.min(1),
-        Validators.max(2147483647),
-        Validators.pattern(/^\d+$/),
-      ]);
-      weightKg.setValidators([Validators.required, Validators.min(0.01)]);
+      quantity.setValidators([Validators.required, Validators.min(0.01)]);
     } else {
+      outputType.clearValidators();
       plantationId.clearValidators();
       gradeName.clearValidators();
-      totalBoxes.clearValidators();
-      weightKg.clearValidators();
+      if (!this.actionRequiresInventory()) quantity.clearValidators();
     }
+    outputType.updateValueAndValidity({ emitEvent: false });
     plantationId.updateValueAndValidity({ emitEvent: false });
     gradeName.updateValueAndValidity({ emitEvent: false });
-    totalBoxes.updateValueAndValidity({ emitEvent: false });
-    weightKg.updateValueAndValidity({ emitEvent: false });
+    quantity.updateValueAndValidity({ emitEvent: false });
   }
 
   public closeChunkActionForm(force = false): void {
@@ -463,26 +486,58 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     if (context.chunk.id === chunk.id) return;
 
-    const plantation = this.harvestPlantationsFor(chunk.id)[0];
     this.activeChunkAction.set({ ...context, chunk });
     this.chunkActionForm.patchValue({
-      plantationId: plantation?.id ?? '',
+      outputType: '',
+      plantationId: '',
       gradeName: 'Grade A',
-      totalBoxes: null,
-      weightKg: null,
+      quantity: null,
     });
+    this.initializeHarvestSelection(chunk.id);
+  }
+
+  private initializeHarvestSelection(chunkId: string): void {
+    const outputTypes = this.harvestOutputTypesFor(chunkId);
+    if (outputTypes.length === 1) {
+      this.selectHarvestOutputType(outputTypes[0]);
+    }
+  }
+
+  public selectHarvestOutputType(outputType: ExpectedYieldType): void {
+    const context = this.activeChunkAction();
+    if (
+      !context ||
+      context.action.code !== 'HARVESTING' ||
+      !this.harvestOutputTypesFor(context.chunk.id).includes(outputType)
+    ) {
+      this.errorMessage.set('Select an output type defined by plantation in this chunk.');
+      return;
+    }
+    this.chunkActionForm.patchValue({ outputType, plantationId: '', quantity: null });
+    const matchingPlantations = this.harvestPlantationsFor(context.chunk.id, outputType);
+    if (matchingPlantations.length === 1) {
+      this.chunkActionForm.controls.plantationId.setValue(matchingPlantations[0].plantationId);
+    }
   }
 
   public selectHarvestPlantation(plantationId: string): void {
     const context = this.activeChunkAction();
-    const plantation = context?.action.code === 'HARVESTING'
-      ? this.harvestPlantationsFor(context.chunk.id).find((item) => item.id === plantationId)
+    const outputType = this.chunkActionForm.controls.outputType.value;
+    const plantation = context?.action.code === 'HARVESTING' && outputType
+      ? this.harvestPlantationsFor(context.chunk.id, outputType)
+        .find((item) => item.plantationId === plantationId)
       : undefined;
     if (!plantation) {
-      this.errorMessage.set('Select a crop planted on the selected chunk.');
+      this.errorMessage.set('Select a crop planted under this output type in the selected chunk.');
       return;
     }
-    this.chunkActionForm.controls.plantationId.setValue(plantation.id);
+    this.chunkActionForm.patchValue({ plantationId: plantation.plantationId, quantity: null });
+  }
+
+  public selectHarvestGrade(gradeName: string): void {
+    if (HARVEST_GRADES.has(gradeName)) {
+      this.chunkActionForm.controls.gradeName.setValue(gradeName);
+    }
   }
 
   public async saveChunkAction(): Promise<void> {
@@ -499,7 +554,8 @@ export class FarmWorkspaceComponent implements OnInit {
       this.errorMessage.set('Select a Godown item and enter the quantity used.');
       return;
     }
-    if ((itemId === null) !== (quantity === null) || (quantity !== null && quantity <= 0)) {
+    if (!this.actionNeedsHarvestDetails() &&
+      ((itemId === null) !== (quantity === null) || (quantity !== null && quantity <= 0))) {
       this.errorMessage.set('Select a Godown item and enter a positive quantity together.');
       return;
     }
@@ -518,21 +574,19 @@ export class FarmWorkspaceComponent implements OnInit {
     }
 
     const harvestPlantation = this.actionNeedsHarvestDetails()
-      ? this.harvestPlantationsFor(context.chunk.id).find(
-        (plantation) => plantation.id === value.plantationId,
-      ) ?? null
+      ? this.selectedHarvestPlantation()
       : null;
     if (this.actionNeedsHarvestDetails()) {
       if (
         !harvestPlantation ||
+        !value.outputType ||
+        harvestPlantation.outputType !== value.outputType ||
         !value.gradeName.trim() ||
-        value.totalBoxes === null ||
-        !Number.isSafeInteger(value.totalBoxes) ||
-        value.totalBoxes < 1 ||
-        value.weightKg === null ||
-        value.weightKg <= 0
+        quantity === null ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0
       ) {
-        this.errorMessage.set('Enter the crop, grade, positive whole-number boxes, and harvest weight.');
+        this.errorMessage.set('Select the planted crop and grade, then enter a positive harvest quantity.');
         return;
       }
     }
@@ -548,12 +602,11 @@ export class FarmWorkspaceComponent implements OnInit {
       actionCode,
       entryDate: getTodayDate(),
       itemId,
-      quantity: itemId ? quantity : null,
-      plantationId: harvestPlantation?.id ?? null,
-      cropName: harvestPlantation?.plant_name ?? null,
+      plantationId: harvestPlantation?.plantationId ?? null,
+      unit: harvestPlantation?.unit ?? null,
+      cropName: harvestPlantation?.outputName ?? null,
       gradeName: this.actionNeedsHarvestDetails() ? value.gradeName.trim() : null,
-      totalBoxes: this.actionNeedsHarvestDetails() ? value.totalBoxes : null,
-      weightKg: this.actionNeedsHarvestDetails() ? value.weightKg : null,
+      quantity: this.actionNeedsHarvestDetails() ? quantity : itemId ? quantity : null,
     };
 
     this.busy.set(true);
@@ -617,14 +670,21 @@ export class FarmWorkspaceComponent implements OnInit {
     this.clearMessages();
     this.plantationChunkId.set(chunkId);
     this.editingPlantation.set(plantation ?? null);
+    this.plantationForm.controls.expectedYieldType.enable({ emitEvent: false });
+    this.plantationForm.controls.expectedYieldUnit.enable({ emitEvent: false });
+    this.plantationOutputLock.set(null);
     this.setPlantingMaterialValidators(!plantation);
     this.plantationForm.reset({
       expectedYieldType: plantation?.expected_yield_type ?? 'FRUIT',
+      outputName: plantation?.output_name ?? '',
       expectedYieldQty: plantation?.expected_yield_qty ?? null,
       expectedYieldUnit: plantation?.expected_yield_unit ?? 'kg',
       materialItemId: '',
       materialQuantity: null,
     });
+    if (plantation) {
+      this.updatePlantationOutputLock(plantation.output_name);
+    }
     if (!plantation) {
       this.plantationMaterials.set([]);
       this.plantationMaterialsError.set('');
@@ -675,15 +735,64 @@ export class FarmWorkspaceComponent implements OnInit {
   public closePlantationForm(): void {
     this.plantationChunkId.set('');
     this.editingPlantation.set(null);
+    this.plantationForm.controls.expectedYieldType.enable({ emitEvent: false });
+    this.plantationForm.controls.expectedYieldUnit.enable({ emitEvent: false });
+    this.plantationOutputLock.set(null);
     this.plantationMaterialsError.set('');
     this.setPlantingMaterialValidators(false);
     this.plantationForm.reset({
       expectedYieldType: 'FRUIT',
+      outputName: '',
       expectedYieldQty: null,
       expectedYieldUnit: 'kg',
       materialItemId: '',
       materialQuantity: null,
     });
+  }
+
+  public selectPlantingMaterial(itemId: string): void {
+    const control = this.plantationForm.controls.materialItemId;
+    control.setValue(itemId);
+    control.markAsDirty();
+    control.markAsTouched();
+    const material = this.plantationMaterials().find((item) => item.id === itemId);
+    if (material) {
+      const outputName = this.plantationForm.controls.outputName;
+      if (!outputName.dirty) {
+        outputName.setValue(
+          material.name.trim().replace(/\s+(?:sapling|seeds?)$/i, '').trim() || material.name.trim(),
+        );
+      }
+      this.updatePlantationOutputLock(outputName.value);
+    }
+  }
+
+  public updatePlantationOutputLockForName(): void {
+    this.updatePlantationOutputLock(this.plantationForm.controls.outputName.value);
+  }
+
+  private updatePlantationOutputLock(outputName: string): void {
+    const currentPlantationId = this.editingPlantation()?.id;
+    const nameKey = outputName.trim().toLowerCase();
+    const previous = nameKey ? this.plantations().find((plantation) =>
+      plantation.chunk_id === this.plantationChunkId() &&
+      plantation.id !== currentPlantationId &&
+      plantation.output_name.trim().toLowerCase() === nameKey,
+    ) : undefined;
+    this.plantationOutputLock.set(previous ? {
+      expected_yield_type: previous.expected_yield_type,
+      expected_yield_unit: previous.expected_yield_unit,
+    } : null);
+    const outputType = this.plantationForm.controls.expectedYieldType;
+    const outputUnit = this.plantationForm.controls.expectedYieldUnit;
+    outputType.enable({ emitEvent: false });
+    outputUnit.enable({ emitEvent: false });
+    if (previous) {
+      outputType.setValue(previous.expected_yield_type, { emitEvent: false });
+      outputUnit.setValue(previous.expected_yield_unit, { emitEvent: false });
+      outputType.disable({ emitEvent: false });
+      outputUnit.disable({ emitEvent: false });
+    }
   }
 
   public async toggleChunkStatus(chunk: Plot, isDisabled: boolean): Promise<void> {
@@ -733,6 +842,7 @@ export class FarmWorkspaceComponent implements OnInit {
     }
     const editingPlantation = this.editingPlantation();
     let plantName = editingPlantation?.plant_name ?? '';
+    const outputName = value.outputName.trim();
     let plantCategory = editingPlantation?.plant_category ?? null;
     let plantCount = editingPlantation?.plant_count ?? 0;
     if (!this.editingPlantation()) {
@@ -756,6 +866,7 @@ export class FarmWorkspaceComponent implements OnInit {
     const input: PlantationInput = {
       chunkId: this.plantationChunkId(),
       plantName,
+      outputName,
       plantCategory,
       plantCount,
       expectedYieldType: value.expectedYieldType,

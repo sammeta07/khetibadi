@@ -45,6 +45,14 @@ const godownSuppliersSql = await readFile(
   new URL('../migrations/028_godown_suppliers.sql', import.meta.url),
   'utf8',
 );
+const plantationOutputHarvestQuantitySql = await readFile(
+  new URL('../migrations/029_plantation_output_harvest_quantity.sql', import.meta.url),
+  'utf8',
+);
+const plantationOutputNameSql = await readFile(
+  new URL('../migrations/030_plantation_output_name.sql', import.meta.url),
+  'utf8',
+);
 
 const startupSql = `
   ALTER TABLE IF EXISTS users ALTER COLUMN mobile DROP NOT NULL;
@@ -274,7 +282,7 @@ const startupSql = `
 export async function initializeDatabase(db = pool) {
   await db.query(schemaSql);
   await db.query(
-    `${startupSql}\n${nullablePlantationCategorySql}\n${chunkActionsSql}\n${godownActionCategoriesSql}\n${categorySpecificGodownUnitsSql}\n${godownItemVarietySql}\n${chunkActionEntriesSql}\n${stockInCatalogSql}\n${godownSuppliersSql}`,
+    `${startupSql}\n${nullablePlantationCategorySql}\n${chunkActionsSql}\n${godownActionCategoriesSql}\n${categorySpecificGodownUnitsSql}\n${godownItemVarietySql}\n${chunkActionEntriesSql}\n${stockInCatalogSql}\n${godownSuppliersSql}\n${plantationOutputHarvestQuantitySql}\n${plantationOutputNameSql}`,
   );
   await db.query(plantationMaterialSql);
   await db.query(supervisorChunkAccessSql);

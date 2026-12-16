@@ -225,22 +225,44 @@ export const plotsResolvers = {
         const selectedCodes = await selectedActionCodes(client, actionCodes, {
           allowEmpty: true,
         });
-        const activeActions = await client.query(
-          `SELECT id, code
-           FROM chunk_actions_master
-           WHERE is_active = TRUE`,
-        );
-        const unselectedCodes = activeActions.rows
-          .map((action) => action.code)
-          .filter((code) => !selectedCodes.includes(code));
-
         const farmChunks = await client.query(
           `SELECT id, is_active, is_disabled
            FROM plots
            WHERE farm_id = $1
+           ORDER BY id
            FOR UPDATE`,
           [id],
         );
+        const activeActions = await client.query(
+          `SELECT id, code,
+                  CASE
+                    WHEN code = 'PLANTATION' THEN (
+                      SELECT COUNT(*)::int
+                      FROM chunk_plantations plantation
+                      WHERE plantation.farm_id = $1
+                    )
+                    ELSE (
+                      SELECT COUNT(*)::int
+                      FROM chunk_action_entries entry
+                      WHERE entry.farm_id = $1 AND entry.action_code = chunk_actions_master.code
+                    )
+                  END AS "recordedEntryCount"
+           FROM chunk_actions_master
+           WHERE is_active = TRUE`,
+          [id],
+        );
+        const lockedCodes = activeActions.rows
+          .filter((action) => Number(action.recordedEntryCount) > 0)
+          .map((action) => action.code);
+        const removedRecordedCodes = lockedCodes.filter((code) => !selectedCodes.includes(code));
+        if (removedRecordedCodes.length > 0) {
+          throw fail(
+            `Cannot remove actions with recorded entries: ${removedRecordedCodes.join(', ')}.`,
+          );
+        }
+        const unselectedCodes = activeActions.rows
+          .map((action) => action.code)
+          .filter((code) => !selectedCodes.includes(code));
 
         await client.query(
           `DELETE FROM chunk_actions assigned

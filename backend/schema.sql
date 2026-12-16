@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS chunk_plantations (
   chunk_id INT NOT NULL REFERENCES plots(id) ON DELETE CASCADE,
   farm_id INT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
   plant_name VARCHAR(100) NOT NULL,
+  output_name TEXT NOT NULL,
   plant_category VARCHAR(16) CHECK (plant_category IN ('TREE', 'PLANT', 'CROP', 'HERB')),
   plant_count INT NOT NULL CHECK (plant_count >= 0),
   expected_yield_type VARCHAR(16) NOT NULL

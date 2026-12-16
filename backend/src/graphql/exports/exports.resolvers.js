@@ -31,6 +31,53 @@ function formatBuyerFields(buyer) {
   };
 }
 
+function allocateQuantityFifo(batches, requestedQuantityCents) {
+  let quantityRemainingCents = requestedQuantityCents;
+  const slices = [];
+  for (const batch of batches) {
+    if (quantityRemainingCents <= 0) {
+      break;
+    }
+    const availableCents = Math.round(Number(batch.remaining_quantity) * 100);
+    const quantityCents = Math.min(quantityRemainingCents, availableCents);
+    if (quantityCents > 0) {
+      slices.push({ batch, quantityCents });
+      quantityRemainingCents -= quantityCents;
+    }
+  }
+  if (quantityRemainingCents > 0) {
+    throw fail('Insufficient stock in the selected crop, grade, and unit.');
+  }
+  return slices;
+}
+
+function allocateAmountByQuantity(slices, totalAmountCents, totalQuantityCents) {
+  let amountRemainingCents = totalAmountCents;
+  return slices.map((slice, index) => {
+    const lineAmountCents = index === slices.length - 1
+      ? amountRemainingCents
+      : Math.min(
+        amountRemainingCents,
+        Number(
+          (
+            BigInt(totalAmountCents) * BigInt(slice.quantityCents) +
+            BigInt(totalQuantityCents) / 2n
+          ) / BigInt(totalQuantityCents),
+        ),
+      );
+    amountRemainingCents -= lineAmountCents;
+    return { ...slice, lineAmountCents };
+  });
+}
+
+function lineAmountInCents(quantityCents, rateCents) {
+  const amountCents = (BigInt(quantityCents) * BigInt(rateCents) + 50n) / 100n;
+  if (amountCents > BigInt(MAX_AMOUNT_CENTS)) {
+    throw fail('Dispatch line total exceeds the supported maximum.');
+  }
+  return Number(amountCents);
+}
+
 function amountInCents(value, label, maximum, { allowZero = false } = {}) {
   const amount = Number(value);
   const cents = Math.round(amount * 100);
@@ -79,96 +126,11 @@ function validatePastOrTodayDispatchDate(value) {
 }
 
 function groupedStockKey(cropName, gradeName) {
-  return `${cropName.trim().toLowerCase()}\u0000${gradeName.trim().toLowerCase()}`;
+  return `${normalizeKeyText(cropName)}\u0000${normalizeKeyText(gradeName)}`;
 }
 
-function allocateBoxesFifo(batches, boxesSold) {
-  let boxesRemaining = boxesSold;
-  const slices = [];
-  for (const batch of batches) {
-    if (boxesRemaining === 0) {
-      break;
-    }
-    const boxes = Math.min(boxesRemaining, batch.remaining_boxes);
-    if (boxes > 0) {
-      slices.push({ batch, boxes, weightCents: 0 });
-      boxesRemaining -= boxes;
-    }
-  }
-  if (boxesRemaining > 0) {
-    throw fail('Insufficient boxes in the selected crop and grade stock.');
-  }
-  return slices;
-}
-
-function allocateWeightAcrossSlices(slices, totalWeightCents) {
-  const totalAvailableCents = slices.reduce(
-    (total, slice) => total + Math.round(Number(slice.batch.remaining_weight_kg) * 100),
-    0,
-  );
-  if (totalWeightCents > totalAvailableCents) {
-    throw fail('Insufficient weight in the selected crop and grade stock.');
-  }
-
-  let weightRemaining = totalWeightCents;
-  let eligible = slices.filter(
-    (slice) => Math.round(Number(slice.batch.remaining_weight_kg) * 100) > 0,
-  );
-  while (weightRemaining > 0 && eligible.length) {
-    const totalBoxes = eligible.reduce((total, slice) => total + slice.boxes, 0);
-    const capped = eligible.filter((slice) => {
-      const desired = Math.floor(weightRemaining * slice.boxes / totalBoxes);
-      const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
-      return desired > capacity;
-    });
-    if (capped.length) {
-      const cappedSet = new Set(capped);
-      for (const slice of capped) {
-        const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
-        slice.weightCents = capacity;
-        weightRemaining -= capacity;
-      }
-      eligible = eligible.filter((slice) => !cappedSet.has(slice));
-      continue;
-    }
-
-    let allocated = 0;
-    for (const slice of eligible) {
-      slice.weightCents = Math.floor(weightRemaining * slice.boxes / totalBoxes);
-      allocated += slice.weightCents;
-    }
-    let leftover = weightRemaining - allocated;
-    for (const slice of eligible) {
-      if (!leftover) break;
-      const capacity = Math.round(Number(slice.batch.remaining_weight_kg) * 100);
-      if (slice.weightCents < capacity) {
-        slice.weightCents += 1;
-        leftover -= 1;
-      }
-    }
-    weightRemaining = leftover;
-  }
-  if (weightRemaining > 0) {
-    throw fail('Insufficient weight in the selected crop and grade stock.');
-  }
-  for (const slice of slices) {
-    if (slice.weightCents <= 0) {
-      throw fail('Selected stock batches must have remaining weight before dispatch.');
-    }
-  }
-  return slices;
-}
-
-function allocateLineAmount(slices, totalAmountCents) {
-  const totalWeightCents = slices.reduce((total, slice) => total + slice.weightCents, 0);
-  let remainingAmount = totalAmountCents;
-  return slices.map((slice, index) => {
-    const lineAmountCents = index === slices.length - 1
-      ? remainingAmount
-      : Math.floor(totalAmountCents * slice.weightCents / totalWeightCents);
-    remainingAmount -= lineAmountCents;
-    return { ...slice, lineAmountCents };
-  });
+function normalizeKeyText(value) {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function paymentStatusFor(amountReceivedCents, totalAmountCents) {
@@ -198,8 +160,11 @@ async function loadHarvestBatch(client, batchId) {
             hb.total_boxes, hb.remaining_boxes,
             hb.total_weight_kg::float8 AS total_weight_kg,
             hb.remaining_weight_kg::float8 AS remaining_weight_kg,
+            hb.quantity::float8 AS quantity,
+            hb.remaining_quantity::float8 AS remaining_quantity,
+            hb.unit,
             hb.notes, hb.created_by, hb.created_at::text AS created_at,
-            p.chunk_code, cp.plant_name AS plantation_name
+            p.chunk_code, cp.output_name AS plantation_name
      FROM harvest_batches hb
      JOIN plots p ON p.id = hb.chunk_id
      LEFT JOIN chunk_plantations cp ON cp.id = hb.plantation_id
@@ -219,7 +184,9 @@ async function attachDispatchItems(client, dispatches) {
   const dispatchIds = dispatches.map((dispatch) => dispatch.id);
   const result = await client.query(
     `SELECT item.id, item.dispatch_id, item.harvest_batch_id, item.chunk_id,
-            item.crop_name, item.grade_name, item.boxes_sold,
+            item.crop_name, item.grade_name,
+            item.quantity::float8 AS quantity, item.unit,
+            item.rate_per_unit::float8 AS rate_per_unit, item.boxes_sold,
             item.weight_kg::float8 AS weight_kg,
             item.rate_per_kg::float8 AS rate_per_kg,
             item.line_amount::float8 AS line_amount, p.chunk_code
@@ -271,13 +238,16 @@ export const exportsResolvers = {
                 hb.total_boxes, hb.remaining_boxes,
                 hb.total_weight_kg::float8 AS total_weight_kg,
                 hb.remaining_weight_kg::float8 AS remaining_weight_kg,
+                hb.quantity::float8 AS quantity,
+                hb.remaining_quantity::float8 AS remaining_quantity,
+                hb.unit,
                 hb.notes, hb.created_by, hb.created_at::text AS created_at,
-                p.chunk_code, cp.plant_name AS plantation_name
+                p.chunk_code, cp.output_name AS plantation_name
          FROM harvest_batches hb
          JOIN plots p ON p.id = hb.chunk_id
          LEFT JOIN chunk_plantations cp ON cp.id = hb.plantation_id
          WHERE hb.farm_id = $1
-           AND (NOT $2::boolean OR (hb.remaining_boxes > 0 AND hb.remaining_weight_kg > 0))
+           AND (NOT $2::boolean OR hb.remaining_quantity > 0)
          ORDER BY hb.harvest_date DESC, hb.id DESC`,
         [id, Boolean(onlyAvailable)],
       );
@@ -406,8 +376,9 @@ export const exportsResolvers = {
         const inserted = await client.query(
           `INSERT INTO harvest_batches
              (farm_id, chunk_id, plantation_id, crop_name, grade_name, harvest_date,
-              total_boxes, remaining_boxes, total_weight_kg, remaining_weight_kg, notes, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $8, $9, $10)
+              total_boxes, remaining_boxes, total_weight_kg, remaining_weight_kg,
+              quantity, remaining_quantity, unit, notes, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $8, $8, $8, 'kg', $9, $10)
            RETURNING id`,
           [
             farmId,
@@ -540,39 +511,37 @@ export const exportsResolvers = {
         throw fail('Add between 1 and 100 dispatch items.');
       }
       const items = input.items.map((item) => {
-        const boxesSold = Number(item.boxesSold);
-        if (!Number.isSafeInteger(boxesSold) || boxesSold < 1) {
-          throw fail('Boxes dispatched must be a positive whole number.');
-        }
-        const weightCents = amountInCents(item.weightKg, 'Dispatched weight', MAX_WEIGHT_CENTS);
-        const rateCents = amountInCents(
-          item.ratePerKg,
-          'Rate per kg',
-          MAX_WEIGHT_CENTS,
-          { allowZero: true },
-        );
-        if (item.harvestBatchId != null) {
-          return {
-            harvestBatchId: positiveId(item.harvestBatchId, 'Harvest batch ID'),
-            cropName: null,
-            gradeName: null,
-            boxesSold,
-            weightCents,
-            rateCents,
-          };
+        const quantityCents = amountInCents(item.quantity, 'Dispatched quantity', MAX_AMOUNT_CENTS);
+        const rateCents = amountInCents(item.ratePerUnit, 'Rate per unit', MAX_AMOUNT_CENTS);
+        const unit = requiredText(item.unit, 'Unit', 20);
+        if (unit.length > 20) {
+          throw fail('Unit must be 20 characters or fewer.');
         }
         return {
-          harvestBatchId: null,
+          harvestBatchId: item.harvestBatchId == null
+            ? null
+            : positiveId(item.harvestBatchId, 'Harvest batch ID'),
           cropName: requiredText(item.cropName, 'Crop name', 150),
           gradeName: requiredText(item.gradeName, 'Grade name', 80),
-          boxesSold,
-          weightCents,
+          unit,
+          quantityCents,
           rateCents,
         };
       });
       const batchIds = items.filter((item) => item.harvestBatchId != null).map((item) => item.harvestBatchId);
       if (new Set(batchIds).size !== batchIds.length) {
         throw fail('A stock batch can only be added once per dispatch.');
+      }
+      if (batchIds.length && batchIds.length !== items.length) {
+        throw fail('Use either specific stock batches or grouped stock, not both in one dispatch.');
+      }
+      if (!batchIds.length) {
+        const groupKeys = items.map((item) => (
+          `${normalizeKeyText(item.cropName)}\u0000${normalizeKeyText(item.gradeName)}\u0000${normalizeKeyText(item.unit)}`
+        ));
+        if (new Set(groupKeys).size !== groupKeys.length) {
+          throw fail('A crop, grade, and unit can only be added once per dispatch.');
+        }
       }
 
       const requestedPaymentStatus = String(input.paymentStatus ?? 'PENDING').toUpperCase();
@@ -600,60 +569,72 @@ export const exportsResolvers = {
           let batches;
           if (item.harvestBatchId != null) {
             const batchResult = await client.query(
-              `SELECT id, chunk_id, crop_name, grade_name, remaining_boxes,
-                      remaining_weight_kg::float8 AS remaining_weight_kg
+              `SELECT id, chunk_id, crop_name, grade_name,
+                      remaining_quantity::float8 AS remaining_quantity, unit
                FROM harvest_batches
                WHERE farm_id = $1 AND id = $2
+                 AND LOWER(BTRIM(unit)) = LOWER(BTRIM($3))
                FOR UPDATE`,
-              [farmId, item.harvestBatchId],
+              [farmId, item.harvestBatchId, item.unit],
             );
             batches = batchResult.rows;
             if (!batches.length) {
-              throw fail('One or more stock batches were not found for this farm.', 'NOT_FOUND');
-            }
-            if (batches[0].remaining_boxes < item.boxesSold) {
-              throw fail(`Insufficient stock in ${batches[0].crop_name} • ${batches[0].grade_name}.`);
+              throw fail('One or more stock batches were not found for this farm and unit.', 'NOT_FOUND');
             }
           } else {
             const batchResult = await client.query(
-              `SELECT id, chunk_id, crop_name, grade_name, remaining_boxes,
-                      remaining_weight_kg::float8 AS remaining_weight_kg
+              `SELECT id, chunk_id, crop_name, grade_name,
+                      remaining_quantity::float8 AS remaining_quantity, unit
                FROM harvest_batches
                WHERE farm_id = $1
-                 AND LOWER(BTRIM(crop_name)) = LOWER(BTRIM($2))
-                 AND LOWER(BTRIM(grade_name)) = LOWER(BTRIM($3))
-                 AND remaining_boxes > 0
+                 AND LOWER(REGEXP_REPLACE(BTRIM(crop_name), '[[:space:]]+', ' ', 'g'))
+                     = LOWER(REGEXP_REPLACE(BTRIM($2), '[[:space:]]+', ' ', 'g'))
+                 AND LOWER(REGEXP_REPLACE(BTRIM(grade_name), '[[:space:]]+', ' ', 'g'))
+                     = LOWER(REGEXP_REPLACE(BTRIM($3), '[[:space:]]+', ' ', 'g'))
+                 AND LOWER(BTRIM(unit)) = LOWER(BTRIM($4))
+                 AND remaining_quantity > 0
                ORDER BY harvest_date ASC, created_at ASC, id ASC
                FOR UPDATE`,
-              [farmId, item.cropName, item.gradeName],
+              [farmId, item.cropName, item.gradeName, item.unit],
             );
             batches = batchResult.rows;
             if (!batches.length) {
-              throw fail(`No available stock for ${item.cropName} • ${item.gradeName}.`, 'NOT_FOUND');
+              throw fail(`No available stock for ${item.cropName} • ${item.gradeName} (${item.unit}).`, 'NOT_FOUND');
             }
           }
 
-          const slices = allocateBoxesFifo(batches, item.boxesSold);
-          allocateWeightAcrossSlices(slices, item.weightCents);
-          const totalLineAmountCents = Math.round(
-            (item.weightCents / 100) * (item.rateCents / 100) * 100,
-          );
-          for (const slice of allocateLineAmount(slices, totalLineAmountCents)) {
+          if (batches.some((batch) =>
+            normalizeKeyText(batch.crop_name) !== normalizeKeyText(item.cropName) ||
+            normalizeKeyText(batch.grade_name) !== normalizeKeyText(item.gradeName)
+          )) {
+            throw fail('The selected stock does not match the crop and grade.');
+          }
+          const slices = allocateQuantityFifo(batches, item.quantityCents);
+          const totalLineAmountCents = lineAmountInCents(item.quantityCents, item.rateCents);
+          for (const slice of allocateAmountByQuantity(slices, totalLineAmountCents, item.quantityCents)) {
             preparedItems.push({
-              harvestBatchId: slice.batch.id,
               batch: slice.batch,
-              boxesSold: slice.boxes,
-              weightCents: slice.weightCents,
+              quantityCents: slice.quantityCents,
+              unit: item.unit,
               rateCents: item.rateCents,
               lineAmountCents: slice.lineAmountCents,
             });
           }
         }
-        const totalBoxes = preparedItems.reduce((sum, item) => sum + item.boxesSold, 0);
+        const totalBoxQuantityCents = preparedItems.reduce(
+          (sum, item) => sum + (
+            ['box', 'boxes'].includes(item.unit.trim().toLowerCase()) ? item.quantityCents : 0
+          ),
+          0,
+        );
+        const totalBoxes = totalBoxQuantityCents % 100 === 0 ? totalBoxQuantityCents / 100 : 0;
         if (!Number.isSafeInteger(totalBoxes) || totalBoxes > 2_147_483_647) {
           throw fail('Total dispatch boxes are too large.');
         }
-        const totalWeightCents = preparedItems.reduce((sum, item) => sum + item.weightCents, 0);
+        const totalWeightCents = preparedItems.reduce(
+          (sum, item) => sum + (item.unit.trim().toLowerCase() === 'kg' ? item.quantityCents : 0),
+          0,
+        );
         const totalAmountCents = preparedItems.reduce((sum, item) => sum + item.lineAmountCents, 0);
         if (totalWeightCents > MAX_WEIGHT_CENTS || totalAmountCents > MAX_AMOUNT_CENTS) {
           throw fail('Dispatch totals exceed the supported maximum.');
@@ -730,28 +711,40 @@ export const exportsResolvers = {
           await client.query(
             `INSERT INTO export_dispatch_items
                (dispatch_id, harvest_batch_id, chunk_id, crop_name, grade_name,
-                boxes_sold, weight_kg, rate_per_kg, line_amount)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+                quantity, unit, rate_per_unit, boxes_sold, weight_kg, rate_per_kg, line_amount)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $11)`,
             [
               dispatchId,
-              item.harvestBatchId,
+              item.batch.id,
               item.batch.chunk_id,
               item.batch.crop_name,
               item.batch.grade_name,
-              item.boxesSold,
-              item.weightCents / 100,
+              item.quantityCents / 100,
+              item.unit,
               item.rateCents / 100,
+              item.unit.trim().toLowerCase() === 'kg' ? item.quantityCents / 100 : null,
+              item.unit.trim().toLowerCase() === 'kg' ? item.rateCents / 100 : null,
               item.lineAmountCents / 100,
             ],
           );
           const updated = await client.query(
             `UPDATE harvest_batches
-             SET remaining_boxes = remaining_boxes - $1,
-                 remaining_weight_kg = remaining_weight_kg - $2
+             SET remaining_boxes = CASE
+                   WHEN LOWER(BTRIM(unit)) IN ('box', 'boxes') AND $1::numeric = TRUNC($1::numeric)
+                     THEN GREATEST(0, remaining_boxes - $1::int)
+                   ELSE remaining_boxes
+                 END,
+                 remaining_weight_kg = CASE
+                   WHEN LOWER(BTRIM(unit)) = 'kg'
+                     THEN GREATEST(0, remaining_weight_kg - $1)
+                   ELSE remaining_weight_kg
+                 END,
+                 remaining_quantity = remaining_quantity - $1
              WHERE id = $3 AND farm_id = $4
-               AND remaining_boxes >= $1 AND remaining_weight_kg >= $2
+               AND LOWER(BTRIM(unit)) = LOWER(BTRIM($2))
+               AND remaining_quantity >= $1
              RETURNING id`,
-            [item.boxesSold, item.weightCents / 100, item.harvestBatchId, farmId],
+            [item.quantityCents / 100, item.unit, item.batch.id, farmId],
           );
           if (!updated.rows[0]) {
             throw fail('Stock changed while creating this dispatch. Please refresh and try again.');

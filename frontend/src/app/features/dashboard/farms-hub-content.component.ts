@@ -156,6 +156,14 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.allChunkActionsSelectedForFarm(farmId);
   }
 
+  protected allChunkActionsLockedForFarm(farmId: string): boolean {
+    return this.hub.allChunkActionsLockedForFarm(farmId);
+  }
+
+  protected isChunkActionLockedForFarm(farmId: string, code: string): boolean {
+    return this.hub.isChunkActionLockedForFarm(farmId, code);
+  }
+
   protected someChunkActionsSelectedForFarm(farmId: string): boolean {
     return this.hub.someChunkActionsSelectedForFarm(farmId);
   }

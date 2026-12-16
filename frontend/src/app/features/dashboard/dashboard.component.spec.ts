@@ -42,10 +42,12 @@ describe('DashboardComponent', () => {
         godownStockValue: 0,
         chunks: [chunk],
         effectiveActions: [],
+        actionUsageCounts: [],
       }),
     };
     const farmWorkspaceService = {
       toggleChunkStatus: vi.fn().mockResolvedValue({ id: chunk.id, isDisabled: true }),
+      syncFarmChunkActions: vi.fn().mockResolvedValue([]),
     };
     const authState = {
       user: () => user,
@@ -86,6 +88,7 @@ describe('DashboardComponent', () => {
         workersCount: 0,
         godownStockValue: 0,
         chunks: [chunk],
+        actionUsageCounts: [],
       },
     });
 
@@ -106,6 +109,7 @@ describe('DashboardComponent', () => {
         godownStockValue: 0,
         chunks: [lockedChunk],
         effectiveActions: [],
+        actionUsageCounts: [],
       },
     });
     await fixture.componentInstance.toggleFarmCardChunk(
@@ -116,6 +120,44 @@ describe('DashboardComponent', () => {
 
     expect(farmWorkspaceService.toggleChunkStatus).toHaveBeenCalledOnce();
     expect(notifications.error).toHaveBeenCalledWith('Active records exist — cannot disable');
+
+    const plantationAction = {
+      id: '1',
+      code: 'PLANTATION' as const,
+      label: 'Plantation',
+      sortOrder: 1,
+      isActive: true,
+    };
+    const irrigationAction = {
+      id: '2',
+      code: 'IRRIGATION' as const,
+      label: 'Irrigation',
+      sortOrder: 2,
+      isActive: true,
+    };
+    fixture.componentInstance.chunkActions.set([plantationAction, irrigationAction]);
+    fixture.componentInstance.farmStats.set({
+      [farm.id]: {
+        chunksCount: 1,
+        activeSupervisorCount: 0,
+        workersCount: 0,
+        godownStockValue: 0,
+        chunks: [chunk],
+        effectiveActions: [plantationAction, irrigationAction],
+        actionUsageCounts: [{ code: 'PLANTATION', recordedEntryCount: 2 }],
+      },
+    });
+
+    expect(fixture.componentInstance.selectedChunkActionCodesForFarm(farm.id)).toEqual([
+      'PLANTATION',
+      'IRRIGATION',
+    ]);
+    expect(fixture.componentInstance.isChunkActionLockedForFarm(farm.id, 'PLANTATION')).toBe(true);
+    await fixture.componentInstance.selectAllChunkActionsForFarm(farm.id, false);
+    expect(farmWorkspaceService.syncFarmChunkActions).toHaveBeenCalledWith(
+      farm.id,
+      ['PLANTATION'],
+    );
     expect(fixture.componentInstance.statsFor(farm.id)?.chunks[0].isDisabled).toBe(false);
   });
 
@@ -152,6 +194,7 @@ describe('DashboardComponent', () => {
       godownStockValue: 0,
       chunks: [existingChunk],
       effectiveActions: [],
+      actionUsageCounts: [],
     };
     const refreshedStats = {
       ...currentStats,

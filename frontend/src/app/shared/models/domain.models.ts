@@ -46,6 +46,11 @@ export interface ChunkAction {
   isActive: boolean;
 }
 
+export interface FarmActionUsageCount {
+  code: ChunkActionCode;
+  recordedEntryCount: number;
+}
+
 export interface Plot {
   id: string;
   farm_id: string;

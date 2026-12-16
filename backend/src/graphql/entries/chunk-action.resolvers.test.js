@@ -166,7 +166,7 @@ test('saveChunkActionEntry creates a harvest batch for Harvesting entries', asyn
       calls.push({ sql, values });
       if (sql.includes('FROM plots plot')) return { rows: [{ id: 12 }], rowCount: 1 };
       if (sql.includes('FROM chunk_plantations')) {
-        return { rows: [{ id: 31, plant_name: 'Mango' }], rowCount: 1 };
+        return { rows: [{ id: 31, output_name: 'Thai Pink Guava', expected_yield_unit: 'pieces' }], rowCount: 1 };
       }
       if (sql.includes('INSERT INTO harvest_batches')) {
         return { rows: [{ id: 52 }], rowCount: 1 };
@@ -197,9 +197,9 @@ test('saveChunkActionEntry creates a harvest batch for Harvesting entries', asyn
           actionCode: 'HARVESTING',
           entryDate: '2026-12-07',
           plantationId: '31',
-          gradeName: 'A',
-          totalBoxes: 4,
-          weightKg: 80,
+          unit: 'pieces',
+          quantity: 80,
+          gradeName: 'Grade A',
         },
       },
       context,
@@ -208,11 +208,14 @@ test('saveChunkActionEntry creates a harvest batch for Harvesting entries', asyn
     assert.equal(saved.harvestBatchId, '52');
     const batch = calls.find(({ sql }) => sql.includes('INSERT INTO harvest_batches'));
     assert.deepEqual(batch.values, [
-      farmId, 12, 31, 'Mango', 'A', '2026-12-07', 4, 80, null, 8,
+      farmId, 12, 31, 'Thai Pink Guava', 'Grade A', '2026-12-07', 0, 0, 80, 'pieces', null, 8,
     ]);
     const entry = calls.find(({ sql }) => sql.includes('INSERT INTO chunk_action_entries'));
     assert.match(entry.sql, /harvest_batch_id/);
     assert.equal(entry.values[15], 52);
+    assert.equal(entry.values[5], 80);
+    assert.equal(entry.values[6], 'pieces');
+    assert.equal(entry.values[11], 'Thai Pink Guava');
   } finally {
     pool.connect = originalConnect;
     pool.query = originalQuery;
