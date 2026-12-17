@@ -1,12 +1,13 @@
 import { Injectable, inject } from '@angular/core';
-import { GraphqlService } from '../graphql/graphql.service';
-import { AppUser } from '../../shared/models/domain.models';
+import { GraphqlService } from '../../core/graphql/graphql.service';
+import type { AppUser } from '../../shared/models/domain.models';
+import type { ChangeAccountPasswordInput, UpdateAccountProfileInput } from './account-details-modal.models';
 
 @Injectable({ providedIn: 'root' })
-export class AccountService {
+export class AccountDetailsModalService {
   private readonly graphql = inject(GraphqlService);
 
-  async updateProfile(name: string, mobile: string): Promise<AppUser> {
+  async updateProfile(input: UpdateAccountProfileInput): Promise<AppUser> {
     const result = await this.graphql.request<{ updateProfile: AppUser }>(`
       mutation AccountUpdateProfile($name: String!, $mobile: String!) {
         updateProfile(name: $name, mobile: $mobile) {
@@ -17,15 +18,15 @@ export class AccountService {
           farmMemberships { role farm { id farm_name location total_area } }
         }
       }
-    `, { name, mobile });
+    `, input);
     return result.updateProfile;
   }
 
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(input: ChangeAccountPasswordInput): Promise<void> {
     await this.graphql.request<{ changePassword: boolean }>(`
       mutation AccountChangePassword($currentPassword: String!, $newPassword: String!) {
         changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
       }
-    `, { currentPassword, newPassword });
+    `, input);
   }
 }

@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthStateService } from '../../core/auth/auth-state.service';
-import { AccountService } from '../../core/auth/account.service';
 import { BiometricAuthService } from '../../core/auth/biometric-auth.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { AppUser } from '../../shared/models/domain.models';
+import type { AppUser } from '../../shared/models/domain.models';
+import { AccountDetailsModalService } from './account-details-modal.service';
 import { AccountDetailsModalComponent } from './account-details-modal.component';
 
 const user: AppUser = {
@@ -35,7 +35,7 @@ describe('AccountDetailsModalComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AccountDetailsModalComponent],
       providers: [
-        { provide: AccountService, useValue: account },
+        { provide: AccountDetailsModalService, useValue: account },
         { provide: AuthStateService, useValue: authState },
         {
           provide: BiometricAuthService,
@@ -65,7 +65,10 @@ describe('AccountDetailsModalComponent', () => {
     component['profileForm'].setValue({ name: 'Asha Devi', mobile: '+919999999999' });
     await component['saveProfile']();
 
-    expect(account.updateProfile).toHaveBeenCalledWith('Asha Devi', '+919999999999');
+    expect(account.updateProfile).toHaveBeenCalledWith({
+      name: 'Asha Devi',
+      mobile: '+919999999999',
+    });
     expect(authState.setUser).toHaveBeenCalledWith(updatedUser);
     expect(component['profileBusy']()).toBe(false);
     expect(notifications.success).toHaveBeenCalledWith('Profile updated.');
@@ -79,7 +82,7 @@ describe('AccountDetailsModalComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AccountDetailsModalComponent],
       providers: [
-        { provide: AccountService, useValue: account },
+        { provide: AccountDetailsModalService, useValue: account },
         { provide: AuthStateService, useValue: { setUser: vi.fn(), activeFarm: () => null } },
         {
           provide: BiometricAuthService,
