@@ -13,6 +13,10 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
+import {
+  PullToRefreshDirective,
+  type PullToRefreshEvent,
+} from '../../../shared/directives/pull-to-refresh.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import type { ChunkAction, Plot } from '../../../shared/models/chunk.models';
 import type { Fertilizer } from '../../../shared/models/fertilizer.models';
@@ -46,6 +50,7 @@ import { FarmWorkspaceTabService } from './farm-workspace-tab.service';
     SkeletonLoaderComponent,
     ConfirmDialogComponent,
     NormalizeTextDirective,
+    PullToRefreshDirective,
     SmartTitleCasePipe,
   ],
   templateUrl: './farm-workspace-tab.component.html',
@@ -171,6 +176,9 @@ export class FarmWorkspaceTabComponent implements OnInit {
   }
 
   navigateToDashboard = (): void => this.workspace.navigateToDashboard();
+  refreshWorkspaceData = (event: PullToRefreshEvent): void => {
+    void this.workspace.refreshWorkspaceData().finally(event.complete);
+  };
   plantationsFor = (chunkId: string): ChunkPlantation[] => this.workspace.plantationsFor(chunkId);
   inputValue = (event: Event): string => this.workspace.inputValue(event);
   formatPlantedDate = (value: string): string => this.workspace.formatPlantedDate(value);

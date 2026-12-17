@@ -124,6 +124,7 @@ export class FarmsHubComponent {
   public async loadDashboard(
     force = false,
     tab: 'owned' | 'supervised' = this.activeFarmListTab,
+    showLoading = true,
   ): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
@@ -140,7 +141,9 @@ export class FarmsHubComponent {
         this.authState.user()?.id === requestedUserId &&
         this.authState.accessToken === requestedAccessToken,
       );
-    this.loading.set(true);
+    if (showLoading) {
+      this.loading.set(true);
+    }
     try {
       if (force) {
         await this.farmListRequests.get(tab)?.catch(() => undefined);
@@ -268,7 +271,7 @@ export class FarmsHubComponent {
     return request;
   }
 
-  public async loadInvitations(force = false): Promise<void> {
+  public async loadInvitations(force = false, showLoading = true): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
     if (!requestedUserId || !requestedAccessToken) {
@@ -287,7 +290,9 @@ export class FarmsHubComponent {
     const isCurrentSession = (): boolean =>
       this.authState.user()?.id === requestedUserId &&
       this.authState.accessToken === requestedAccessToken;
-    this.loading.set(true);
+    if (showLoading) {
+      this.loading.set(true);
+    }
     const request = this.farmsDataService.getDashboardInvitations((fresh) => {
       if (isCurrentSession()) {
         this.applyInvitations(fresh);

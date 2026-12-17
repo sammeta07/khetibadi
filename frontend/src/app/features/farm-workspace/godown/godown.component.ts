@@ -4,6 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
+import {
+  PullToRefreshDirective,
+  type PullToRefreshEvent,
+} from '../../../shared/directives/pull-to-refresh.directive';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import { ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
 import type {
@@ -57,7 +61,7 @@ const FALLBACK_UNIT_OPTIONS = UNIT_OPTIONS_BY_CATEGORY.OTHER ?? ['kg'];
 @Component({
   selector: 'app-godown',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, PullToRefreshDirective],
   templateUrl: './godown.component.html',
   styleUrl: './godown.component.scss',
 })
@@ -1220,6 +1224,10 @@ export class GodownComponent implements OnInit {
 
   async reload(showLoading = true): Promise<void> {
     await this.loadTab(this.activeTab(), true, showLoading);
+  }
+
+  refreshActiveTab(event: PullToRefreshEvent): void {
+    void this.reload(false).finally(event.complete);
   }
 
   async saveItem(event: SubmitEvent): Promise<void> {

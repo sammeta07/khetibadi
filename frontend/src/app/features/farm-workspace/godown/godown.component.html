@@ -1,4 +1,9 @@
-<section class="godown-page" aria-label="Farm Godown">
+<section
+  class="godown-page"
+  aria-label="Farm Godown"
+  appPullToRefresh
+  (refresh)="refreshActiveTab($event)"
+>
   @if (error() && !showItemForm()) {
     <div class="error-banner" role="alert">{{ error() }}</div>
   }

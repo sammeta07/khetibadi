@@ -1384,19 +1384,19 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  public async loadWorkspace(): Promise<void> {
+  public async loadWorkspace(force = false, showLoading = true): Promise<void> {
     const farmId = normalizeFarmId(this.farmId);
     if (!farmId || !this.shouldLoadWorkspaceData()) {
       return;
     }
-    if (this.workspaceDataLoadedFarmId === farmId) {
+    if (!force && this.workspaceDataLoadedFarmId === farmId) {
       return;
     }
     if (this.workspaceLoadPromise) {
       return this.workspaceLoadPromise;
     }
     const requestId = ++this.workspaceRequestId;
-    const request = this.fetchWorkspaceData(farmId, requestId);
+    const request = this.fetchWorkspaceData(farmId, requestId, showLoading);
     this.workspaceLoadPromise = request;
     try {
       await request;
@@ -1405,6 +1405,20 @@ export class FarmWorkspaceComponent implements OnInit {
         this.workspaceLoadPromise = undefined;
       }
     }
+  }
+
+  public async refreshWorkspaceData(): Promise<void> {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId || !this.shouldLoadWorkspaceData()) {
+      return;
+    }
+    if (this.workspaceLoadPromise) {
+      await this.workspaceLoadPromise;
+    }
+    if (farmId !== normalizeFarmId(this.farmId) || !this.shouldLoadWorkspaceData()) {
+      return;
+    }
+    await this.loadWorkspace(true, false);
   }
 
   public async loadInsightsContext(): Promise<void> {
@@ -1464,14 +1478,19 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  private async fetchWorkspaceData(farmId: string, requestId: number): Promise<void> {
+  private async fetchWorkspaceData(
+    farmId: string,
+    requestId: number,
+    showLoading: boolean,
+  ): Promise<void> {
     if (!farmId) {
       this.redirectInvalidFarmId();
       return;
     }
-    this.loading.set(true);
+    if (showLoading) {
+      this.loading.set(true);
+    }
     this.errorMessage.set('');
-    this.chunkInputCosts.set([]);
     try {
       const [masterData, plantations, chunkInputCosts, actionEntries] = await Promise.all([
         this.workspaceService.getMasterData(farmId, (fresh) => {
@@ -1501,11 +1520,13 @@ export class FarmWorkspaceComponent implements OnInit {
       if (requestId !== this.workspaceRequestId) {
         return;
       }
-      this.farm.set(null);
-      this.role.set(null);
+      if (showLoading) {
+        this.farm.set(null);
+        this.role.set(null);
+      }
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not load this farm workspace.');
     } finally {
-      if (requestId === this.workspaceRequestId) {
+      if (showLoading && requestId === this.workspaceRequestId) {
         this.loading.set(false);
       }
     }

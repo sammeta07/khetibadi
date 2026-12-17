@@ -2,6 +2,10 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import {
+  PullToRefreshDirective,
+  type PullToRefreshEvent,
+} from '../../../shared/directives/pull-to-refresh.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../../shared/utils/local-date.util';
 import type {
@@ -42,7 +46,7 @@ const STOCK_UNIT_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-export-dispatch',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, SmartTitleCasePipe],
+  imports: [CommonModule, ReactiveFormsModule, PullToRefreshDirective, SmartTitleCasePipe],
   templateUrl: './export-dispatch.component.html',
   styleUrl: './export-dispatch.component.scss',
 })
@@ -243,6 +247,10 @@ export class ExportDispatchComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadData();
+  }
+
+  refreshData(event: PullToRefreshEvent): void {
+    void this.loadData().finally(event.complete);
   }
 
   protected get dispatchItems(): FormArray<DispatchItemForm> {
@@ -1151,15 +1159,17 @@ export class ExportDispatchComponent implements OnInit {
 
   private async loadData(): Promise<boolean> {
     const requestId = ++this.loadRequestId;
+    const farmId = this.farmId();
+    const dispatchView = this.view() === 'dispatches';
     this.loading.set(true);
     this.errorMessage.set('');
     try {
       const [batches, dispatches, buyers] = await Promise.all([
-        this.exportService.getHarvestBatches(this.farmId()),
-        this.exportService.getExportDispatches(this.farmId()),
-        this.exportService.getDispatchBuyers(this.farmId()),
+        this.exportService.getHarvestBatches(farmId),
+        dispatchView ? this.exportService.getExportDispatches(farmId) : Promise.resolve([]),
+        dispatchView ? this.exportService.getDispatchBuyers(farmId) : Promise.resolve([]),
       ]);
-      if (requestId !== this.loadRequestId) {
+      if (requestId !== this.loadRequestId || farmId !== this.farmId() || dispatchView !== (this.view() === 'dispatches')) {
         return false;
       }
       this.batches.set(batches);
@@ -1168,7 +1178,13 @@ export class ExportDispatchComponent implements OnInit {
       return true;
     } catch (error) {
       if (requestId === this.loadRequestId) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Could not load stock and dispatches.');
+        this.errorMessage.set(
+          error instanceof Error
+            ? error.message
+            : dispatchView
+              ? 'Could not load dispatch data.'
+              : 'Could not load harvested stock.',
+        );
       }
       return false;
     } finally {

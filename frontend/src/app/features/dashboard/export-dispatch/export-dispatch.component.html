@@ -1,4 +1,8 @@
-<section class="exports-panel">
+<section
+  class="exports-panel"
+  appPullToRefresh
+  (refresh)="refreshData($event)"
+>
   @if (view() === 'dispatches') {
     <div class="kpi-strip" aria-label="Dispatch financial summary">
       <article class="kpi-pill kpi-total">

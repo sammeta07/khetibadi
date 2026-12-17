@@ -27,7 +27,11 @@
   }
 
   @if (activeTab() === 'chunks') {
-    <section class="workspace-panel chunks-panel">
+    <section
+      class="workspace-panel chunks-panel"
+      appPullToRefresh
+      (refresh)="refreshWorkspaceData($event)"
+    >
       @if (loading()) {
         <app-skeleton-loader variant="chunks" />
       } @else {
