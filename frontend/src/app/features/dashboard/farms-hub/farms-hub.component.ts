@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { ChunkAction } from '../../../shared/models/chunk.models';
@@ -28,7 +28,7 @@ import type { FarmCardChunk, FarmCardStats } from './farms-hub.models';
   templateUrl: './farms-hub.component.html',
   styleUrl: './farms-hub.component.scss',
 })
-export class FarmsHubComponent implements OnInit {
+export class FarmsHubComponent {
   readonly authState = inject(AuthStateService);
   private readonly farmsDataService = inject(FarmsDataService);
   private readonly router = inject(Router);
@@ -56,15 +56,21 @@ export class FarmsHubComponent implements OnInit {
   public readonly addingChunksFarmIds = signal<ReadonlySet<string>>(new Set());
   public readonly syncingChunkActionFarmIds = signal<ReadonlySet<string>>(new Set());
   public readonly changingFarmCardChunkKeys = signal<ReadonlySet<string>>(new Set());
+  private readonly loadedFarmStatIds = new Set<string>();
+  private readonly farmStatsRequests = new Map<string, Promise<void>>();
+  private farmStatsSessionKey = '';
+  private chunkActionsLoaded = false;
+  private chunkActionsRequest?: Promise<boolean>;
+  private invitationsLoaded = false;
+  private invitationsRequest?: Promise<void>;
+  private invitationsSessionKey = '';
+  private pendingInvitationCountLoaded = false;
+  private pendingInvitationCountRequest?: Promise<void>;
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
 
   public get showFarmsHeader(): boolean {
     return this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/farms/my-farms';
-  }
-
-  async ngOnInit(): Promise<void> {
-    await this.loadDashboard();
   }
 
   public get ownedFarms(): Farm[] {
@@ -104,19 +110,22 @@ export class FarmsHubComponent implements OnInit {
       return;
     }
     this.farmListTab.set(tab);
+    void this.loadFarmStatsForTab(tab);
   }
 
   public selectInvitationSubTab(tab: 'received' | 'sent'): void {
     this.invitationSubTab = tab;
   }
 
-  public async loadDashboard(): Promise<void> {
+  public async loadDashboard(force = false): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
+    if (!requestedUserId || !requestedAccessToken) {
+      this.loading.set(false);
+      return;
+    }
     const isCurrentSession = (): boolean =>
       Boolean(
-        requestedUserId &&
-        requestedAccessToken &&
         this.authState.user()?.id === requestedUserId &&
         this.authState.accessToken === requestedAccessToken,
       );
@@ -124,52 +133,242 @@ export class FarmsHubComponent implements OnInit {
       this.loading.set(false);
       return;
     }
+    this.resetFarmStatsForSession(requestedUserId, requestedAccessToken);
+    this.loading.set(true);
     try {
-      this.chunkActions.set(await this.chunkActionsService.getActive());
-      const dashboardData = await this.farmsDataService.getDashboardData((fresh) => {
-        if (!isCurrentSession()) {
-          return;
-        }
-        this.authState.setUser(fresh.me);
-        this.receivedInvitations = fresh.receivedInvitations;
-        this.sentInvitations = fresh.sentInvitations ?? [];
-        this.authState.setPendingInvitationCount(this.pendingInvitations.length);
-      });
-      if (!isCurrentSession()) {
-        return;
-      }
-      this.authState.setUser(dashboardData.user);
-      this.receivedInvitations = dashboardData.receivedInvitations;
-      this.sentInvitations = dashboardData.sentInvitations ?? [];
-      this.authState.setPendingInvitationCount(this.pendingInvitations.length);
-      const farms = [
-        ...dashboardData.user.ownedFarms,
-        ...dashboardData.user.managedFarms,
-      ];
-      const uniqueFarms = [...new Map(farms.map((farm) => [farm.id, farm])).values()];
-      const stats = await Promise.all(
-        uniqueFarms.map(async (farm) => [
-          farm.id,
-          await this.farmsDataService.getFarmCardStats(farm.id, (fresh) => {
-            if (isCurrentSession()) {
-              this.farmStats.update((stats) => ({ ...stats, [farm.id]: fresh }));
-            }
-          }),
-        ] as const),
-      );
-      if (!isCurrentSession()) {
-        return;
-      }
-      this.farmStats.set(Object.fromEntries(stats));
+      await Promise.all([
+        this.loadFarmStatsForTab(this.activeFarmListTab, force),
+        this.loadPendingInvitationCount(false),
+      ]);
     } catch (error) {
       if (!isCurrentSession()) {
         return;
       }
-      console.error('Could not load dashboard data.', error);
-      this.notifications.error(error instanceof Error ? error.message : 'Could not load dashboard.');
+      console.error('Could not load farm card data.', error);
+      this.notifications.error(error instanceof Error ? error.message : 'Could not load farm card data.');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private resetFarmStatsForSession(userId: string, accessToken: string): void {
+    const sessionKey = `${userId}:${accessToken}`;
+    if (this.farmStatsSessionKey === sessionKey) {
+      return;
+    }
+    this.farmStatsSessionKey = sessionKey;
+    this.loadedFarmStatIds.clear();
+    this.farmStatsRequests.clear();
+    this.farmStats.set({});
+  }
+
+  public async loadFarmStatsForTab(
+    tab: 'owned' | 'supervised' = this.activeFarmListTab,
+    force = false,
+  ): Promise<void> {
+    const requestedUserId = this.authState.user()?.id;
+    const requestedAccessToken = this.authState.accessToken;
+    if (!requestedUserId || !requestedAccessToken) {
+      return;
+    }
+    this.resetFarmStatsForSession(requestedUserId, requestedAccessToken);
+    const isCurrentSession = (): boolean =>
+      this.authState.user()?.id === requestedUserId &&
+      this.authState.accessToken === requestedAccessToken;
+    const farms = tab === 'owned' ? this.ownedFarms : this.supervisedFarms;
+    if (force) {
+      for (const farm of farms) {
+        this.loadedFarmStatIds.delete(farm.id);
+      }
+    }
+
+    const waiting = new Set<Promise<void>>();
+    const farmIdsToLoad: string[] = [];
+    for (const farm of farms) {
+      const request = this.farmStatsRequests.get(farm.id);
+      if (request) {
+        waiting.add(request);
+      } else if (!this.loadedFarmStatIds.has(farm.id) && !farmIdsToLoad.includes(farm.id)) {
+        farmIdsToLoad.push(farm.id);
+      }
+    }
+    if (!farmIdsToLoad.length) {
+      await Promise.all(waiting);
+      return;
+    }
+
+    const request = this.farmsDataService.getFarmCardStatsBatch(
+      farmIdsToLoad,
+      (freshStats) => {
+        if (isCurrentSession()) {
+          this.farmStats.update((stats) => ({ ...stats, ...freshStats }));
+        }
+      },
+    ).then((stats) => {
+      if (isCurrentSession()) {
+        this.farmStats.update((currentStats) => ({ ...currentStats, ...stats }));
+        farmIdsToLoad.forEach((farmId) => this.loadedFarmStatIds.add(farmId));
+      }
+    }).catch((error: unknown) => {
+      if (isCurrentSession()) {
+        console.error('Could not load farm card stats.', error);
+        this.notifications.error(
+          error instanceof Error ? error.message : 'Could not load farm card stats.',
+        );
+      }
+    }).finally(() => {
+      for (const farmId of farmIdsToLoad) {
+        if (this.farmStatsRequests.get(farmId) === request) {
+          this.farmStatsRequests.delete(farmId);
+        }
+      }
+    });
+    for (const farmId of farmIdsToLoad) {
+      this.farmStatsRequests.set(farmId, request);
+    }
+    waiting.add(request);
+    await Promise.all(waiting);
+  }
+
+  public ensureChunkActionsLoaded(): Promise<boolean> {
+    if (this.chunkActionsLoaded) {
+      return Promise.resolve(true);
+    }
+    if (this.chunkActionsRequest) {
+      return this.chunkActionsRequest;
+    }
+
+    const request = this.chunkActionsService.getActive().then((actions) => {
+      this.chunkActions.set(actions);
+      this.chunkActionsLoaded = true;
+      return true;
+    }).catch((error: unknown) => {
+      console.error('Could not load active chunk actions.', error);
+      this.notifications.error(
+        error instanceof Error ? error.message : 'Could not load active chunk actions.',
+      );
+      return false;
+    }).finally(() => {
+      if (this.chunkActionsRequest === request) {
+        this.chunkActionsRequest = undefined;
+      }
+    });
+    this.chunkActionsRequest = request;
+    return request;
+  }
+
+  public async loadInvitations(force = false): Promise<void> {
+    const requestedUserId = this.authState.user()?.id;
+    const requestedAccessToken = this.authState.accessToken;
+    if (!requestedUserId || !requestedAccessToken) {
+      this.loading.set(false);
+      return;
+    }
+    this.resetInvitationStateForSession(requestedUserId, requestedAccessToken);
+    if (this.invitationsLoaded && !force) {
+      this.loading.set(false);
+      return;
+    }
+    if (this.invitationsRequest) {
+      return this.invitationsRequest;
+    }
+
+    const isCurrentSession = (): boolean =>
+      this.authState.user()?.id === requestedUserId &&
+      this.authState.accessToken === requestedAccessToken;
+    this.loading.set(true);
+    const request = this.farmsDataService.getDashboardInvitations((fresh) => {
+      if (isCurrentSession()) {
+        this.applyInvitations(fresh);
+      }
+    }).then((data) => {
+      if (isCurrentSession()) {
+        this.applyInvitations(data);
+        this.invitationsLoaded = true;
+      }
+    }).catch((error: unknown) => {
+      if (isCurrentSession()) {
+        console.error('Could not load invitations.', error);
+        this.notifications.error(error instanceof Error ? error.message : 'Could not load invitations.');
+      }
+    }).finally(() => {
+      this.loading.set(false);
+      if (this.invitationsRequest === request) {
+        this.invitationsRequest = undefined;
+      }
+    });
+    this.invitationsRequest = request;
+    return request;
+  }
+
+  private resetInvitationStateForSession(userId: string, accessToken: string): void {
+    const sessionKey = `${userId}:${accessToken}`;
+    if (this.invitationsSessionKey === sessionKey) {
+      return;
+    }
+    this.invitationsSessionKey = sessionKey;
+    this.invitationsLoaded = false;
+    this.invitationsRequest = undefined;
+    this.pendingInvitationCountLoaded = false;
+    this.pendingInvitationCountRequest = undefined;
+    this.receivedInvitations = [];
+    this.sentInvitations = [];
+    this.authState.setPendingInvitationCount(0);
+  }
+
+  private async loadPendingInvitationCount(force: boolean): Promise<void> {
+    const requestedUserId = this.authState.user()?.id;
+    const requestedAccessToken = this.authState.accessToken;
+    if (!requestedUserId || !requestedAccessToken) {
+      return;
+    }
+    this.resetInvitationStateForSession(requestedUserId, requestedAccessToken);
+    if (force) {
+      this.pendingInvitationCountLoaded = false;
+    }
+    if (this.pendingInvitationCountLoaded) {
+      return;
+    }
+    if (this.pendingInvitationCountRequest) {
+      return this.pendingInvitationCountRequest;
+    }
+
+    const isCurrentSession = (): boolean =>
+      this.authState.user()?.id === requestedUserId &&
+      this.authState.accessToken === requestedAccessToken;
+    const request = this.farmsDataService.getPendingInvitationCount((count) => {
+      if (isCurrentSession()) {
+        this.authState.setPendingInvitationCount(count);
+      }
+    }).then((count) => {
+      if (isCurrentSession()) {
+        this.authState.setPendingInvitationCount(count);
+        this.pendingInvitationCountLoaded = true;
+      }
+    }).catch((error: unknown) => {
+      if (isCurrentSession()) {
+        console.error('Could not load pending invitation count.', error);
+        this.notifications.error(
+          error instanceof Error ? error.message : 'Could not load pending invitation count.',
+        );
+      }
+    }).finally(() => {
+      if (this.pendingInvitationCountRequest === request) {
+        this.pendingInvitationCountRequest = undefined;
+      }
+    });
+    this.pendingInvitationCountRequest = request;
+    return request;
+  }
+
+  private applyInvitations(data: {
+    receivedInvitations: FarmInvitation[];
+    sentInvitations: FarmInvitation[];
+  }): void {
+    this.receivedInvitations = data.receivedInvitations;
+    this.sentInvitations = data.sentInvitations;
+    this.authState.setPendingInvitationCount(this.pendingInvitations.length);
+    this.pendingInvitationCountLoaded = true;
   }
 
   public formatArea(area: number | null | undefined): string {
@@ -248,7 +447,7 @@ export class FarmsHubComponent implements OnInit {
   public async closeAddFarm(created: boolean): Promise<void> {
     this.addFarmOpen = false;
     if (created) {
-      await this.loadDashboard();
+      await this.loadDashboard(true);
     }
   }
 
@@ -261,7 +460,7 @@ export class FarmsHubComponent implements OnInit {
   public async closeEditFarm(saved: boolean): Promise<void> {
     this.farmToEdit = null;
     if (saved) {
-      await this.loadDashboard();
+      await this.loadDashboard(true);
     }
   }
 
@@ -291,7 +490,7 @@ export class FarmsHubComponent implements OnInit {
         this.authState.setActiveFarmId('');
         await this.router.navigate(['/farms', 'my-farms'], { replaceUrl: true });
       }
-      await this.loadDashboard();
+      await this.loadDashboard(true);
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not delete farm.');
     } finally {
@@ -309,7 +508,7 @@ export class FarmsHubComponent implements OnInit {
 
   public onSupervisorInvitationSent(): void {
     this.closeInviteModal();
-    void this.loadDashboard();
+    this.invitationsLoaded = false;
   }
 
   public openFarm(farm: Farm): void {
@@ -503,6 +702,9 @@ export class FarmsHubComponent implements OnInit {
       this.notifications.error(`Chunk ${duplicateCode.toUpperCase()} already added.`);
       return;
     }
+    if (!await this.ensureChunkActionsLoaded()) {
+      return;
+    }
     const actionCodes = this.selectedChunkActionCodesForFarm(farmId);
 
     this.addingChunksFarmIds.update((farmIds) => new Set(farmIds).add(farmId));
@@ -524,6 +726,7 @@ export class FarmsHubComponent implements OnInit {
     try {
       const freshStats = await this.farmsDataService.getFarmCardStats(farmId);
       this.farmStats.update((stats) => ({ ...stats, [farmId]: freshStats }));
+      this.loadedFarmStatIds.add(farmId);
     } catch (error) {
       this.notifications.error(
         error instanceof Error
@@ -557,7 +760,7 @@ export class FarmsHubComponent implements OnInit {
           replaceUrl: true,
         });
       }
-      await this.loadDashboard();
+      this.invitationsLoaded = true;
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : 'Could not respond to invitation.');
     } finally {

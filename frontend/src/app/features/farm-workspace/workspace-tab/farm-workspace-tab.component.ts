@@ -129,6 +129,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly viewingChunkAction = signal<{ chunk: Plot; action: ChunkAction } | null>(null);
 
   ngOnInit(): void {
+    void this.workspace.loadWorkspace();
     combineLatest(this.route.pathFromRoot.map((route) => route.paramMap))
       .pipe(
         map((paramMaps) =>

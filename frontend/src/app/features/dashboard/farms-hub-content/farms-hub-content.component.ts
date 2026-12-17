@@ -51,7 +51,13 @@ export class FarmsHubContentComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.data.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((data) => {
-      this.activeTab.set(data['hubTab'] as FarmsHubTab);
+      const tab = data['hubTab'] as FarmsHubTab;
+      this.activeTab.set(tab);
+      if (tab === 'invitations') {
+        void this.hub.loadInvitations();
+      } else {
+        void this.hub.loadDashboard();
+      }
     });
   }
 
@@ -70,6 +76,7 @@ export class FarmsHubContentComponent implements OnInit {
   protected openChunkActionsDialog(farmId: string, event: Event): void {
     event.stopPropagation();
     this.chunkActionsDialogFarmId.set(farmId);
+    void this.hub.ensureChunkActionsLoaded();
   }
 
   protected closeChunkActionsDialog(event?: Event): void {

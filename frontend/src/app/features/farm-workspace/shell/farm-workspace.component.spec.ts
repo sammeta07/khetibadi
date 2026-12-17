@@ -5,9 +5,61 @@ import { FarmWorkspaceService } from './farm-workspace.service';
 import { GodownService } from '../godown/godown.service';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { of } from 'rxjs';
 
 describe('FarmWorkspaceComponent', () => {
+  it('does not load workspace-only data on the Godown route', async () => {
+    const workspaceService = {
+      getMasterData: vi.fn(),
+      getPlantations: vi.fn(),
+      getChunkActionEntries: vi.fn(),
+    };
+    const godownService = {
+      getChunkInputCosts: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [FarmWorkspaceComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ farmId: '42' })),
+            snapshot: { firstChild: { routeConfig: { path: 'godown' } } },
+          },
+        },
+        { provide: Router, useValue: { url: '/farms/42/godown' } },
+        {
+          provide: AuthStateService,
+          useValue: {
+            farms: () => [{
+              id: '42',
+              farm_name: 'Test farm',
+              location: null,
+              role: 'Owner',
+            }],
+            setActiveFarmId: vi.fn(),
+          },
+        },
+        { provide: NotificationService, useValue: {} },
+        { provide: FarmWorkspaceService, useValue: workspaceService },
+        { provide: GodownService, useValue: godownService },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(FarmWorkspaceComponent);
+    await fixture.componentInstance.ngOnInit();
+
+    expect(workspaceService.getMasterData).not.toHaveBeenCalled();
+    expect(workspaceService.getPlantations).not.toHaveBeenCalled();
+    expect(workspaceService.getChunkActionEntries).not.toHaveBeenCalled();
+    expect(godownService.getChunkInputCosts).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.farm()?.farm_name).toBe('Test farm');
+
+    fixture.destroy();
+  });
+
   it('groups matching harvest plantations by normalized output name', async () => {
     await TestBed.configureTestingModule({
       imports: [FarmWorkspaceComponent],

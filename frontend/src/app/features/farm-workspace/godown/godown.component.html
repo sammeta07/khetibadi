@@ -4,16 +4,16 @@
   }
 
   <nav class="godown-tabs segmented-tabs" aria-label="Godown sections">
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="activeTab.set('stock')">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="selectTab('stock')">
       Stock In
     </button>
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="selectTab('purchases')">
       Purchases
     </button>
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'buyers'" (click)="activeTab.set('buyers'); loadBuyers()">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'buyers'" (click)="selectTab('buyers')">
       Buyer
     </button>
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'suppliers'" (click)="activeTab.set('suppliers')">
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'suppliers'" (click)="selectTab('suppliers')">
       Supplier
     </button>
   </nav>

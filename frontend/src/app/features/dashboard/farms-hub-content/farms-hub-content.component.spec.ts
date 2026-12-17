@@ -9,15 +9,18 @@ import { FarmsHubContentComponent } from './farms-hub-content.component';
 describe('FarmsHubContentComponent', () => {
   it('updates the active tab from route data and formats assigned chunk labels', async () => {
     const routeData = new BehaviorSubject({ hubTab: 'owned' });
+    const hub = {
+      loading: signal(false),
+      chunkActions: signal([]),
+      loadDashboard: vi.fn(),
+      loadInvitations: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [FarmsHubContentComponent],
       providers: [
         { provide: ActivatedRoute, useValue: { data: routeData.asObservable() } },
-        {
-          provide: FarmsHubComponent,
-          useValue: { loading: signal(false), chunkActions: signal([]) },
-        },
+        { provide: FarmsHubComponent, useValue: hub },
       ],
     }).compileComponents();
 
@@ -26,8 +29,10 @@ describe('FarmsHubContentComponent', () => {
     component.ngOnInit();
 
     expect(component['activeTab']()).toBe('owned');
+    expect(hub.loadDashboard).toHaveBeenCalledOnce();
     routeData.next({ hubTab: 'invitations' });
     expect(component['activeTab']()).toBe('invitations');
+    expect(hub.loadInvitations).toHaveBeenCalledOnce();
     const invitation: FarmInvitation = {
       id: 'invitation-1',
       farm_id: 'farm-1',

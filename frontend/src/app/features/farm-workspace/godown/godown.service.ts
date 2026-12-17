@@ -93,14 +93,6 @@ export interface GodownSupplier {
   updatedAt: string;
 }
 
-interface GodownDataResponse {
-  godownItems: GodownItem[];
-  godownStockSummary: GodownStock[];
-  godownPurchases: GodownPurchase[];
-  godownSuppliers: GodownSupplier[];
-  stockInOverview: StockInCategory[];
-}
-
 export interface GodownCategoryOption {
   value: GodownCategory;
   label: string;
@@ -201,24 +193,9 @@ export class GodownService {
     };
   }
 
-  async load(farmId: string): Promise<GodownDataResponse> {
-    return this.graphql.request<GodownDataResponse>(`
-      query GetGodownWorkspaceData($farmId: ID!) {
-        godownItems(farmId: $farmId) {
-          id farmId name category variety unit isReturnable
-          availableQuantity issuedQuantity isActive
-        }
-        godownStockSummary(farmId: $farmId) {
-          itemId name category variety unit isReturnable issuedQuantity
-          purchasedQty usedQty availableQty avgUnitCost stockValue
-        }
-        godownPurchases(farmId: $farmId) {
-          id purchaseDate supplierId supplierName invoiceNo paymentStatus totalAmount notes
-          items { id itemId itemName category variety unit quantity unitPrice totalPrice }
-        }
-        godownSuppliers(farmId: $farmId) {
-          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
-        }
+  async getStockInOverview(farmId: string): Promise<StockInCategory[]> {
+    const result = await this.graphql.request<{ stockInOverview: StockInCategory[] }>(`
+      query GodownGetStockInOverview($farmId: ID!) {
         stockInOverview(farmId: $farmId) {
           category label
           catalogOptions { catalogItemId name unit itemType isSelected isLocked }
@@ -229,6 +206,54 @@ export class GodownService {
         }
       }
     `, { farmId });
+    return result.stockInOverview ?? [];
+  }
+
+  async getPurchases(farmId: string): Promise<GodownPurchase[]> {
+    const result = await this.graphql.request<{ godownPurchases: GodownPurchase[] }>(`
+      query GodownGetPurchases($farmId: ID!) {
+        godownPurchases(farmId: $farmId) {
+          id purchaseDate supplierId supplierName invoiceNo paymentStatus totalAmount notes
+          items { id itemId itemName category variety unit quantity unitPrice totalPrice }
+        }
+      }
+    `, { farmId });
+    return result.godownPurchases ?? [];
+  }
+
+  async getSuppliers(farmId: string): Promise<GodownSupplier[]> {
+    const result = await this.graphql.request<{ godownSuppliers: GodownSupplier[] }>(`
+      query GodownGetSuppliers($farmId: ID!) {
+        godownSuppliers(farmId: $farmId) {
+          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
+        }
+      }
+    `, { farmId });
+    return result.godownSuppliers ?? [];
+  }
+
+  async getPurchaseFormData(farmId: string): Promise<{
+    godownItems: GodownItem[];
+    godownSuppliers: GodownSupplier[];
+  }> {
+    const result = await this.graphql.request<{
+      godownItems: GodownItem[];
+      godownSuppliers: GodownSupplier[];
+    }>(`
+      query GodownGetPurchaseFormData($farmId: ID!) {
+        godownItems(farmId: $farmId) {
+          id farmId name category variety unit isReturnable
+          availableQuantity issuedQuantity isActive
+        }
+        godownSuppliers(farmId: $farmId) {
+          id farmId supplierName contactPerson contactMobile location createdAt updatedAt
+        }
+      }
+    `, { farmId });
+    return {
+      godownItems: result.godownItems ?? [],
+      godownSuppliers: result.godownSuppliers ?? [],
+    };
   }
 
   async toggleCatalogItem(

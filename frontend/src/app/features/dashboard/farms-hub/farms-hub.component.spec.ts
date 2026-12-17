@@ -14,16 +14,6 @@ import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service'
 describe('FarmsHubComponent', () => {
   it('toggles farm card chunk status without changing the total chunk count', async () => {
     const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
-    const user: AppUser = {
-      id: '3',
-      name: 'Owner',
-      mobile: '1234567890',
-      email: null,
-      ownedFarms: [farm],
-      managedFarms: [],
-      workerFarms: [],
-      farmMemberships: [],
-    };
     const chunk = {
       id: '10',
       chunkCode: 'C1',
@@ -32,11 +22,6 @@ describe('FarmsHubComponent', () => {
       canDisable: true,
     };
     const dashboardService = {
-      getDashboardData: vi.fn().mockResolvedValue({
-        user,
-        receivedInvitations: [],
-        sentInvitations: [],
-      }),
       getFarmCardStats: vi.fn().mockResolvedValue({
         chunksCount: 1,
         activeSupervisorCount: 0,
@@ -165,16 +150,6 @@ describe('FarmsHubComponent', () => {
 
   it('refreshes farm card chunks and count after adding chunks', async () => {
     const farm: Farm = { id: '1', farm_name: 'Managed Farm', location: null };
-    const user: AppUser = {
-      id: '3',
-      name: 'Supervisor',
-      mobile: '1234567890',
-      email: null,
-      ownedFarms: [],
-      managedFarms: [farm],
-      workerFarms: [],
-      farmMemberships: [],
-    };
     const existingChunk = {
       id: '10',
       chunkCode: 'C1',
@@ -212,11 +187,6 @@ describe('FarmsHubComponent', () => {
       effectiveActions: [],
     };
     const dashboardService = {
-      getDashboardData: vi.fn().mockResolvedValue({
-        user,
-        receivedInvitations: [],
-        sentInvitations: [],
-      }),
       getFarmCardStats: vi.fn()
         .mockResolvedValue(currentStats),
     };
@@ -237,7 +207,7 @@ describe('FarmsHubComponent', () => {
         { provide: AuthStateService, useValue: authState },
         { provide: FarmsDataService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
-        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([plantationAction]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
@@ -310,12 +280,10 @@ describe('FarmsHubComponent', () => {
       token: null,
     };
     const dashboardService = {
-      getDashboardData: vi.fn().mockResolvedValue({
-        user,
+      getDashboardInvitations: vi.fn().mockResolvedValue({
         receivedInvitations: [],
         sentInvitations: [invitation],
       }),
-      getFarmCardStats: vi.fn().mockResolvedValue({ chunksCount: 0, activeSupervisorCount: 0 }),
       revokeInvitation: vi.fn().mockResolvedValue(undefined),
     };
     const authState = {
@@ -350,6 +318,7 @@ describe('FarmsHubComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
+    await component.loadInvitations();
     expect(component.invitationSubTab).toBe('received');
     component['selectInvitationSubTab']('sent');
     fixture.detectChanges();
@@ -361,7 +330,7 @@ describe('FarmsHubComponent', () => {
     expect(component['sentInvitations'][0].status).toBe('CANCELLED');
   });
 
-  it('shows farm tabs and refreshes after a supervisor invitation succeeds', async () => {
+  it('shows farm tabs and invalidates invitation data after a supervisor invitation succeeds', async () => {
     const ownedFarm: Farm = {
       id: '1',
       farm_name: 'Owned Farm',
@@ -386,15 +355,6 @@ describe('FarmsHubComponent', () => {
     };
     let currentUser: AppUser | null = user;
     const dashboardService = {
-      getDashboardData: vi.fn().mockResolvedValue({
-        user,
-        receivedInvitations: [],
-        sentInvitations: [],
-      }),
-      getFarmCardStats: vi.fn().mockResolvedValue({
-        chunksCount: 0,
-        activeSupervisorCount: 0,
-      }),
       selectFarm: vi.fn(),
     };
     const router = { navigate: vi.fn().mockResolvedValue(true) };
@@ -438,16 +398,94 @@ describe('FarmsHubComponent', () => {
       'entry',
     ]);
 
-    const refreshCount = dashboardService.getDashboardData.mock.calls.length;
+    fixture.componentInstance['invitationsLoaded'] = true;
     fixture.componentInstance['openInviteModal'](ownedFarm);
     fixture.componentInstance['onSupervisorInvitationSent']();
     expect(fixture.componentInstance['inviteFarm']).toBeNull();
-    await vi.waitFor(() =>
-      expect(dashboardService.getDashboardData).toHaveBeenCalledTimes(refreshCount + 1),
-    );
+    expect(fixture.componentInstance['invitationsLoaded']).toBe(false);
   });
 
-  it('does not load farm stats or show errors after the dashboard session ends', async () => {
+  it('loads farm card stats in one request per selected tab and caches them', async () => {
+    const ownedFarms: Farm[] = [
+      { id: '1', farm_name: 'Owned One', location: null },
+      { id: '2', farm_name: 'Owned Two', location: null },
+    ];
+    const supervisedFarm: Farm = { id: '3', farm_name: 'Supervised', location: null };
+    const user: AppUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      mobile: null,
+      email: null,
+      ownedFarms,
+      managedFarms: [supervisedFarm],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+    const stats = {
+      chunksCount: 0,
+      activeSupervisorCount: 0,
+      workersCount: 0,
+      godownStockValue: 0,
+      chunks: [],
+      effectiveActions: [],
+      actionUsageCounts: [],
+    };
+    const getFarmCardStatsBatch = vi.fn(async (farmIds: string[]) =>
+      Object.fromEntries(farmIds.map((farmId) => [farmId, stats])),
+    );
+    const getActiveChunkActions = vi.fn().mockResolvedValue([]);
+    const authState = {
+      user: () => user,
+      accessToken: 'signed-token',
+      setPendingInvitationCount: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [FarmsHubComponent],
+      providers: [
+        { provide: AuthStateService, useValue: authState },
+        {
+          provide: FarmsDataService,
+          useValue: {
+            getFarmCardStatsBatch,
+            getPendingInvitationCount: vi.fn().mockResolvedValue(0),
+          },
+        },
+        { provide: FarmWorkspaceService, useValue: {} },
+        { provide: ChunkActionsService, useValue: { getActive: getActiveChunkActions } },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: { queryParamMap: convertToParamMap({}) },
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
+
+    const component = TestBed.createComponent(FarmsHubComponent).componentInstance;
+    await component.loadDashboard();
+    expect(getFarmCardStatsBatch).toHaveBeenCalledOnce();
+    expect(getFarmCardStatsBatch).toHaveBeenNthCalledWith(1, ['1', '2'], expect.any(Function));
+    expect(getActiveChunkActions).not.toHaveBeenCalled();
+
+    component.selectFarmListTab('supervised');
+    await component.loadFarmStatsForTab('supervised');
+    expect(getFarmCardStatsBatch).toHaveBeenCalledTimes(2);
+    expect(getFarmCardStatsBatch).toHaveBeenNthCalledWith(2, ['3'], expect.any(Function));
+
+    component.selectFarmListTab('owned');
+    await component.loadFarmStatsForTab('owned');
+    expect(getFarmCardStatsBatch).toHaveBeenCalledTimes(2);
+    await component.ensureChunkActionsLoaded();
+    expect(getActiveChunkActions).toHaveBeenCalledOnce();
+  });
+
+  it('does not apply farm stats or show errors after the dashboard session ends', async () => {
     const farm: Farm = {
       id: '1',
       farm_name: 'Owned Farm',
@@ -466,13 +504,13 @@ describe('FarmsHubComponent', () => {
     };
     let currentUser: AppUser | null = user;
     let currentToken = 'signed-token';
-    let resolveDashboard!: (value: { user: AppUser; receivedInvitations: []; sentInvitations: [] }) => void;
-    const dashboardResponse = new Promise<{ user: AppUser; receivedInvitations: []; sentInvitations: [] }>((resolve) => {
-      resolveDashboard = resolve;
+    let resolveStats!: (value: Record<string, never>) => void;
+    const statsResponse = new Promise<Record<string, never>>((resolve) => {
+      resolveStats = resolve;
     });
     const dashboardService = {
-      getDashboardData: vi.fn(() => dashboardResponse),
-      getFarmCardStats: vi.fn(),
+      getFarmCardStatsBatch: vi.fn(() => statsResponse),
+      getPendingInvitationCount: vi.fn().mockResolvedValue(0),
     };
     const notifications = { success: vi.fn(), error: vi.fn() };
     const authState = {
@@ -507,16 +545,17 @@ describe('FarmsHubComponent', () => {
     await TestBed.compileComponents();
 
     const fixture = TestBed.createComponent(FarmsHubComponent);
-    fixture.detectChanges();
-    await vi.waitFor(() => expect(dashboardService.getDashboardData).toHaveBeenCalledOnce());
+    const loadPromise = fixture.componentInstance.loadDashboard();
+    await vi.waitFor(() => expect(dashboardService.getFarmCardStatsBatch).toHaveBeenCalledOnce());
 
     currentUser = null;
     currentToken = '';
-    resolveDashboard({ user, receivedInvitations: [], sentInvitations: [] });
-    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
+    resolveStats({});
+    await loadPromise;
 
     expect(authState.setUser).not.toHaveBeenCalled();
-    expect(dashboardService.getFarmCardStats).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.farmStats()).toEqual({});
+    expect(fixture.componentInstance['loading']()).toBe(false);
     expect(notifications.error).not.toHaveBeenCalled();
   });
 });

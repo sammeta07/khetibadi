@@ -70,7 +70,6 @@ export class GodownComponent implements OnInit {
   readonly farmId = signal('');
   readonly activeTab = signal<GodownTab>('stock');
   readonly items = signal<GodownItem[]>([]);
-  readonly stocks = signal<GodownStock[]>([]);
   readonly purchases = signal<GodownPurchase[]>([]);
   readonly suppliers = signal<GodownSupplier[]>([]);
   readonly buyers = signal<DispatchBuyer[]>([]);
@@ -116,6 +115,12 @@ export class GodownComponent implements OnInit {
   readonly activePurchaseDropdown = signal<PurchaseDropdownState | null>(null);
   readonly purchaseDropdownPosition = signal<PurchaseDropdownPosition | null>(null);
   readonly unitDropdownOpen = signal(false);
+
+  private readonly loadedTabs = new Set<GodownTab>();
+  private readonly tabRequests = new Map<GodownTab, Promise<void>>();
+  private farmRequestId = 0;
+  private purchaseFormDataLoaded = false;
+  private purchaseFormDataRequest?: Promise<boolean>;
 
   itemForm = {
     name: '',
@@ -298,6 +303,7 @@ export class GodownComponent implements OnInit {
         await this.service.toggleCatalogItem(this.farmId(), item.catalogItemId, false);
       } else {
         await this.service.deleteItem(this.farmId(), item.itemId);
+        this.purchaseFormDataLoaded = false;
       }
       await this.reload();
       if (scrollTargetItemId) {
@@ -342,20 +348,6 @@ export class GodownComponent implements OnInit {
     if (!this.saving()) {
       this.showBuyerForm.set(false);
       this.editingBuyer.set(null);
-    }
-  }
-
-  async loadBuyers(): Promise<void> {
-    if (!this.farmId()) return;
-    this.buyerLoading.set(true);
-    this.buyerError.set('');
-    try {
-      const buyers = await this.dispatchService.getDispatchBuyers(this.farmId());
-      this.buyers.set(buyers);
-    } catch (error) {
-      this.buyerError.set(error instanceof Error ? error.message : 'Buyers could not be loaded.');
-    } finally {
-      this.buyerLoading.set(false);
     }
   }
 
@@ -489,10 +481,18 @@ export class GodownComponent implements OnInit {
           this.loading.set(false);
           return;
         }
-        this.farmId.set(farmId);
-        void this.reload();
-        void this.loadBuyers();
+        if (this.farmId() !== farmId) {
+          this.resetForFarm(farmId);
+        }
+        void this.loadTab('stock');
       });
+  }
+
+  async selectTab(tab: GodownTab): Promise<void> {
+    this.activeTab.set(tab);
+    this.error.set('');
+    this.loading.set(tab !== 'buyers' && !this.loadedTabs.has(tab));
+    await this.loadTab(tab);
   }
 
   get stockGroups(): GodownStockGroup[] {
@@ -964,16 +964,23 @@ export class GodownComponent implements OnInit {
       : 0;
   }
 
-  buyMoreForItem(itemId: string, category: GodownCategory): void {
+  async buyMoreForItem(itemId: string, category: GodownCategory): Promise<void> {
     this.closePurchaseDropdown();
     this.activeTab.set('purchases');
-    this.showPurchaseForm.set(true);
+    this.loading.set(!this.loadedTabs.has('purchases'));
     this.purchaseLines = [{
       category,
       itemId,
       quantity: null,
       unitPrice: null,
     }];
+    await Promise.all([
+      this.loadTab('purchases'),
+      this.loadPurchaseFormData(),
+    ]);
+    if (this.purchaseFormDataLoaded) {
+      this.showPurchaseForm.set(true);
+    }
   }
 
   private scrollToStockItem(itemId: string): void {
@@ -1032,38 +1039,187 @@ export class GodownComponent implements OnInit {
     }
   }
 
-  async reload(showLoading = true): Promise<void> {
-    if (!this.farmId()) return;
-    if (showLoading) {
-      this.loading.set(true);
-    }
+  private resetForFarm(farmId: string): void {
+    this.farmRequestId += 1;
+    this.farmId.set(farmId);
+    this.activeTab.set('stock');
+    this.loadedTabs.clear();
+    this.tabRequests.clear();
+    this.purchaseFormDataLoaded = false;
+    this.purchaseFormDataRequest = undefined;
+    this.items.set([]);
+    this.purchases.set([]);
+    this.suppliers.set([]);
+    this.buyers.set([]);
+    this.categories.set([]);
+    this.stockInCategories.set([]);
+    this.loading.set(true);
+    this.buyerLoading.set(false);
     this.error.set('');
-    try {
-      const data = await this.service.load(this.farmId());
-      const overview = data.stockInOverview ?? [];
-      const categories: GodownCategoryOption[] = overview.map((category) => ({
-        value: category.category,
-        label: category.label,
-      }));
-      this.categories.set(categories);
-      this.stockInCategories.set(overview);
-      if (!categories.some((category) => category.value === this.itemForm.category)) {
-        const category = categories.find((option) => option.value !== 'OTHER')?.value ?? 'OTHER';
-        this.itemForm.category = category;
-        this.itemForm.unit =
-          (UNIT_OPTIONS_BY_CATEGORY[category] ?? FALLBACK_UNIT_OPTIONS)[0] ?? 'kg';
-      }
-      this.items.set(data.godownItems ?? []);
-      this.stocks.set(data.godownStockSummary ?? []);
-      this.purchases.set(data.godownPurchases ?? []);
-      this.suppliers.set(data.godownSuppliers ?? []);
-    } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Godown data could not be loaded.');
-    } finally {
-      if (showLoading) {
+    this.buyerError.set('');
+    this.supplierError.set('');
+    this.showPurchaseForm.set(false);
+  }
+
+  private async loadTab(
+    tab: GodownTab,
+    force = false,
+    showLoading = true,
+  ): Promise<void> {
+    const farmId = this.farmId();
+    if (!farmId) {
+      return;
+    }
+    if (force) {
+      this.loadedTabs.delete(tab);
+    }
+    if (this.loadedTabs.has(tab)) {
+      if (this.activeTab() === tab) {
         this.loading.set(false);
       }
+      return;
     }
+    const existingRequest = this.tabRequests.get(tab);
+    if (existingRequest) {
+      await existingRequest;
+      return;
+    }
+
+    const requestId = this.farmRequestId;
+    const isCurrentFarm = (): boolean =>
+      this.farmId() === farmId && this.farmRequestId === requestId;
+    if (tab === 'buyers') {
+      this.buyerLoading.set(true);
+      this.buyerError.set('');
+    } else if (tab === 'suppliers') {
+      this.supplierError.set('');
+    } else {
+      this.error.set('');
+    }
+    if (showLoading && this.activeTab() === tab && tab !== 'buyers') {
+      this.loading.set(true);
+    }
+
+    const request = (async (): Promise<void> => {
+      try {
+        switch (tab) {
+          case 'stock': {
+            const overview = await this.service.getStockInOverview(farmId);
+            if (!isCurrentFarm()) return;
+            this.applyStockInOverview(overview);
+            break;
+          }
+          case 'purchases': {
+            const purchases = await this.service.getPurchases(farmId);
+            if (!isCurrentFarm()) return;
+            this.purchases.set(purchases);
+            break;
+          }
+          case 'buyers': {
+            const buyers = await this.dispatchService.getDispatchBuyers(farmId);
+            if (!isCurrentFarm()) return;
+            this.buyers.set(buyers);
+            break;
+          }
+          case 'suppliers': {
+            const suppliers = await this.service.getSuppliers(farmId);
+            if (!isCurrentFarm()) return;
+            this.suppliers.set(suppliers);
+            break;
+          }
+        }
+        if (isCurrentFarm()) {
+          this.loadedTabs.add(tab);
+        }
+      } catch (error) {
+        if (isCurrentFarm()) {
+          const message = error instanceof Error ? error.message : `Could not load ${tab}.`;
+          if (tab === 'buyers') {
+            this.buyerError.set(message);
+          } else if (tab === 'suppliers') {
+            this.supplierError.set(message);
+          } else {
+            this.error.set(message);
+          }
+        }
+      } finally {
+        if (isCurrentFarm()) {
+          if (tab === 'buyers') {
+            this.buyerLoading.set(false);
+          }
+          if (showLoading && this.activeTab() === tab) {
+            this.loading.set(false);
+          }
+        }
+        if (isCurrentFarm()) {
+          this.tabRequests.delete(tab);
+        }
+      }
+    })();
+    this.tabRequests.set(tab, request);
+    await request;
+  }
+
+  private async loadPurchaseFormData(): Promise<boolean> {
+    if (this.purchaseFormDataLoaded) {
+      return true;
+    }
+    if (this.purchaseFormDataRequest) {
+      return this.purchaseFormDataRequest;
+    }
+    const farmId = this.farmId();
+    if (!farmId) {
+      return false;
+    }
+
+    const requestId = this.farmRequestId;
+    const isCurrentFarm = (): boolean =>
+      this.farmId() === farmId && this.farmRequestId === requestId;
+    const request = (async (): Promise<boolean> => {
+      try {
+        const data = await this.service.getPurchaseFormData(farmId);
+        if (!isCurrentFarm()) {
+          return false;
+        }
+        this.items.set(data.godownItems);
+        this.suppliers.set(data.godownSuppliers);
+        this.loadedTabs.add('suppliers');
+        this.purchaseFormDataLoaded = true;
+        return true;
+      } catch (error) {
+        if (isCurrentFarm()) {
+          this.error.set(
+            error instanceof Error ? error.message : 'Purchase form data could not be loaded.',
+          );
+        }
+        return false;
+      } finally {
+        if (isCurrentFarm()) {
+          this.purchaseFormDataRequest = undefined;
+        }
+      }
+    })();
+    this.purchaseFormDataRequest = request;
+    return request;
+  }
+
+  private applyStockInOverview(overview: StockInCategory[]): void {
+    const categories: GodownCategoryOption[] = overview.map((category) => ({
+      value: category.category,
+      label: category.label,
+    }));
+    this.categories.set(categories);
+    this.stockInCategories.set(overview);
+    if (!categories.some((category) => category.value === this.itemForm.category)) {
+      const category = categories.find((option) => option.value !== 'OTHER')?.value ?? 'OTHER';
+      this.itemForm.category = category;
+      this.itemForm.unit =
+        (UNIT_OPTIONS_BY_CATEGORY[category] ?? FALLBACK_UNIT_OPTIONS)[0] ?? 'kg';
+    }
+  }
+
+  async reload(showLoading = true): Promise<void> {
+    await this.loadTab(this.activeTab(), true, showLoading);
   }
 
   async saveItem(event: SubmitEvent): Promise<void> {
@@ -1087,6 +1243,7 @@ export class GodownComponent implements OnInit {
         unit,
         isReturnable: false,
       };
+      this.purchaseFormDataLoaded = false;
       this.showItemForm.set(false);
       this.closeReturnForm();
       await this.reload();
@@ -1154,6 +1311,8 @@ export class GodownComponent implements OnInit {
       this.closePurchaseDropdown();
       this.showPurchaseForm.set(false);
       this.activeTab.set('stock');
+      this.loadedTabs.delete('purchases');
+      this.purchaseFormDataLoaded = false;
       this.purchaseLines = [{ category: '', itemId: '', quantity: null, unitPrice: null }];
       this.purchaseForm = {
         purchaseDate: new Date().toISOString().slice(0, 10),

@@ -114,7 +114,7 @@
         </span>
         <span>Workers</span>
       </a>
-      @if (hasAnalyticsData()) {
+      @if (showAnalyticsLink()) {
         <a
           class="bottom-nav-item"
           [class.active]="isFarmSectionRoute('analytics')"

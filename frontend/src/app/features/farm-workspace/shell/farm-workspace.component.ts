@@ -155,6 +155,8 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private farmId = '';
   private workspaceRequestId = 0;
+  private workspaceDataLoadedFarmId = '';
+  private workspaceLoadPromise?: Promise<void>;
   private chunkActionMaterialsRequestId = 0;
 
   async ngOnInit(): Promise<void> {
@@ -166,10 +168,23 @@ export class FarmWorkspaceComponent implements OnInit {
           this.redirectInvalidFarmId();
           return;
         }
+        const farmChanged = this.farmId !== farmId;
         this.farmId = farmId;
         this.authState.setActiveFarmId(this.farmId);
-        this.farm.set(null);
-        this.role.set(null);
+        if (farmChanged) {
+          this.workspaceRequestId += 1;
+          this.workspaceDataLoadedFarmId = '';
+          this.workspaceLoadPromise = undefined;
+          this.farm.set(null);
+          this.role.set(null);
+          this.plantations.set([]);
+          this.chunkActionEntries.set([]);
+          this.chunkInputCosts.set([]);
+        }
+        if (this.isGodownRoute()) {
+          this.loadGodownShell(farmId);
+          return;
+        }
         void this.loadWorkspace();
       });
   }
@@ -1101,14 +1116,34 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  private async loadWorkspace(): Promise<void> {
+  public async loadWorkspace(): Promise<void> {
     const farmId = normalizeFarmId(this.farmId);
+    if (!farmId || this.isGodownRoute()) {
+      return;
+    }
+    if (this.workspaceDataLoadedFarmId === farmId) {
+      return;
+    }
+    if (this.workspaceLoadPromise) {
+      return this.workspaceLoadPromise;
+    }
+    const requestId = ++this.workspaceRequestId;
+    const request = this.fetchWorkspaceData(farmId, requestId);
+    this.workspaceLoadPromise = request;
+    try {
+      await request;
+    } finally {
+      if (this.workspaceLoadPromise === request) {
+        this.workspaceLoadPromise = undefined;
+      }
+    }
+  }
+
+  private async fetchWorkspaceData(farmId: string, requestId: number): Promise<void> {
     if (!farmId) {
       this.redirectInvalidFarmId();
       return;
     }
-    this.farmId = farmId;
-    const requestId = ++this.workspaceRequestId;
     this.loading.set(true);
     this.errorMessage.set('');
     this.chunkInputCosts.set([]);
@@ -1134,6 +1169,9 @@ export class FarmWorkspaceComponent implements OnInit {
       this.plantations.set(plantations);
       this.chunkInputCosts.set(chunkInputCosts);
       this.chunkActionEntries.set(actionEntries);
+      if (this.farm()) {
+        this.workspaceDataLoadedFarmId = farmId;
+      }
     } catch (error) {
       if (requestId !== this.workspaceRequestId) {
         return;
@@ -1148,6 +1186,35 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
+  private isGodownRoute(): boolean {
+    const childPath = this.route.snapshot.firstChild?.routeConfig?.path;
+    if (childPath) {
+      return childPath === 'godown';
+    }
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    return segments[0] === 'farms' && segments[2] === 'godown';
+  }
+
+  private loadGodownShell(farmId: string): void {
+    const farm = this.authState.farms().find((item) => item.id === farmId);
+    if (!farm) {
+      this.farm.set(null);
+      this.role.set(null);
+      this.errorMessage.set('You do not have access to this farm workspace.');
+      this.loading.set(false);
+      return;
+    }
+    this.farm.set(farm);
+    const role = farm.role === 'Owner'
+      ? 'OWNER'
+      : farm.role === 'Supervisor'
+        ? 'SUPERVISOR'
+        : 'WORKER';
+    this.role.set(role);
+    this.errorMessage.set('');
+    this.loading.set(false);
+  }
+
   private requireValidFarmId(): string {
     const farmId = normalizeFarmId(this.farmId);
     if (!farmId) {
@@ -1158,6 +1225,8 @@ export class FarmWorkspaceComponent implements OnInit {
 
   private redirectInvalidFarmId(): void {
     this.workspaceRequestId += 1;
+    this.workspaceDataLoadedFarmId = '';
+    this.workspaceLoadPromise = undefined;
     this.farmId = '';
     this.authState.setActiveFarmId('');
     this.farm.set(null);
