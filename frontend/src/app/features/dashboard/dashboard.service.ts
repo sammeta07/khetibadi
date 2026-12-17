@@ -25,7 +25,7 @@ export class DashboardService {
     const userId = this.authState.user()?.id;
     const accessToken = this.authState.accessToken;
     const result = await this.graphql.request<{ me: AppUser }>(`
-      query {
+      query DashboardRefreshCurrentUser {
         me {
           id name mobile email
           ownedFarms { id farm_name location total_area }
@@ -52,7 +52,7 @@ export class DashboardService {
     sentInvitations: FarmInvitation[];
   }> {
     const result = await this.graphql.request<DashboardData>(`
-      query Dashboard {
+      query DashboardGetData {
         me {
           id name mobile email
           ownedFarms { id farm_name location total_area }
@@ -135,7 +135,7 @@ export class DashboardService {
       farmWorkers: Array<{ id: string }>;
       godownStockSummary: Array<{ stockValue: number }>;
     }>(`
-      query($farmId: ID!) {
+      query DashboardGetFarmCardStats($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           chunks { id chunk_code is_active isDisabled canDisable }
           effectiveActions { id code label sortOrder isActive }
@@ -159,7 +159,7 @@ export class DashboardService {
 
   async getFarmInvitations(farmId: string): Promise<FarmInvitation[]> {
     const result = await this.graphql.request<{ farmInvitations: FarmInvitation[] }>(`
-      query($farmId: ID!) {
+      query DashboardGetFarmInvitations($farmId: ID!) {
         farmInvitations(farmId: $farmId) {
           id farm_id farm_name location owner_name owner_email owner_mobile
           invited_by_name invitee_email invitee_mobile invitee_name
@@ -173,7 +173,7 @@ export class DashboardService {
 
   async createFarm(input: RegisterFarmInput): Promise<Farm> {
     const result = await this.graphql.request<{ createFarm: Farm }>(`
-      mutation($farmName: String!, $location: String!, $totalArea: Float!) {
+      mutation DashboardCreateFarm($farmName: String!, $location: String!, $totalArea: Float!) {
         createFarm(farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }
@@ -185,7 +185,7 @@ export class DashboardService {
 
   async updateFarm(farmId: string, input: RegisterFarmInput): Promise<Farm> {
     const result = await this.graphql.request<{ updateFarm: Farm }>(`
-      mutation($farmId: ID!, $farmName: String!, $location: String!, $totalArea: Float!) {
+      mutation DashboardUpdateFarm($farmId: ID!, $farmName: String!, $location: String!, $totalArea: Float!) {
         updateFarm(farmId: $farmId, farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }
@@ -197,7 +197,7 @@ export class DashboardService {
 
   async deleteFarm(farmId: string): Promise<void> {
     await this.graphql.request<{ deleteFarm: boolean }>(`
-      mutation($farmId: ID!) {
+      mutation DashboardDeleteFarm($farmId: ID!) {
         deleteFarm(farmId: $farmId)
       }
     `, { farmId });
@@ -213,7 +213,7 @@ export class DashboardService {
     },
   ): Promise<FarmInvitation> {
     const result = await this.graphql.request<{ inviteFarmMember: FarmInvitation }>(`
-      mutation(
+      mutation DashboardInviteSupervisor(
         $farmId: ID!
         $email: String
         $mobile: String
@@ -243,7 +243,7 @@ export class DashboardService {
     token?: string | null,
   ): Promise<FarmInvitation> {
     const result = await this.graphql.request<{ respondToFarmInvitation: FarmInvitation }>(`
-      mutation($invitationId: ID!, $accept: Boolean!, $token: String) {
+      mutation DashboardRespondToInvitation($invitationId: ID!, $accept: Boolean!, $token: String) {
         respondToFarmInvitation(invitationId: $invitationId, accept: $accept, token: $token) {
           id farm_id farm_name location owner_name owner_email owner_mobile
           invited_by_name invitee_email invitee_mobile invitee_name
@@ -258,7 +258,7 @@ export class DashboardService {
 
   async revokeInvitation(invitationId: string): Promise<void> {
     await this.graphql.request<{ revokeFarmInvitation: boolean }>(`
-      mutation($invitationId: ID!) {
+      mutation DashboardRevokeInvitation($invitationId: ID!) {
         revokeFarmInvitation(invitationId: $invitationId)
       }
     `, { invitationId });

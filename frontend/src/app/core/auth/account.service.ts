@@ -8,7 +8,7 @@ export class AccountService {
 
   async updateProfile(name: string, mobile: string): Promise<AppUser> {
     const result = await this.graphql.request<{ updateProfile: AppUser }>(`
-      mutation($name: String!, $mobile: String!) {
+      mutation AccountUpdateProfile($name: String!, $mobile: String!) {
         updateProfile(name: $name, mobile: $mobile) {
           id name mobile email
           ownedFarms { id farm_name location total_area }
@@ -23,7 +23,7 @@ export class AccountService {
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     await this.graphql.request<{ changePassword: boolean }>(`
-      mutation($currentPassword: String!, $newPassword: String!) {
+      mutation AccountChangePassword($currentPassword: String!, $newPassword: String!) {
         changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
       }
     `, { currentPassword, newPassword });

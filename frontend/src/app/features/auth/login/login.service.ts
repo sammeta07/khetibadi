@@ -8,7 +8,7 @@ export class LoginService {
 
   login(emailOrMobile: string, password: string): Promise<LoginResponse> {
     return this.graphql.request<LoginResponse>(
-      `mutation($emailOrMobile: String!, $password: String!) {
+      `mutation AccountLogin($emailOrMobile: String!, $password: String!) {
         login(emailOrMobile: $emailOrMobile, password: $password) {
           token
           user {
@@ -31,7 +31,7 @@ export class LoginService {
     password: string;
   }): Promise<RegisterAccountResponse> {
     return this.graphql.request<RegisterAccountResponse>(
-      `mutation($name: String!, $email: String!, $mobile: String!, $password: String!) {
+      `mutation AccountRegister($name: String!, $email: String!, $mobile: String!, $password: String!) {
         registerAccount(name: $name, email: $email, mobile: $mobile, password: $password) {
           token
           user {

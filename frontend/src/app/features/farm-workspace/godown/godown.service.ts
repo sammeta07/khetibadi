@@ -143,7 +143,7 @@ export class GodownService {
 
   async getItems(farmId: string): Promise<GodownItem[]> {
     const result = await this.graphql.request<{ godownItems: GodownItem[] }>(`
-      query($farmId: ID!) {
+      query GetGodownItems($farmId: ID!) {
         godownItems(farmId: $farmId) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
@@ -155,7 +155,7 @@ export class GodownService {
 
   async getStockSummary(farmId: string): Promise<GodownStock[]> {
     const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
-      query($farmId: ID!) {
+      query GetGodownStockSummary($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
           itemId name category variety unit isReturnable issuedQuantity
           purchasedQty usedQty availableQty avgUnitCost stockValue
@@ -169,7 +169,7 @@ export class GodownService {
     const result = await this.graphql.request<{
       godownChunkInputCosts: GodownChunkInputCost[];
     }>(`
-      query($farmId: ID!) {
+      query GetGodownChunkInputCosts($farmId: ID!) {
         godownChunkInputCosts(farmId: $farmId) { chunkId totalCost }
       }
     `, { farmId });
@@ -184,7 +184,7 @@ export class GodownService {
       godownStockSummary: GodownStock[];
       godownMovements: GodownMovement[];
     }>(`
-      query($farmId: ID!) {
+      query GetGodownInventoryReport($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
           itemId name category variety unit isReturnable issuedQuantity
           purchasedQty usedQty availableQty avgUnitCost stockValue
@@ -203,7 +203,7 @@ export class GodownService {
 
   async load(farmId: string): Promise<GodownDataResponse> {
     return this.graphql.request<GodownDataResponse>(`
-      query($farmId: ID!) {
+      query GetGodownWorkspaceData($farmId: ID!) {
         godownItems(farmId: $farmId) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
@@ -237,7 +237,7 @@ export class GodownService {
     checked: boolean,
   ): Promise<void> {
     const result = await this.graphql.request<{ toggleCatalogItem: boolean }>(`
-      mutation($farmId: ID!, $catalogItemId: ID!, $checked: Boolean!) {
+      mutation ToggleGodownCatalogItem($farmId: ID!, $catalogItemId: ID!, $checked: Boolean!) {
         toggleCatalogItem(farmId: $farmId, catalogItemId: $catalogItemId, checked: $checked)
       }
     `, { farmId, catalogItemId, checked });
@@ -253,7 +253,7 @@ export class GodownService {
     itemType: 'CONSUMABLE' | 'RETURNABLE';
   }): Promise<GodownItem> {
     const result = await this.graphql.request<{ addCustomStockItem: GodownItem }>(`
-      mutation($farmId: ID!, $input: AddCustomStockItemInput!) {
+      mutation AddGodownCustomStockItem($farmId: ID!, $input: AddCustomStockItemInput!) {
         addCustomStockItem(farmId: $farmId, input: $input) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
@@ -271,7 +271,7 @@ export class GodownService {
     isReturnable?: boolean;
   }): Promise<GodownItem> {
     const result = await this.graphql.request<{ createGodownItem: GodownItem }>(`
-      mutation($farmId: ID!, $input: CreateGodownItemInput!) {
+      mutation CreateGodownItem($farmId: ID!, $input: CreateGodownItemInput!) {
         createGodownItem(farmId: $farmId, input: $input) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
@@ -290,7 +290,7 @@ export class GodownService {
     isActive: boolean;
   }): Promise<GodownItem> {
     const result = await this.graphql.request<{ updateGodownItem: GodownItem }>(`
-      mutation($farmId: ID!, $itemId: ID!, $input: UpdateGodownItemInput!) {
+      mutation UpdateGodownItem($farmId: ID!, $itemId: ID!, $input: UpdateGodownItemInput!) {
         updateGodownItem(farmId: $farmId, itemId: $itemId, input: $input) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
@@ -302,7 +302,7 @@ export class GodownService {
 
   async deleteItem(farmId: string, itemId: string): Promise<void> {
     const result = await this.graphql.request<{ deleteGodownItem: boolean }>(`
-      mutation($farmId: ID!, $itemId: ID!) {
+      mutation DeleteGodownItem($farmId: ID!, $itemId: ID!) {
         deleteGodownItem(farmId: $farmId, itemId: $itemId)
       }
     `, { farmId, itemId });
@@ -318,7 +318,7 @@ export class GodownService {
     damagedQuantity: number,
   ): Promise<GodownItem> {
     const result = await this.graphql.request<{ returnGodownItem: GodownItem }>(`
-      mutation(
+      mutation ReturnGodownItem(
         $farmId: ID!,
         $itemId: ID!,
         $quantity: Float!,
@@ -347,7 +347,7 @@ export class GodownService {
     items: Array<{ itemId: string; quantity: number; unitPrice: number }>;
   }): Promise<void> {
     await this.graphql.request(`
-      mutation($input: CreateGodownPurchaseInput!) {
+      mutation CreateGodownPurchase($input: CreateGodownPurchaseInput!) {
         createGodownPurchase(input: $input) { id }
       }
     `, { input });
@@ -360,7 +360,7 @@ export class GodownService {
     location: string | null;
   }): Promise<GodownSupplier> {
     const result = await this.graphql.request<{ createGodownSupplier: GodownSupplier }>(`
-      mutation($farmId: ID!, $input: CreateGodownSupplierInput!) {
+      mutation CreateGodownSupplier($farmId: ID!, $input: CreateGodownSupplierInput!) {
         createGodownSupplier(farmId: $farmId, input: $input) {
           id farmId supplierName contactPerson contactMobile location createdAt updatedAt
         }
@@ -376,7 +376,7 @@ export class GodownService {
     location: string | null;
   }): Promise<GodownSupplier> {
     const result = await this.graphql.request<{ updateGodownSupplier: GodownSupplier }>(`
-      mutation(
+      mutation UpdateGodownSupplier(
         $farmId: ID!,
         $supplierId: ID!,
         $input: UpdateGodownSupplierInput!
@@ -391,7 +391,7 @@ export class GodownService {
 
   async deleteSupplier(farmId: string, supplierId: string): Promise<void> {
     const result = await this.graphql.request<{ deleteGodownSupplier: boolean }>(`
-      mutation($farmId: ID!, $supplierId: ID!) {
+      mutation DeleteGodownSupplier($farmId: ID!, $supplierId: ID!) {
         deleteGodownSupplier(farmId: $farmId, supplierId: $supplierId)
       }
     `, { farmId, supplierId });
@@ -402,7 +402,7 @@ export class GodownService {
 
   async markPaid(farmId: string, purchaseId: string): Promise<void> {
     await this.graphql.request(`
-      mutation($farmId: ID!, $purchaseId: ID!) {
+      mutation MarkGodownPurchasePaid($farmId: ID!, $purchaseId: ID!) {
         markPurchasePaid(farmId: $farmId, purchaseId: $purchaseId) { id }
       }
     `, { farmId, purchaseId });

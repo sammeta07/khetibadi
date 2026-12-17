@@ -99,12 +99,16 @@ export class GraphqlService {
 
   private async send<T>(query: string, variables: object, background = false): Promise<T> {
     const requestToken = this.authState.accessToken;
+    const operationName = this.getOperationName(query);
+    const url = operationName
+      ? `/graphql?op=${encodeURIComponent(operationName)}`
+      : '/graphql';
     let response: GraphqlResponse<T>;
     try {
       response = await firstValueFrom(
         this.http.post<GraphqlResponse<T>>(
-          '/graphql',
-          { query, variables },
+          url,
+          { operationName, query, variables },
           { context: new HttpContext().set(SILENT_API_ERRORS, background) },
         ).pipe(timeout(15_000)),
       );
@@ -166,6 +170,10 @@ export class GraphqlService {
 
   private isMutation(query: string): boolean {
     return /^\s*mutation\b/i.test(query);
+  }
+
+  private getOperationName(query: string): string | undefined {
+    return /^\s*(?:query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)\b/i.exec(query)?.[1];
   }
 
   private invalidateCache(): void {

@@ -13,9 +13,13 @@ export function migrateLegacyGraphqlEndpoint(): void {
 }
 
 export const graphqlEndpointInterceptor: HttpInterceptorFn = (request, next) => {
-  if (request.url !== '/graphql') {
+  const [path, query] = request.url.split('?');
+  if (path !== '/graphql') {
     return next(request);
   }
   const endpoint = localStorage.getItem(API_URL_STORAGE_KEY) || environment.graphqlUrl;
-  return next(request.clone({ url: endpoint }));
+  const separator = endpoint.includes('?') ? '&' : '?';
+  return next(request.clone({
+    url: query ? `${endpoint}${separator}${query}` : endpoint,
+  }));
 };

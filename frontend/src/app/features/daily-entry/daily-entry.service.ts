@@ -17,7 +17,7 @@ export class DailyEntryService {
     onRefresh?: (data: FarmMasterData) => void,
   ): Promise<FarmMasterData> {
     const result = await this.graphql.request<FarmMasterResponse>(
-      `query($farmId: ID!) {
+      `query GetFarmMasterData($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location }
           chunks { id farm_id chunk_code is_active isDisabled }
@@ -55,7 +55,7 @@ export class DailyEntryService {
 
   async saveDailyEntries(input: SaveDailyEntriesInput): Promise<boolean> {
     const result = await this.graphql.request<SaveDailyEntriesResponse>(
-      `mutation(
+      `mutation SaveDailyFertilizerEntries(
         $farmId: ID!,
         $entryDate: String!,
         $chunkIds: [ID!]!,
@@ -75,7 +75,7 @@ export class DailyEntryService {
 
   async getGodownStockSummary(farmId: string): Promise<GodownStock[]> {
     const result = await this.graphql.request<{ godownStockSummary: GodownStock[] }>(`
-      query($farmId: ID!) {
+      query GetEntryGodownStockSummary($farmId: ID!) {
         godownStockSummary(farmId: $farmId) {
           itemId name category variety unit isReturnable issuedQuantity
           purchasedQty usedQty availableQty avgUnitCost stockValue

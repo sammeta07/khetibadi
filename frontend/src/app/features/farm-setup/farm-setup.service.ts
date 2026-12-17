@@ -17,7 +17,7 @@ export class FarmSetupService {
 
   async createFarm(input: RegisterFarmInput): Promise<RegisterFarmResponse['createFarm']> {
     const result = await this.graphql.request<RegisterFarmResponse>(
-      `mutation($farmName: String!, $location: String!, $totalArea: Float!) {
+      `mutation FarmSetupCreateFarm($farmName: String!, $location: String!, $totalArea: Float!) {
         createFarm(farmName: $farmName, location: $location, totalArea: $totalArea) {
           id owner_id farm_name location total_area
         }
@@ -33,7 +33,7 @@ export class FarmSetupService {
 
   async getCurrentUser(): Promise<AppUser> {
     const result = await this.graphql.request<LoginUserResponse>(
-      `query {
+      `query FarmSetupGetCurrentUser {
         me {
           id name mobile email
           ownedFarms { id farm_name location total_area }
@@ -67,7 +67,7 @@ export class FarmSetupService {
         }>;
       };
     }>(
-      `query($farmId: ID!) {
+      `query FarmSetupGetFarmMasterData($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location total_area }
           chunks { id farm_id chunk_code is_active isDisabled }
@@ -105,7 +105,7 @@ export class FarmSetupService {
     fertilizers: FertilizerDraft[],
   ): Promise<void> {
     await this.graphql.request<{ setupFarmMasters: boolean }>(
-      `mutation(
+      `mutation FarmSetupConfigureMasters(
         $farmId: ID!,
         $chunkCodes: [String!]!,
         $fertilizers: [FertilizerInput!]!
@@ -120,7 +120,7 @@ export class FarmSetupService {
     const result = await this.graphql.request<{
       inviteFarmMember: { id: string; invitee_email: string; role: string };
     }>(
-      `mutation($farmId: ID!, $email: String!, $role: InvitationRole!) {
+      `mutation FarmSetupInviteWorker($farmId: ID!, $email: String!, $role: InvitationRole!) {
         inviteFarmMember(farmId: $farmId, email: $email, role: $role) {
           id invitee_email role
         }
@@ -138,7 +138,7 @@ export class FarmSetupService {
   async setWorkerActive(farmId: string, workerId: string, isActive: boolean): Promise<void> {
     if (!isActive) {
       await this.graphql.request<{ removeFarmMember: boolean }>(
-        `mutation($farmId: ID!, $userId: ID!) {
+        `mutation FarmSetupRemoveWorker($farmId: ID!, $userId: ID!) {
           removeFarmMember(farmId: $farmId, userId: $userId)
         }`,
         { farmId, userId: workerId },
@@ -148,7 +148,7 @@ export class FarmSetupService {
 
   async setPlotActive(farmId: string, plotId: string, isActive: boolean): Promise<void> {
     await this.graphql.request<{ setChunkActive: boolean }>(
-      `mutation($farmId: ID!, $chunkId: ID!, $isActive: Boolean!) {
+      `mutation FarmSetupSetChunkActive($farmId: ID!, $chunkId: ID!, $isActive: Boolean!) {
         setChunkActive(farmId: $farmId, chunkId: $chunkId, isActive: $isActive)
       }`,
       { farmId, chunkId: plotId, isActive },
@@ -157,7 +157,7 @@ export class FarmSetupService {
 
   async setFertilizerActive(farmId: string, fertilizerId: string, isActive: boolean): Promise<void> {
     await this.graphql.request<{ setFertilizerActive: boolean }>(
-      `mutation($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
+      `mutation FarmSetupSetFertilizerActive($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
         setFertilizerActive(farmId: $farmId, fertilizerId: $fertilizerId, isActive: $isActive)
       }`,
       { farmId, fertilizerId, isActive },

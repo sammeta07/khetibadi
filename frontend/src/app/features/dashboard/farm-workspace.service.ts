@@ -156,7 +156,7 @@ export class FarmWorkspaceService {
     onRefresh?: (data: WorkspaceMasterData) => void,
   ): Promise<WorkspaceMasterData> {
     const result = await this.graphql.request<FarmMasterDataResponse>(`
-      query($farmId: ID!) {
+      query FarmWorkspaceGetMasterData($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
           chunks {
@@ -180,7 +180,7 @@ export class FarmWorkspaceService {
     onRefresh?: (plantations: ChunkPlantation[]) => void,
   ): Promise<ChunkPlantation[]> {
     const result = await this.graphql.request<{ getChunkPlantations: ChunkPlantation[] }>(`
-      query($farmId: ID!) {
+      query FarmWorkspaceGetPlantations($farmId: ID!) {
         getChunkPlantations(farmId: $farmId) {
           id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
@@ -221,7 +221,7 @@ export class FarmWorkspaceService {
     actionCodes?: string[],
   ): Promise<void> {
     await this.graphql.request<{ setupFarmMasters: boolean }>(`
-      mutation($farmId: ID!, $chunkCodes: [String!]!, $actionCodes: [String!]) {
+      mutation FarmWorkspaceAddChunks($farmId: ID!, $chunkCodes: [String!]!, $actionCodes: [String!]) {
         setupFarmMasters(
           farmId: $farmId,
           chunkCodes: $chunkCodes,
@@ -239,7 +239,7 @@ export class FarmWorkspaceService {
     const response = await this.graphql.request<{
       syncFarmChunkActions: ChunkAction[];
     }>(`
-      mutation($farmId: ID!, $actionCodes: [String!]!) {
+      mutation FarmWorkspaceSyncChunkActions($farmId: ID!, $actionCodes: [String!]!) {
         syncFarmChunkActions(farmId: $farmId, actionCodes: $actionCodes) {
           id code label sortOrder isActive
         }
@@ -250,7 +250,7 @@ export class FarmWorkspaceService {
 
   async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<Pick<Plot, 'id' | 'isDisabled'>> {
     const response = await this.graphql.request<{ toggleChunkStatus: Pick<Plot, 'id' | 'isDisabled'> }>(`
-      mutation($chunkId: ID!, $isDisabled: Boolean!) {
+      mutation FarmWorkspaceToggleChunkStatus($chunkId: ID!, $isDisabled: Boolean!) {
         toggleChunkStatus(chunkId: $chunkId, isDisabled: $isDisabled) {
           id isDisabled
         }
@@ -261,7 +261,7 @@ export class FarmWorkspaceService {
 
   async addPlantation(farmId: string, input: PlantationInput): Promise<ChunkPlantation> {
     const response = await this.graphql.request<{ addChunkPlantation: ChunkPlantation }>(`
-      mutation($farmId: ID!, $input: ChunkPlantationInput!) {
+      mutation FarmWorkspaceAddPlantation($farmId: ID!, $input: ChunkPlantationInput!) {
         addChunkPlantation(farmId: $farmId, input: $input) {
           id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
@@ -278,7 +278,7 @@ export class FarmWorkspaceService {
     input: PlantationInput,
   ): Promise<ChunkPlantation> {
     const response = await this.graphql.request<{ updateChunkPlantation: ChunkPlantation }>(`
-      mutation($farmId: ID!, $plantationId: ID!, $input: ChunkPlantationInput!) {
+      mutation FarmWorkspaceUpdatePlantation($farmId: ID!, $plantationId: ID!, $input: ChunkPlantationInput!) {
         updateChunkPlantation(farmId: $farmId, plantationId: $plantationId, input: $input) {
           id chunk_id farm_id plant_name output_name plant_category plant_count
           expected_yield_type expected_yield_qty expected_yield_unit planted_date created_by
@@ -291,7 +291,7 @@ export class FarmWorkspaceService {
 
   async deletePlantation(farmId: string, plantationId: string): Promise<boolean> {
     const response = await this.graphql.request<{ deleteChunkPlantation: boolean }>(`
-      mutation($farmId: ID!, $plantationId: ID!) {
+      mutation FarmWorkspaceDeletePlantation($farmId: ID!, $plantationId: ID!) {
         deleteChunkPlantation(farmId: $farmId, plantationId: $plantationId)
       }
     `, { farmId, plantationId });
@@ -300,7 +300,7 @@ export class FarmWorkspaceService {
 
   async getChunkActionEntries(farmId: string): Promise<ChunkActionEntry[]> {
     const response = await this.graphql.request<{ chunkActionEntries: ChunkActionEntry[] }>(`
-      query($farmId: ID!) {
+      query FarmWorkspaceGetChunkActionEntries($farmId: ID!) {
         chunkActionEntries(farmId: $farmId) {
           id farmId chunkId chunkCode actionCode actionLabel entryDate
           itemId itemName quantity unit waterQuantity waterUnit durationMinutes
@@ -314,7 +314,7 @@ export class FarmWorkspaceService {
 
   async saveChunkActionEntry(input: SaveChunkActionEntryInput): Promise<ChunkActionEntry> {
     const response = await this.graphql.request<{ saveChunkActionEntry: ChunkActionEntry }>(`
-      mutation($input: ChunkActionEntryInput!) {
+      mutation FarmWorkspaceSaveChunkActionEntry($input: ChunkActionEntryInput!) {
         saveChunkActionEntry(input: $input) {
           id farmId chunkId chunkCode actionCode actionLabel entryDate
           itemId itemName quantity unit waterQuantity waterUnit durationMinutes
@@ -333,7 +333,7 @@ export class FarmWorkspaceService {
     totalQuantity: number,
   ): Promise<Fertilizer> {
     const response = await this.graphql.request<{ createFertilizer: Fertilizer }>(`
-      mutation($farmId: ID!, $name: String!, $defaultUnit: String, $totalQuantity: Float) {
+      mutation FarmWorkspaceAddFertilizer($farmId: ID!, $name: String!, $defaultUnit: String, $totalQuantity: Float) {
         createFertilizer(
           farmId: $farmId,
           name: $name,
@@ -349,7 +349,7 @@ export class FarmWorkspaceService {
 
   async addFertilizerStock(fertilizerId: string, addedQuantity: number): Promise<Fertilizer> {
     const response = await this.graphql.request<{ addFertilizerStock: Fertilizer }>(`
-      mutation($id: ID!, $addedQuantity: Float!) {
+      mutation FarmWorkspaceAddFertilizerStock($id: ID!, $addedQuantity: Float!) {
         addFertilizerStock(id: $id, addedQuantity: $addedQuantity) {
           id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active
         }
@@ -364,7 +364,7 @@ export class FarmWorkspaceService {
     isActive: boolean,
   ): Promise<boolean> {
     const response = await this.graphql.request<{ setFertilizerActive: boolean }>(`
-      mutation($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
+      mutation FarmWorkspaceSetFertilizerActive($farmId: ID!, $fertilizerId: ID!, $isActive: Boolean!) {
         setFertilizerActive(farmId: $farmId, fertilizerId: $fertilizerId, isActive: $isActive)
       }
     `, { farmId, fertilizerId, isActive });

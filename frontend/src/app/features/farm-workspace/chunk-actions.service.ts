@@ -8,7 +8,7 @@ export class ChunkActionsService {
 
   async getActive(): Promise<ChunkAction[]> {
     const result = await this.graphql.request<{ getChunkActions: ChunkAction[] }>(`
-      query {
+      query ChunkActionsGetActive {
         getChunkActions {
           id code label sortOrder isActive
         }

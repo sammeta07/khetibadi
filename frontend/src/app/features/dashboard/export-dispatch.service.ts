@@ -126,7 +126,7 @@ export class ExportDispatchService {
 
   async getHarvestBatches(farmId: string, onlyAvailable = false): Promise<HarvestBatch[]> {
     const result = await this.graphql.request<{ harvestBatches: HarvestBatch[] }>(`
-      query($farmId: ID!, $onlyAvailable: Boolean) {
+      query GetDispatchHarvestBatches($farmId: ID!, $onlyAvailable: Boolean) {
         harvestBatches(farmId: $farmId, onlyAvailable: $onlyAvailable) {
           id farm_id chunk_id plantation_id crop_name grade_name harvest_date
           total_boxes remaining_boxes total_weight_kg remaining_weight_kg
@@ -140,7 +140,7 @@ export class ExportDispatchService {
 
   async getGroupedAvailableStock(farmId: string): Promise<GroupedStockItem[]> {
     const result = await this.graphql.request<{ groupedAvailableStock: GroupedStockItem[] }>(`
-      query($farmId: ID!) {
+      query GetGroupedAvailableDispatchStock($farmId: ID!) {
         groupedAvailableStock(farmId: $farmId) {
           cropName gradeName totalRemainingBoxes totalRemainingWeightKg
           chunkBreakdown { chunkId chunkName remainingBoxes remainingWeightKg }
@@ -152,7 +152,7 @@ export class ExportDispatchService {
 
   async getExportDispatches(farmId: string): Promise<ExportDispatch[]> {
     const result = await this.graphql.request<{ exportDispatches: ExportDispatch[] }>(`
-      query($farmId: ID!) {
+      query GetExportDispatches($farmId: ID!) {
         exportDispatches(farmId: $farmId) {
           id farm_id buyer_id dispatch_date company_name location contact_person contact_mobile
           total_boxes total_weight_kg total_amount amount_received payment_status
@@ -169,7 +169,7 @@ export class ExportDispatchService {
 
   async getDispatchBuyers(farmId: string): Promise<DispatchBuyer[]> {
     const result = await this.graphql.request<{ dispatchBuyers: DispatchBuyer[] }>(`
-      query($farmId: ID!) {
+      query GetDispatchBuyers($farmId: ID!) {
         dispatchBuyers(farmId: $farmId) {
           id farm_id company_name location contact_person contact_mobile created_at updated_at
         }
@@ -180,7 +180,7 @@ export class ExportDispatchService {
 
   async createDispatchBuyer(input: CreateDispatchBuyerInput): Promise<DispatchBuyer> {
     const result = await this.graphql.request<{ createDispatchBuyer: DispatchBuyer }>(`
-      mutation($input: CreateDispatchBuyerInput!) {
+      mutation CreateDispatchBuyer($input: CreateDispatchBuyerInput!) {
         createDispatchBuyer(input: $input) {
           id farm_id company_name location contact_person contact_mobile created_at updated_at
         }
@@ -191,7 +191,7 @@ export class ExportDispatchService {
 
   async updateDispatchBuyer(id: string, input: UpdateDispatchBuyerInput): Promise<DispatchBuyer> {
     const result = await this.graphql.request<{ updateDispatchBuyer: DispatchBuyer }>(`
-      mutation($id: ID!, $input: UpdateDispatchBuyerInput!) {
+      mutation UpdateDispatchBuyer($id: ID!, $input: UpdateDispatchBuyerInput!) {
         updateDispatchBuyer(id: $id, input: $input) {
           id farm_id company_name location contact_person contact_mobile created_at updated_at
         }
@@ -202,7 +202,7 @@ export class ExportDispatchService {
 
   async deleteDispatchBuyer(id: string): Promise<void> {
     const result = await this.graphql.request<{ deleteDispatchBuyer: boolean }>(`
-      mutation($id: ID!) {
+      mutation DeleteDispatchBuyer($id: ID!) {
         deleteDispatchBuyer(id: $id)
       }
     `, { id });
@@ -213,7 +213,7 @@ export class ExportDispatchService {
 
   async createExportDispatch(input: CreateExportDispatchInput): Promise<ExportDispatch> {
     const result = await this.graphql.request<{ createExportDispatch: ExportDispatch }>(`
-      mutation($input: CreateExportDispatchInput!) {
+      mutation CreateExportDispatch($input: CreateExportDispatchInput!) {
         createExportDispatch(input: $input) {
           id farm_id buyer_id dispatch_date company_name location contact_person contact_mobile
           total_boxes total_weight_kg total_amount amount_received payment_status
@@ -234,7 +234,7 @@ export class ExportDispatchService {
     paymentStatus: DispatchPaymentStatus,
   ): Promise<ExportDispatch> {
     const result = await this.graphql.request<{ updateDispatchPayment: ExportDispatch }>(`
-      mutation($dispatchId: ID!, $amountReceived: Float!, $paymentStatus: String!) {
+      mutation UpdateDispatchPayment($dispatchId: ID!, $amountReceived: Float!, $paymentStatus: String!) {
         updateDispatchPayment(
           dispatchId: $dispatchId,
           amountReceived: $amountReceived,

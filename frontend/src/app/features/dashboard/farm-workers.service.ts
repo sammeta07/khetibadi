@@ -75,7 +75,7 @@ export class FarmWorkersService {
 
   async getFarmWorkers(farmId: string): Promise<FarmWorker[]> {
     const response = await this.graphql.request<{ farmWorkers: FarmWorker[] }>(`
-      query($farmId: ID!) {
+      query FarmWorkersGetFarmWorkers($farmId: ID!) {
         farmWorkers(farmId: $farmId) {
           id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
         }
@@ -86,7 +86,7 @@ export class FarmWorkersService {
 
   async getAttendance(farmId: string, date: string): Promise<WorkerAttendance[]> {
     const response = await this.graphql.request<{ workerAttendance: WorkerAttendance[] }>(`
-      query($farmId: ID!, $date: String!) {
+      query FarmWorkersGetAttendance($farmId: ID!, $date: String!) {
         workerAttendance(farmId: $farmId, date: $date) {
           id farmId workerId date status wageEarned appliedDailyRate note
         }
@@ -97,7 +97,7 @@ export class FarmWorkersService {
 
   async getAttendanceMonth(farmId: string, month: string): Promise<WorkerAttendanceRecord[]> {
     const response = await this.graphql.request<{ workerAttendanceMonth: WorkerAttendanceRecord[] }>(`
-      query($farmId: ID!, $month: String!) {
+      query FarmWorkersGetAttendanceMonth($farmId: ID!, $month: String!) {
         workerAttendanceMonth(farmId: $farmId, month: $month) {
           id workerId date status wageEarned appliedDailyRate
         }
@@ -112,7 +112,7 @@ export class FarmWorkersService {
     toDate: string,
   ): Promise<WorkerAttendanceRecord[]> {
     const response = await this.graphql.request<{ workerAttendanceRange: WorkerAttendanceRecord[] }>(`
-      query($farmId: ID!, $fromDate: String!, $toDate: String!) {
+      query FarmWorkersGetAttendanceRange($farmId: ID!, $fromDate: String!, $toDate: String!) {
         workerAttendanceRange(farmId: $farmId, fromDate: $fromDate, toDate: $toDate) {
           id workerId date status wageEarned appliedDailyRate
         }
@@ -123,7 +123,7 @@ export class FarmWorkersService {
 
   async getLedger(farmId: string, cycleFilter: WorkerCycleFilter): Promise<WorkerLedgerEntry[]> {
     const response = await this.graphql.request<{ workerLedger: WorkerLedgerEntry[] }>(`
-      query($farmId: ID!, $cycleFilter: WorkerCycleFilter!) {
+      query FarmWorkersGetLedger($farmId: ID!, $cycleFilter: WorkerCycleFilter!) {
         workerLedger(farmId: $farmId, cycleFilter: $cycleFilter) {
           workerId name mobile roleTag paymentCycle earned paid due
         }
@@ -134,7 +134,7 @@ export class FarmWorkersService {
 
   async hasRecordedActivity(farmId: string): Promise<boolean> {
     const response = await this.graphql.request<{ workerActivityExists: boolean }>(`
-      query($farmId: ID!) {
+      query FarmWorkersHasRecordedActivity($farmId: ID!) {
         workerActivityExists(farmId: $farmId)
       }
     `, { farmId });
@@ -143,7 +143,7 @@ export class FarmWorkersService {
 
   async upsertWorker(farmId: string, input: FarmWorkerInput): Promise<FarmWorker> {
     const response = await this.graphql.request<{ upsertFarmWorker: FarmWorker }>(`
-      mutation($farmId: ID!, $input: FarmWorkerInput!) {
+      mutation FarmWorkersUpsertWorker($farmId: ID!, $input: FarmWorkerInput!) {
         upsertFarmWorker(farmId: $farmId, input: $input) {
           id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
         }
@@ -154,7 +154,7 @@ export class FarmWorkersService {
 
   async setWorkerActive(farmId: string, workerId: string, isActive: boolean): Promise<FarmWorker> {
     const response = await this.graphql.request<{ toggleFarmWorkerActive: FarmWorker }>(`
-      mutation($farmId: ID!, $workerId: ID!, $isActive: Boolean!) {
+      mutation FarmWorkersSetWorkerActive($farmId: ID!, $workerId: ID!, $isActive: Boolean!) {
         toggleFarmWorkerActive(farmId: $farmId, workerId: $workerId, isActive: $isActive) {
           id farmId name mobile roleTag paymentCycle dailyWage isActive createdAt
         }
@@ -171,7 +171,7 @@ export class FarmWorkersService {
     dailyWage?: number,
   ): Promise<WorkerAttendance> {
     const response = await this.graphql.request<{ markWorkerAttendance: WorkerAttendance }>(`
-      mutation(
+      mutation FarmWorkersMarkAttendance(
         $farmId: ID!
         $workerId: ID!
         $date: String!
@@ -194,7 +194,7 @@ export class FarmWorkersService {
 
   async markAllPresent(farmId: string, date: string): Promise<WorkerAttendance[]> {
     const response = await this.graphql.request<{ markAllWorkersPresent: WorkerAttendance[] }>(`
-      mutation($farmId: ID!, $date: String!) {
+      mutation FarmWorkersMarkAllPresent($farmId: ID!, $date: String!) {
         markAllWorkersPresent(farmId: $farmId, date: $date) {
           id farmId workerId date status wageEarned appliedDailyRate note
         }
@@ -205,7 +205,7 @@ export class FarmWorkersService {
 
   async recordPayment(farmId: string, input: WorkerPaymentInput): Promise<void> {
     await this.graphql.request<{ recordWorkerPayment: { id: string } }>(`
-      mutation(
+      mutation FarmWorkersRecordPayment(
         $farmId: ID!
         $workerId: ID!
         $date: String!
