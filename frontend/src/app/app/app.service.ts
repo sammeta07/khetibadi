@@ -5,6 +5,15 @@ import { BiometricAuthService, isJwtExpired } from '../core/auth/biometric-auth.
 import { NotificationService } from '../core/notifications/notification.service';
 import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
 
+function safeReturnUrl(value: unknown): string | null {
+  return typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.startsWith('/login')
+    ? value
+    : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AppService {
   private readonly authState = inject(AuthStateService);
@@ -21,7 +30,7 @@ export class AppService {
     } catch (error) {
       console.warn('Could not check fingerprint availability.', error);
       if (this.biometricAuth.enabled()) {
-        await this.router.navigate(['/login'], { replaceUrl: true });
+        await this.navigateToLoginPreservingReturnUrl();
         return;
       }
     }
@@ -49,10 +58,8 @@ export class AppService {
         throw new Error('The saved session is no longer valid. Please sign in again.');
       }
       this.authState.markAuthenticatedSessionReady();
-      if (this.router.url.startsWith('/login') || this.router.url === '/') {
-        await this.router.navigate(['/farms', 'my-farms'], {
-          queryParams: this.router.parseUrl(this.router.url).queryParams,
-        });
+      if (this.router.url.startsWith('/login')) {
+        await this.router.navigateByUrl(this.getPostLoginUrl(), { replaceUrl: true });
       }
     } catch (error) {
       if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
@@ -62,17 +69,14 @@ export class AppService {
       this.authState.clear();
       this.biometricAuth.clearBiometricPending();
       console.warn('Could not verify the saved session; sign-in is required.', error);
-      if (!this.router.url.startsWith('/login')) {
-        await this.router.navigate(['/login']);
-      }
+      await this.navigateToLoginPreservingReturnUrl();
     }
   }
 
   private async unlockBiometricSession(): Promise<void> {
+    const postLoginUrl = this.getPostLoginUrl();
     this.biometricAuth.requireBiometricUnlock();
-    if (!this.router.url.startsWith('/login')) {
-      await this.router.navigate(['/login'], { replaceUrl: true });
-    }
+    await this.navigateToLoginPreservingReturnUrl();
 
     try {
       const session = await this.biometricAuth.unlockSession();
@@ -100,13 +104,41 @@ export class AppService {
         '';
       this.authState.setActiveFarmId(activeFarmId);
       this.authState.markAuthenticatedSessionReady();
-      await this.router.navigate(['/farms', 'managed'], { replaceUrl: true });
+      await this.router.navigateByUrl(postLoginUrl, { replaceUrl: true });
     } catch (error) {
       this.biometricAuth.clearBiometricPending();
       console.info('Fingerprint unlock was not completed; showing the sign-in form.', error);
-      if (!this.router.url.startsWith('/login')) {
-        await this.router.navigate(['/login'], { replaceUrl: true });
-      }
+      await this.navigateToLoginPreservingReturnUrl();
     }
+  }
+
+  private async navigateToLoginPreservingReturnUrl(): Promise<void> {
+    if (this.router.url.startsWith('/login')) {
+      return;
+    }
+    await this.router.navigate(['/login'], {
+      replaceUrl: true,
+      queryParams: { returnUrl: this.getPostLoginUrl() },
+    });
+  }
+
+  private getPostLoginUrl(): string {
+    const currentUrl = this.router.url || '/';
+    const currentTree = this.router.parseUrl(currentUrl);
+    const returnUrl = safeReturnUrl(currentTree.queryParams['returnUrl']);
+    if (returnUrl) {
+      return returnUrl;
+    }
+
+    const currentPath = currentUrl.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+    if (currentPath !== '/' && currentPath !== '/login') {
+      return currentUrl;
+    }
+
+    const queryParams = { ...currentTree.queryParams };
+    delete queryParams['returnUrl'];
+    return this.router.serializeUrl(
+      this.router.createUrlTree(['/farms', 'my-farms', 'owned'], { queryParams }),
+    );
   }
 }

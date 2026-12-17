@@ -25,12 +25,6 @@ interface FarmCardStatsMasterData {
   members: Array<{ role: string; is_active: boolean }>;
 }
 
-interface FarmCardStatsBatchResponse {
-  [key: `master${number}`]: FarmCardStatsMasterData;
-  [key: `workers${number}`]: Array<{ id: string }>;
-  [key: `stock${number}`]: Array<{ stockValue: number }>;
-}
-
 export interface FarmCardStatsData {
   chunksCount: number;
   activeSupervisorCount: number;
@@ -47,10 +41,50 @@ export interface FarmCardStatsData {
   actionUsageCounts: FarmActionUsageCount[];
 }
 
+export interface FarmDashboardSummary {
+  id: string;
+  name: string;
+  location: string | null;
+  role: 'OWNER' | 'SUPERVISOR';
+  acres: number | null;
+  chunksCount: number;
+  supervisorsCount: number;
+  workersCount: number;
+  godownStockValue: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FarmsDataService {
   private readonly authState = inject(AuthStateService);
   private readonly graphql = inject(GraphqlService);
+
+  async getOwnedFarms(
+    onRefresh?: (farms: FarmDashboardSummary[]) => void,
+  ): Promise<FarmDashboardSummary[]> {
+    const result = await this.graphql.request<{ getOwnedFarms: FarmDashboardSummary[] }>(`
+      query GetOwnedFarms {
+        getOwnedFarms {
+          id name location role acres
+          chunksCount supervisorsCount workersCount godownStockValue
+        }
+      }
+    `, {}, (fresh) => onRefresh?.(fresh.getOwnedFarms));
+    return result.getOwnedFarms;
+  }
+
+  async getSupervisedFarms(
+    onRefresh?: (farms: FarmDashboardSummary[]) => void,
+  ): Promise<FarmDashboardSummary[]> {
+    const result = await this.graphql.request<{ getSupervisedFarms: FarmDashboardSummary[] }>(`
+      query GetSupervisedFarms {
+        getSupervisedFarms {
+          id name location role acres
+          chunksCount supervisorsCount workersCount godownStockValue
+        }
+      }
+    `, {}, (fresh) => onRefresh?.(fresh.getSupervisedFarms));
+    return result.getSupervisedFarms;
+  }
 
   async refreshCurrentUser(): Promise<AppUser> {
     const userId = this.authState.user()?.id;
@@ -114,53 +148,6 @@ export class FarmsDataService {
       fresh.myReceivedInvitations.filter((invitation) => invitation.status === 'PENDING').length,
     ));
     return result.myReceivedInvitations.filter((invitation) => invitation.status === 'PENDING').length;
-  }
-
-  async getFarmCardStatsBatch(
-    farmIds: string[],
-    onRefresh?: (stats: Record<string, FarmCardStatsData>) => void,
-  ): Promise<Record<string, FarmCardStatsData>> {
-    const uniqueFarmIds = [...new Set(farmIds)];
-    if (!uniqueFarmIds.length) {
-      return {};
-    }
-
-    const variableDefinitions = uniqueFarmIds
-      .map((_, index) => `$farmId${index}: ID!`)
-      .join(', ');
-    const fields = uniqueFarmIds.map((_, index) => `
-      master${index}: getFarmMasterData(farmId: $farmId${index}) {
-        chunks { id chunk_code is_active isDisabled canDisable }
-        effectiveActions { id code label sortOrder isActive }
-        actionUsageCounts { code recordedEntryCount }
-        members { role is_active }
-      }
-      workers${index}: farmWorkers(farmId: $farmId${index}) { id }
-      stock${index}: godownStockSummary(farmId: $farmId${index}) { stockValue }
-    `).join('\n');
-    const query = `
-      query DashboardGetFarmCardStatsBatch(${variableDefinitions}) {
-        ${fields}
-      }
-    `;
-    const variables = Object.fromEntries(
-      uniqueFarmIds.map((farmId, index) => [`farmId${index}`, farmId]),
-    );
-    const mapStats = (response: FarmCardStatsBatchResponse): Record<string, FarmCardStatsData> =>
-      Object.fromEntries(uniqueFarmIds.map((farmId, index) => [
-        farmId,
-        this.toFarmCardStats(
-          response[`master${index}`],
-          response[`workers${index}`] ?? [],
-          response[`stock${index}`] ?? [],
-        ),
-      ]));
-    const result = await this.graphql.request<FarmCardStatsBatchResponse>(
-      query,
-      variables,
-      (fresh) => onRefresh?.(mapStats(fresh)),
-    );
-    return mapStats(result);
   }
 
   async getFarmCardStats(

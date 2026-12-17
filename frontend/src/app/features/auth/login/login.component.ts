@@ -16,6 +16,15 @@ import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 
 const invalidCredentialsMessage = 'Email/mobile or password is incorrect.';
 
+function safeReturnUrl(value: string | null): string | null {
+  return value !== null &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.startsWith('/login')
+    ? value
+    : null;
+}
+
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -38,6 +47,7 @@ export class LoginComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
   private readonly invitationEmail = this.route.snapshot.queryParamMap.get('email') ?? '';
   private readonly invitationToken = this.route.snapshot.queryParamMap.get('inviteToken');
   private readonly invitationId = this.route.snapshot.queryParamMap.get('invitationId');
@@ -283,15 +293,20 @@ export class LoginComponent implements OnInit {
       '';
     this.authState.setActiveFarmId(activeFarmId);
     this.authState.markAuthenticatedSessionReady();
-    await this.router.navigate(['/farms', 'managed'], {
-      queryParams: this.invitationToken
-        ? {
-            email: this.invitationEmail,
-            inviteToken: this.invitationToken,
-            invitationId: this.invitationId,
-          }
-        : undefined,
-    });
+    const returnUrl = safeReturnUrl(this.returnUrl);
+    if (returnUrl) {
+      await this.router.navigateByUrl(returnUrl, { replaceUrl: true });
+    } else {
+      await this.router.navigate(['/farms', 'managed'], {
+        queryParams: this.invitationToken
+          ? {
+              email: this.invitationEmail,
+              inviteToken: this.invitationToken,
+              invitationId: this.invitationId,
+            }
+          : undefined,
+      });
+    }
   }
 
 }

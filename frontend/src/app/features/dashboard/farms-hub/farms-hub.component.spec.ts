@@ -148,20 +148,13 @@ describe('FarmsHubComponent', () => {
     expect(fixture.componentInstance.statsFor(farm.id)?.chunks[0].isDisabled).toBe(false);
   });
 
-  it('refreshes farm card chunks and count after adding chunks', async () => {
+  it('refreshes the farm summary after adding chunks', async () => {
     const farm: Farm = { id: '1', farm_name: 'Managed Farm', location: null };
     const existingChunk = {
       id: '10',
       chunkCode: 'C1',
       is_active: true,
       isDisabled: false,
-      canDisable: true,
-    };
-    const addedChunk = {
-      id: '11',
-      chunkCode: 'C2',
-      is_active: true,
-      isDisabled: true,
       canDisable: true,
     };
     const plantationAction = {
@@ -180,23 +173,37 @@ describe('FarmsHubComponent', () => {
       effectiveActions: [plantationAction],
       actionUsageCounts: [],
     };
-    const refreshedStats = {
-      ...currentStats,
-      chunksCount: 2,
-      chunks: [existingChunk, addedChunk],
-      effectiveActions: [],
+    const user: AppUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      mobile: null,
+      email: null,
+      ownedFarms: [farm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
     };
+    const getOwnedFarms = vi.fn().mockResolvedValue([{
+      id: farm.id,
+      name: farm.farm_name,
+      location: farm.location,
+      role: 'OWNER' as const,
+      acres: null,
+      chunksCount: 2,
+      supervisorsCount: 1,
+      workersCount: 0,
+      godownStockValue: 0,
+    }]);
     const dashboardService = {
-      getFarmCardStats: vi.fn()
-        .mockResolvedValue(currentStats),
+      getOwnedFarms,
     };
     const farmWorkspaceService = {
       addChunks: vi.fn().mockResolvedValue(undefined),
     };
     const notifications = { success: vi.fn(), error: vi.fn() };
     const authState = {
-      user: () => null,
-      accessToken: '',
+      user: () => user,
+      accessToken: 'signed-token',
       setUser: vi.fn(),
       setPendingInvitationCount: vi.fn(),
     };
@@ -225,7 +232,6 @@ describe('FarmsHubComponent', () => {
     const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    dashboardService.getFarmCardStats.mockResolvedValue(refreshedStats);
     fixture.componentInstance.farmStats.set({ [farm.id]: currentStats });
     fixture.componentInstance.chunkActions.set([plantationAction]);
     fixture.componentInstance.setChunkCodesForFarm(farm.id, 'C2');
@@ -238,14 +244,14 @@ describe('FarmsHubComponent', () => {
     await fixture.componentInstance.addChunksToFarm(farm, event);
 
     expect(farmWorkspaceService.addChunks).toHaveBeenCalledWith(farm.id, ['C2'], ['PLANTATION']);
-    expect(fixture.componentInstance.statsFor(farm.id)?.chunks).toHaveLength(2);
-    expect(fixture.componentInstance.statsFor(farm.id)?.chunksCount).toBe(2);
+    expect(getOwnedFarms).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.ownedFarmCards()[0].chunksCount).toBe(2);
 
-    fixture.componentInstance.setChunkCodesForFarm(farm.id, 'c2');
+    fixture.componentInstance.setChunkCodesForFarm(farm.id, 'c1');
     await fixture.componentInstance.addChunksToFarm(farm, event);
 
     expect(farmWorkspaceService.addChunks).toHaveBeenCalledOnce();
-    expect(notifications.error).toHaveBeenCalledWith('Chunk C2 already added.');
+    expect(notifications.error).toHaveBeenCalledWith('Chunk C1 already added.');
   });
 
   it('shows sent invitations and supports cancelling a pending outgoing invitation', async () => {
@@ -394,8 +400,7 @@ describe('FarmsHubComponent', () => {
     expect(router.navigate).toHaveBeenLastCalledWith([
       '/farms',
       managedFarm.id,
-      'workspace',
-      'entry',
+      'chunks',
     ]);
 
     fixture.componentInstance['invitationsLoaded'] = true;
@@ -405,7 +410,7 @@ describe('FarmsHubComponent', () => {
     expect(fixture.componentInstance['invitationsLoaded']).toBe(false);
   });
 
-  it('loads farm card stats in one request per selected tab and caches them', async () => {
+  it('loads each farm list tab independently and caches its summary response', async () => {
     const ownedFarms: Farm[] = [
       { id: '1', farm_name: 'Owned One', location: null },
       { id: '2', farm_name: 'Owned Two', location: null },
@@ -421,18 +426,29 @@ describe('FarmsHubComponent', () => {
       workerFarms: [],
       farmMemberships: [],
     };
-    const stats = {
+    const ownedSummary = {
+      id: '1',
+      name: 'Owned One',
+      location: null,
+      role: 'OWNER' as const,
+      acres: null,
       chunksCount: 0,
-      activeSupervisorCount: 0,
+      supervisorsCount: 0,
       workersCount: 0,
       godownStockValue: 0,
-      chunks: [],
-      effectiveActions: [],
-      actionUsageCounts: [],
     };
-    const getFarmCardStatsBatch = vi.fn(async (farmIds: string[]) =>
-      Object.fromEntries(farmIds.map((farmId) => [farmId, stats])),
-    );
+    const supervisedSummary = {
+      ...ownedSummary,
+      id: '3',
+      name: 'Supervised',
+      role: 'SUPERVISOR' as const,
+    };
+    const getOwnedFarms = vi.fn().mockResolvedValue([ownedSummary]);
+    const getSupervisedFarms = vi.fn().mockResolvedValue([supervisedSummary]);
+    const getDashboardInvitations = vi.fn().mockResolvedValue({
+      receivedInvitations: [],
+      sentInvitations: [],
+    });
     const getActiveChunkActions = vi.fn().mockResolvedValue([]);
     const authState = {
       user: () => user,
@@ -447,8 +463,9 @@ describe('FarmsHubComponent', () => {
         {
           provide: FarmsDataService,
           useValue: {
-            getFarmCardStatsBatch,
-            getPendingInvitationCount: vi.fn().mockResolvedValue(0),
+            getOwnedFarms,
+            getSupervisedFarms,
+            getDashboardInvitations,
           },
         },
         { provide: FarmWorkspaceService, useValue: {} },
@@ -469,23 +486,24 @@ describe('FarmsHubComponent', () => {
 
     const component = TestBed.createComponent(FarmsHubComponent).componentInstance;
     await component.loadDashboard();
-    expect(getFarmCardStatsBatch).toHaveBeenCalledOnce();
-    expect(getFarmCardStatsBatch).toHaveBeenNthCalledWith(1, ['1', '2'], expect.any(Function));
+    expect(getOwnedFarms).toHaveBeenCalledOnce();
+    expect(getSupervisedFarms).not.toHaveBeenCalled();
+    expect(getDashboardInvitations).not.toHaveBeenCalled();
     expect(getActiveChunkActions).not.toHaveBeenCalled();
 
     component.selectFarmListTab('supervised');
-    await component.loadFarmStatsForTab('supervised');
-    expect(getFarmCardStatsBatch).toHaveBeenCalledTimes(2);
-    expect(getFarmCardStatsBatch).toHaveBeenNthCalledWith(2, ['3'], expect.any(Function));
+    await component.loadDashboard(false, 'supervised');
+    expect(getSupervisedFarms).toHaveBeenCalledOnce();
+    expect(component.farmCardsForSelectedTab[0].farm_name).toBe('Supervised');
 
     component.selectFarmListTab('owned');
-    await component.loadFarmStatsForTab('owned');
-    expect(getFarmCardStatsBatch).toHaveBeenCalledTimes(2);
+    await component.loadDashboard(false, 'owned');
+    expect(getOwnedFarms).toHaveBeenCalledOnce();
     await component.ensureChunkActionsLoaded();
     expect(getActiveChunkActions).toHaveBeenCalledOnce();
   });
 
-  it('does not apply farm stats or show errors after the dashboard session ends', async () => {
+  it('does not apply farm summaries or show errors after the dashboard session ends', async () => {
     const farm: Farm = {
       id: '1',
       farm_name: 'Owned Farm',
@@ -504,13 +522,23 @@ describe('FarmsHubComponent', () => {
     };
     let currentUser: AppUser | null = user;
     let currentToken = 'signed-token';
-    let resolveStats!: (value: Record<string, never>) => void;
-    const statsResponse = new Promise<Record<string, never>>((resolve) => {
-      resolveStats = resolve;
+    type FarmSummary = {
+      id: string;
+      name: string;
+      location: string | null;
+      role: 'OWNER';
+      acres: number | null;
+      chunksCount: number;
+      supervisorsCount: number;
+      workersCount: number;
+      godownStockValue: number;
+    };
+    let resolveOwnedFarms!: (value: FarmSummary[]) => void;
+    const ownedFarmsResponse = new Promise<FarmSummary[]>((resolve) => {
+      resolveOwnedFarms = resolve;
     });
     const dashboardService = {
-      getFarmCardStatsBatch: vi.fn(() => statsResponse),
-      getPendingInvitationCount: vi.fn().mockResolvedValue(0),
+      getOwnedFarms: vi.fn(() => ownedFarmsResponse),
     };
     const notifications = { success: vi.fn(), error: vi.fn() };
     const authState = {
@@ -546,15 +574,15 @@ describe('FarmsHubComponent', () => {
 
     const fixture = TestBed.createComponent(FarmsHubComponent);
     const loadPromise = fixture.componentInstance.loadDashboard();
-    await vi.waitFor(() => expect(dashboardService.getFarmCardStatsBatch).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(dashboardService.getOwnedFarms).toHaveBeenCalledOnce());
 
     currentUser = null;
     currentToken = '';
-    resolveStats({});
+    resolveOwnedFarms([]);
     await loadPromise;
 
     expect(authState.setUser).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.farmStats()).toEqual({});
+    expect(fixture.componentInstance.ownedFarmCards()).toEqual([]);
     expect(fixture.componentInstance['loading']()).toBe(false);
     expect(notifications.error).not.toHaveBeenCalled();
   });

@@ -429,6 +429,12 @@
   font-size: 0.78rem;
 }
 
+.farm-open-action {
+  min-height: 38px;
+  justify-content: center;
+  gap: 6px;
+}
+
 .farm-add-chunks-form {
   grid-column: 1 / -1;
   display: grid;

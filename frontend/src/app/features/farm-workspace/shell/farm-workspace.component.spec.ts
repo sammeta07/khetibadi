@@ -5,6 +5,7 @@ import { FarmWorkspaceService } from './farm-workspace.service';
 import { GodownService } from '../godown/godown.service';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { ChunkActionsService } from '../chunk-actions.service';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 
@@ -45,6 +46,7 @@ describe('FarmWorkspaceComponent', () => {
         { provide: NotificationService, useValue: {} },
         { provide: FarmWorkspaceService, useValue: workspaceService },
         { provide: GodownService, useValue: godownService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn() } },
       ],
     }).compileComponents();
 
@@ -70,6 +72,7 @@ describe('FarmWorkspaceComponent', () => {
         { provide: NotificationService, useValue: {} },
         { provide: FarmWorkspaceService, useValue: {} },
         { provide: GodownService, useValue: {} },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn() } },
       ],
     }).compileComponents();
 

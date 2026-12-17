@@ -41,9 +41,71 @@
   padding: 0.1rem 0;
 }
 
+.workspace-compact-heading {
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.workspace-back-button {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #d5e2d8;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #173a2a;
+  font-size: 1.25rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
 .workspace-farm-info {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.workspace-farm-summary-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workspace-compact-heading .workspace-farm-switcher {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.workspace-compact-heading .workspace-farm-select {
+  min-height: 34px;
+  padding-block: 2px;
+  font-size: 1rem;
+}
+
+.workspace-role-badge {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: #e8f3e8;
+  color: #1b5e20;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.workspace-role-badge.role-supervisor {
+  background: #e1f2f5;
+  color: #176477;
+}
+
+.workspace-role-badge.role-worker {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.farm-workspace-nav .bottom-nav-item {
+  font-size: clamp(7px, 2.4vw, 9px);
 }
 
 .workspace-panel h2,
@@ -278,9 +340,35 @@
 }
 
 .workspace-tabs .segmented-tab {
+  box-sizing: border-box;
+  min-height: 36px;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e2d6;
+  border-radius: 9999px;
   padding-right: 6px;
   padding-left: 6px;
+  background: #fff;
+  color: #1b5e20;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.workspace-tabs .segmented-tab.active {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #1b5e20;
+  font-weight: 600;
+}
+
+.workspace-tabs .segmented-tab:focus-visible {
+  outline: 2px solid #1b5e20;
+  outline-offset: 2px;
 }
 
 .workspace-panel {
@@ -644,6 +732,10 @@
   line-height: 1.4;
 }
 
+.plantation-material-status {
+  min-height: 1.05rem;
+}
+
 .error-message {
   background: #fce8e7;
   color: #a52d2d;
@@ -888,13 +980,6 @@
   background: #eef2f6;
 }
 
-.chunk-card-content {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .plantation-mini-card {
   box-sizing: border-box;
   flex: 0 0 auto;
@@ -920,13 +1005,34 @@
 }
 
 .plantation-mini-heading strong {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   color: #163d29;
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+.plantation-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.crop-summary-separator {
+  flex: 0 0 auto;
+  color: #718176;
+}
+
+.crop-badge {
+  flex: 0 0 auto;
+  color: #365040;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .plantation-mini-actions {
@@ -1297,68 +1403,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.plantation-details-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid #dce6df;
-  border-radius: 10px;
-  padding: 9px 10px;
-  background: #f8fbf9;
-}
-
-.plantation-details-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-
-  h3 {
-    margin: 0;
-    color: #234b32;
-    font-size: 13px;
-  }
-
-  span {
-    color: #68766b;
-    font-size: 10px;
-  }
-
-  > strong {
-    flex: 0 0 auto;
-    border-radius: 999px;
-    background: #e6f4e8;
-    padding: 4px 7px;
-    color: #1b5e20;
-    font-size: 10px;
-    white-space: nowrap;
-  }
-}
-
-.plantation-details-metrics {
-  display: grid;
-  gap: 6px;
-
-  > div {
-    display: grid;
-    gap: 2px;
-    border-radius: 7px;
-    background: #ffffff;
-    padding: 6px 8px;
-  }
-
-  span {
-    color: #68766b;
-    font-size: 10px;
-    font-weight: 650;
-  }
-
-  strong {
-    color: #31523a;
-    font-size: 11px;
-    overflow-wrap: anywhere;
-  }
-}
-
 .plantation-details-empty {
   margin: 12px 0 4px;
   color: #68766b;
@@ -1378,81 +1422,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.chunk-action-record-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid #dce6df;
-  border-radius: 10px;
-  padding: 9px 10px;
-  background: #f8fbf9;
-}
-
-.chunk-action-record-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
-
-  strong {
-    color: #234b32;
-    font-size: 12px;
-  }
-
-  span {
-    color: #55725f;
-    font-size: 10px;
-    font-weight: 700;
-  }
-}
-
-.chunk-action-record-fields {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-
-  > div {
-    display: grid;
-    grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1.3fr);
-    gap: 8px;
-    border-radius: 7px;
-    background: #ffffff;
-    padding: 6px 8px;
-  }
-
-  dt {
-    color: #68766b;
-    font-size: 10px;
-    font-weight: 650;
-  }
-
-  dd {
-    margin: 0;
-    color: #31523a;
-    font-size: 11px;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-}
-
-.chunk-action-record-notes {
-  display: grid;
-  gap: 3px;
-  margin: 0;
-  border-left: 3px solid #9ab99e;
-  border-radius: 4px;
-  background: #ffffff;
-  padding: 6px 8px;
-  color: #46594a;
-  font-size: 11px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-
-  strong {
-    color: #68766b;
-    font-size: 10px;
-  }
-}
 
 .plantation-form {
   display: flex;

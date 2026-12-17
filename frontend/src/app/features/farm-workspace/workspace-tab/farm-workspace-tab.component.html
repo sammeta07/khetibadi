@@ -38,14 +38,23 @@
             <article class="summary-card"><span>Expected Yield</span><strong>{{ expectedYieldSummary() }}</strong></article>
             <article class="summary-card"><span>Supervisors</span><strong>{{ activeSupervisorCount() }}</strong></article>
           </div>
+          <div class="chunk-actions-trigger-row">
+            <button
+              class="workspace-button secondary-button chunk-actions-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="chunkActionSettingsOpen()"
+              (click)="toggleChunkActionSettings()"
+            >+ Actions</button>
+          </div>
         } @else if (role() === 'SUPERVISOR') {
-          <form class="quick-add-form" (submit)="addChunks($event)">
+          <form class="quick-add-form chunks-add-form" (submit)="addChunks($event)">
             <input
               type="text"
               appNormalizeText
               [value]="chunkCodes()"
               (input)="chunkCodes.set(inputValue($event))"
-              placeholder="Add chunks: C1, C2, C3..."
+              placeholder="C1, C2, C3..."
               aria-label="Add chunks"
             />
             <button
@@ -55,6 +64,13 @@
             >
               {{ busy() ? 'Adding…' : '+ Add Chunks' }}
             </button>
+            <button
+              class="workspace-button secondary-button chunk-actions-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="chunkActionSettingsOpen()"
+              (click)="toggleChunkActionSettings()"
+            >+ Actions</button>
           </form>
         }
 
@@ -62,83 +78,93 @@
           <div class="chunk-grid">
             @for (chunk of chunks(); track chunk.id) {
               @let chunkPlantations = plantationsFor(chunk.id);
-              <article class="chunk-card" [class.chunk-disabled]="chunk.isDisabled">
-                <div class="chunk-card-heading">
-                  <div class="chunk-title-left">
-                    <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                    @if (chunk.area_size !== null) {
-                      <span class="chunk-pill">Area: {{ formatArea(chunk.area_size) }} Acres</span>
-                    }
-                  </div>
-                  <div class="chunk-card-actions">
-                    <button
-                      class="plantation-add-icon"
-                      type="button"
-                      [disabled]="chunk.isDisabled"
-                      [attr.aria-label]="'Add plantation to ' + chunk.plot_code"
-                      [title]="'Add plantation to ' + chunk.plot_code"
-                      (click)="openPlantationForm(chunk.id)"
-                    ><span aria-hidden="true">+</span></button>
-                    <label class="chunk-enable-toggle" [attr.title]="chunk.isDisabled ? 'Enable chunk' : 'Disable chunk'">
-                      <input
-                        type="checkbox"
-                        [attr.aria-label]="'Enable ' + chunk.plot_code"
-                        [checked]="!chunk.isDisabled"
-                        [disabled]="chunkStatusChangingIds().has(chunk.id)"
-                        (change)="toggleChunkFromCheckbox(chunk, $event)"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <div class="chunk-summary-row">
-                  <span>Total Input Cost: <strong>{{ formatMoney(inputCostForChunk(chunk.id)) }}</strong></span>
-                </div>
-
-                <div class="chunk-card-content">
-                  @if (chunkPlantations.length) {
-                    @for (plantation of chunkPlantations; track plantation.id) {
-                      <article class="plantation-mini-card">
-                        <div class="plantation-mini-heading">
-                          <div class="plantation-title-wrap">
-                            <strong>{{ plantationLabel(plantation) | smartTitleCase }}</strong>
-                            <span class="crop-badge">{{ plantation.plant_count }} plants</span>
-                          </div>
-                          <div class="plantation-mini-actions">
+              <fieldset class="entry-chunk-field" [class.chunk-disabled]="chunk.isDisabled">
+                <legend class="entry-chunk-legend">
+                  <span>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</span>
+                  <label
+                    class="chunk-enable-toggle"
+                    [attr.title]="chunk.isDisabled ? 'Enable chunk' : 'Disable chunk'"
+                  >
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="(chunk.isDisabled ? 'Enable ' : 'Disable ') + chunk.plot_code"
+                      [checked]="!chunk.isDisabled"
+                      [disabled]="chunkStatusChangingIds().has(chunk.id)"
+                      (change)="toggleChunkFromCheckbox(chunk, $event)"
+                    />
+                  </label>
+                </legend>
+                <div class="entry-chunk-operations" aria-label="Chunk operations">
+                  @for (action of chunk.actions ?? []; track action.id) {
+                    @if (action.code === 'PLANTATION') {
+                      <div
+                        class="chunk-action-row"
+                        [class.has-records]="chunkPlantations.length > 0"
+                        role="group"
+                        [attr.aria-label]="'Plantation actions for ' + chunk.plot_code"
+                      >
+                        <button
+                          class="workspace-button secondary-button chunk-action-main"
+                          type="button"
+                          [disabled]="busy() || chunk.isDisabled"
+                          (click)="openPlantationForm(chunk.id)"
+                        >Plantation</button>
+                        @if (chunkPlantations.length) {
+                          <div class="chunk-action-icons">
                             <button
-                              class="plantation-icon-button"
+                              class="chunk-action-view-icon"
                               type="button"
-                              [disabled]="chunk.isDisabled"
-                              [attr.aria-label]="'Edit ' + plantationLabel(plantation)"
-                              title="Edit plantation"
-                              (click)="openPlantationForm(chunk.id, plantation)"
-                            >✎</button>
-                            <button
-                              class="plantation-icon-button delete"
-                              type="button"
-                              [disabled]="chunk.isDisabled"
-                              [attr.aria-label]="'Delete ' + plantationLabel(plantation)"
-                              title="Delete plantation"
-                              (click)="requestPlantationDelete(plantation)"
-                            >×</button>
+                              [attr.aria-label]="'View plantations in ' + chunk.plot_code"
+                              title="View plantation details"
+                              (click)="openPlantationDetails(chunk)"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                              </svg>
+                            </button>
                           </div>
-                        </div>
-                        <div class="plantation-metrics-row">
-                          <span class="plantation-metrics">
-                            Expected {{ plantation.expected_yield_type | smartTitleCase }}:
-                            {{ plantation.expected_yield_qty | number:'1.0-2' }} {{ plantation.expected_yield_unit }}
-                          </span>
-                          @if (plantation.planted_date) {
-                            <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
-                          }
-                        </div>
-                      </article>
+                        }
+                      </div>
+                    } @else {
+                      @let actionEntries = chunkActionEntriesFor(chunk.id, action.code);
+                      <div
+                        class="chunk-action-row"
+                        [class.has-records]="actionEntries.length > 0"
+                        role="group"
+                        [attr.aria-label]="action.label + ' actions for ' + chunk.plot_code"
+                      >
+                        <button
+                          class="workspace-button secondary-button chunk-action-main"
+                          type="button"
+                          [disabled]="busy() || chunk.isDisabled"
+                          [title]="'Record ' + action.label"
+                          (click)="handleChunkAction(chunk, action)"
+                        >{{ action.label }}</button>
+                        @if (actionEntries.length) {
+                          <div class="chunk-action-icons">
+                            <button
+                              class="chunk-action-view-icon"
+                              type="button"
+                              [attr.aria-label]="'View ' + action.label + ' records for ' + chunk.plot_code"
+                              [title]="'View ' + action.label + ' records'"
+                              (click)="openChunkActionDetails(chunk, action)"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                              </svg>
+                            </button>
+                          </div>
+                        }
+                      </div>
                     }
-                  } @else {
-                    <p class="chunk-empty">No crops planted yet — tap + Plantation above</p>
+                  } @empty {
+                    <p class="chunk-empty">No active chunk actions configured.</p>
                   }
                 </div>
-              </article>
+
+              </fieldset>
             }
           </div>
         } @else {
@@ -279,6 +305,69 @@
   }
 }
 
+@if (chunkActionSettingsOpen()) {
+  <div class="plantation-backdrop chunk-action-settings-backdrop" (click)="closeChunkActionSettings()">
+    <section
+      class="plantation-dialog chunk-action-settings-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chunk-action-settings-title"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="closeChunkActionSettings()"
+    >
+      <div class="panel-heading">
+        <h2 id="chunk-action-settings-title">Chunk Actions</h2>
+        <span class="chunk-action-settings-status">{{ selectedFarmActionCodes().length }} selected</span>
+        <button
+          class="workspace-button secondary-button plantation-close"
+          type="button"
+          aria-label="Close"
+          title="Close"
+          (click)="closeChunkActionSettings()"
+        >×</button>
+      </div>
+      <div class="chunk-action-settings-content">
+        @if (chunkActionSettingsLoading()) {
+          <p class="chunk-action-settings-message" role="status">Loading available actions…</p>
+        } @else if (farmChunkActions().length) {
+          <label class="chunk-action-settings-option chunk-action-settings-select-all">
+            <input
+              type="checkbox"
+              [disabled]="syncingFarmActions() || allFarmChunkActionsLocked()"
+              [checked]="allFarmChunkActionsSelected()"
+              [indeterminate]="someFarmChunkActionsSelected()"
+              (change)="setAllFarmChunkActionsSelected($event)"
+            />
+            <span>Select all actions</span>
+          </label>
+          @for (action of farmChunkActions(); track action.id) {
+            <label
+              class="chunk-action-settings-option"
+              [class.is-locked]="isFarmChunkActionLocked(action.code)"
+              [for]="'workspace-action-' + action.code"
+            >
+              <input
+                type="checkbox"
+                [id]="'workspace-action-' + action.code"
+                [checked]="selectedFarmActionCodes().includes(action.code)"
+                [disabled]="syncingFarmActions() || isFarmChunkActionLocked(action.code)"
+                [attr.aria-label]="action.label + (isFarmChunkActionLocked(action.code) ? ', locked because entries exist' : '')"
+                (change)="setFarmChunkAction(action.code, $event)"
+              />
+              <span>{{ action.label }}</span>
+              @if (isFarmChunkActionLocked(action.code)) {
+                <span class="chunk-action-lock-note">In use</span>
+              }
+            </label>
+          }
+        } @else {
+          <p class="chunk-action-settings-message">No active chunk actions are available.</p>
+        }
+      </div>
+    </section>
+  </div>
+}
+
 @if (plantationChunkId()) {
   <div class="plantation-backdrop" (click)="closePlantationForm()">
     <section
@@ -302,13 +391,17 @@
         <div class="plantation-fields">
           @if (!editingPlantation()) {
             <section class="plantation-group-card">
-              @if (plantationMaterialsLoading()) {
-                <p class="plantation-material-note">Loading available planting stock…</p>
-              } @else if (plantationMaterialsError()) {
-                <p class="plantation-material-note" role="alert">{{ plantationMaterialsError() }}</p>
-              } @else if (!plantationMaterials().length) {
-                <p class="plantation-material-note">No planting stock available. Add seeds or saplings as a Plantation item and record their stock in Godown before planting.</p>
-              }
+              <div class="plantation-material-status" aria-live="polite">
+                @if (plantationMaterialsLoading()) {
+                  <p class="plantation-material-note">Loading available planting stock…</p>
+                } @else if (plantationMaterialsError()) {
+                  <p class="plantation-material-note" role="alert">{{ plantationMaterialsError() }}</p>
+                } @else if (!plantationMaterials().length) {
+                  <p class="plantation-material-note">No planting stock available. Add seeds or saplings as a Plantation item and record their stock in Godown before planting.</p>
+                } @else {
+                  <span aria-hidden="true"></span>
+                }
+              </div>
               <div class="plantation-dropdown-field">
                 <span class="plantation-dropdown-label">Plant / Seed from Godown *</span>
                 <div
@@ -567,24 +660,40 @@
       @if (chunkPlantations.length) {
         <div class="plantation-details-list">
           @for (plantation of chunkPlantations; track plantation.id) {
-            <article class="plantation-details-card">
-              <div class="plantation-details-heading">
-                <div>
-                  <h3>{{ plantationLabel(plantation) | smartTitleCase }}</h3>
-                  @if (plantation.plant_category) {
-                    <span>{{ plantation.plant_category | smartTitleCase }}</span>
-                  }
+            <article class="plantation-mini-card">
+              <div class="plantation-mini-heading">
+                <div class="plantation-title-wrap">
+                  <strong>{{ plantationLabel(plantation) | smartTitleCase }}</strong>
+                  <span class="crop-summary-separator" aria-hidden="true">·</span>
+                  <span class="crop-badge">{{ plantation.plant_count | number:'1.0-0' }} plants</span>
                 </div>
-                <strong>{{ plantation.plant_count | number:'1.0-0' }} plants</strong>
+                <div class="plantation-mini-actions">
+                  <button
+                    class="plantation-icon-button"
+                    type="button"
+                    [disabled]="chunk.isDisabled || busy()"
+                    [attr.aria-label]="'Edit ' + plantationLabel(plantation)"
+                    title="Edit plantation"
+                    (click)="openPlantationForm(chunk.id, plantation)"
+                  >✎</button>
+                  <button
+                    class="plantation-icon-button delete"
+                    type="button"
+                    [disabled]="chunk.isDisabled || busy()"
+                    [attr.aria-label]="'Delete ' + plantationLabel(plantation)"
+                    title="Delete plantation"
+                    (click)="requestPlantationDelete(plantation)"
+                  >×</button>
+                </div>
               </div>
-              <div class="plantation-details-metrics">
-                <div>
-                  <span>Expected output</span>
-                  <strong>
-                    {{ plantation.expected_yield_type | smartTitleCase }} ·
-                    {{ plantation.expected_yield_qty | number:'1.0-2' }} {{ plantation.expected_yield_unit }}
-                  </strong>
-                </div>
+              <div class="plantation-metrics-row">
+                <span class="plantation-metrics">
+                  Expected {{ plantation.expected_yield_type | smartTitleCase }}:
+                  {{ plantation.expected_yield_qty | number:'1.0-2' }} {{ plantation.expected_yield_unit }}
+                </span>
+                @if (plantation.planted_date) {
+                  <span class="plantation-date">{{ formatPlantedDate(plantation.planted_date) }}</span>
+                }
               </div>
             </article>
           }
@@ -621,60 +730,36 @@
       @if (actionEntries.length) {
         <div class="chunk-action-details-list">
           @for (entry of actionEntries; track entry.id) {
-            <article class="chunk-action-record-card">
-              <div class="chunk-action-record-heading">
-                <strong>{{ entry.entryDate | date:'mediumDate' }}</strong>
-                @if (entry.materialCost > 0) {
-                  <span>Material cost · {{ formatMoney(entry.materialCost) }}</span>
-                }
+            <article class="plantation-mini-card">
+              <div class="plantation-mini-heading">
+                <div class="plantation-title-wrap">
+                  <strong>{{ chunkActionEntryTitle(entry) | smartTitleCase }}</strong>
+                  <span class="crop-summary-separator" aria-hidden="true">·</span>
+                  <span class="crop-badge">{{ chunkActionEntryMetric(entry) }}</span>
+                </div>
+                <div class="plantation-mini-actions">
+                  <button
+                    class="plantation-icon-button"
+                    type="button"
+                    [disabled]="busy() || role() === 'WORKER' || actionDetails.chunk.isDisabled"
+                    [attr.aria-label]="'Edit ' + actionDetails.action.label + ' entry'"
+                    title="Edit entry"
+                    (click)="openChunkActionEntryForEdit(actionDetails.chunk, actionDetails.action, entry)"
+                  >✎</button>
+                  <button
+                    class="plantation-icon-button delete"
+                    type="button"
+                    [disabled]="busy() || role() === 'WORKER'"
+                    [attr.aria-label]="'Delete ' + actionDetails.action.label + ' entry'"
+                    title="Delete entry"
+                    (click)="requestChunkActionEntryDelete(entry)"
+                  >×</button>
+                </div>
               </div>
-              <dl class="chunk-action-record-fields">
-                @if (entry.cropName) {
-                  <div><dt>Crop</dt><dd>{{ entry.cropName | smartTitleCase }}</dd></div>
-                }
-                @if (entry.itemName) {
-                  <div><dt>Godown material</dt><dd>{{ entry.itemName | smartTitleCase }}</dd></div>
-                }
-                @if (entry.quantity !== null) {
-                  <div>
-                    <dt>{{ entry.actionCode === 'HARVESTING' ? 'Actual harvested quantity' : 'Quantity used' }}</dt>
-                    <dd>{{ entry.quantity | number:'1.0-2' }} {{ entry.unit }}</dd>
-                  </div>
-                }
-                @if (entry.waterQuantity !== null) {
-                  <div>
-                    <dt>Water applied</dt>
-                    <dd>{{ entry.waterQuantity | number:'1.0-2' }} {{ entry.waterUnit }}</dd>
-                  </div>
-                }
-                @if (entry.durationMinutes !== null) {
-                  <div>
-                    <dt>Duration</dt>
-                    <dd>{{ entry.durationMinutes | number:'1.0-0' }} minutes</dd>
-                  </div>
-                }
-                @if (entry.gradeName) {
-                  <div><dt>Grade</dt><dd>{{ entry.gradeName }}</dd></div>
-                }
-                @if (entry.totalBoxes !== null) {
-                  <div>
-                    <dt>Total boxes</dt>
-                    <dd>{{ entry.totalBoxes | number:'1.0-0' }}</dd>
-                  </div>
-                }
-                @if (entry.weightKg !== null) {
-                  <div>
-                    <dt>Harvest weight</dt>
-                    <dd>{{ entry.weightKg | number:'1.0-2' }} kg</dd>
-                  </div>
-                }
-              </dl>
-              @if (entry.notes) {
-                <p class="chunk-action-record-notes">
-                  <strong>Notes</strong>
-                  <span>{{ entry.notes }}</span>
-                </p>
-              }
+              <div class="plantation-metrics-row">
+                <span class="plantation-metrics">{{ chunkActionEntrySubtitle(entry) }}</span>
+                <span class="plantation-date">{{ formatPlantedDate(entry.entryDate) }}</span>
+              </div>
             </article>
           }
         </div>
@@ -696,7 +781,7 @@
     >
       <div class="panel-heading">
         <h2 id="chunk-action-title">
-          {{ actionContext.action.label }} — {{ actionContext.chunk.plot_code | smartTitleCase:'uppercase' }}
+          {{ editingChunkActionEntry() ? 'Edit ' : '' }}{{ actionContext.action.label }} — {{ actionContext.chunk.plot_code | smartTitleCase:'uppercase' }}
         </h2>
         <button
           class="workspace-button secondary-button chunk-action-close"
@@ -712,6 +797,11 @@
           @if (errorMessage()) {
             <div class="workspace-message error-message" role="alert">{{ errorMessage() }}</div>
           }
+
+          <label>
+            Activity date
+            <input formControlName="entryDate" type="date" required />
+          </label>
 
           @if (actionUsesInventory()) {
             <section class="chunk-action-group">
@@ -813,7 +903,7 @@
                   @if (chunkActionQuantityExceedsStock()) {
                     <p class="workspace-message error-message" role="alert">
                       Cannot exceed available stock
-                      ({{ selectedChunkActionMaterial()?.availableQuantity | number:'1.0-2' }}
+                      ({{ availableChunkActionMaterialQuantity() | number:'1.0-2' }}
                       {{ selectedChunkActionMaterial()?.unit }})
                     </p>
                   }
@@ -837,6 +927,7 @@
                     [attr.aria-expanded]="activeWorkspaceDropdown() === 'harvestChunk'"
                     aria-haspopup="true"
                     aria-label="Select chunk to harvest from"
+                    [disabled]="editingChunkActionEntry() !== null"
                     (click)="toggleWorkspaceDropdown('harvestChunk', $event)"
                   >
                     <span>{{ actionContext.chunk.plot_code | smartTitleCase:'uppercase' }}</span>
@@ -1034,6 +1125,10 @@
             </section>
           }
 
+          <label>
+            Notes (optional)
+            <textarea formControlName="notes" maxlength="2000" placeholder="Add notes"></textarea>
+          </label>
         </div>
         <div class="dialog-actions">
           <button class="workspace-button secondary-button" type="button" (click)="closeChunkActionForm()">
@@ -1042,9 +1137,9 @@
           <button
             class="workspace-button primary-button"
             type="submit"
-            [disabled]="busy() || chunkActionMaterialsLoading() || (actionRequiresInventory() && (!hasAvailableChunkActionMaterials() || chunkActionForm.controls.itemId.invalid || requiredChunkActionQuantityInvalid())) || requiredHarvestDetailsInvalid()"
+            [disabled]="busy() || chunkActionMaterialsLoading() || chunkActionForm.controls.entryDate.invalid || chunkActionForm.controls.notes.invalid || (actionRequiresInventory() && (!hasAvailableChunkActionMaterials() || chunkActionForm.controls.itemId.invalid || requiredChunkActionQuantityInvalid())) || requiredHarvestDetailsInvalid()"
           >
-            {{ busy() ? 'Saving…' : 'Record ' + actionContext.action.label }}
+            {{ busy() ? 'Saving…' : (editingChunkActionEntry() ? 'Save Changes' : 'Record ' + actionContext.action.label) }}
           </button>
         </div>
       </form>
@@ -1060,5 +1155,16 @@
     confirmLabel="Delete"
     (confirmed)="confirmPlantationDelete(plantation)"
     (cancelled)="cancelPlantationDelete()"
+  />
+}
+
+@if (chunkActionEntryToDelete(); as entry) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete action entry?"
+    [message]="'Delete this ' + entry.actionLabel + ' entry for ' + entry.chunkCode + '?'"
+    confirmLabel="Delete"
+    (confirmed)="confirmChunkActionEntryDelete(entry)"
+    (cancelled)="cancelChunkActionEntryDelete()"
   />
 }

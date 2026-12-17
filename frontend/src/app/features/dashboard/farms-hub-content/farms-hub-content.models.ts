@@ -1,1 +1,1 @@
-export type FarmsHubTab = 'owned' | 'invitations';
+export type FarmsHubTab = 'owned' | 'supervised' | 'invitations';

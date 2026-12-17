@@ -4,7 +4,12 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { ChunkAction, ChunkActionCode, Plot } from '../../../shared/models/chunk.models';
+import {
+  ChunkAction,
+  ChunkActionCode,
+  FarmActionUsageCount,
+  Plot,
+} from '../../../shared/models/chunk.models';
 import { Fertilizer } from '../../../shared/models/fertilizer.models';
 import { formatDateForDisplay, getTodayDate } from '../../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
@@ -13,6 +18,7 @@ import {
   GodownItem,
   GodownService,
 } from '../godown/godown.service';
+import { ChunkActionsService } from '../chunk-actions.service';
 import type { ExpectedYieldType, WorkspaceRole } from './farm-workspace.models';
 import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
 import type {
@@ -23,7 +29,7 @@ import type {
   SaveChunkActionEntryInput,
 } from './farm-workspace.service';
 
-const WORKSPACE_SECTIONS = new Set(['entry', 'stock-in', 'exports']);
+const FARM_SECTIONS = new Set(['chunks', 'godown', 'workers', 'reports', 'insights']);
 const ACTIONS_WITH_INVENTORY = new Set<ChunkActionCode>([
   'SETUP',
   'IRRIGATION',
@@ -75,6 +81,7 @@ export class FarmWorkspaceComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly workspaceService = inject(FarmWorkspaceService);
   private readonly godownService = inject(GodownService);
+  private readonly chunkActionsService = inject(ChunkActionsService);
 
   public readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
   public readonly switchableFarms = this.authState.farms;
@@ -83,6 +90,12 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
   public readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
   public readonly members = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['members']>([]);
+  public readonly farmChunkActions = signal<ChunkAction[]>([]);
+  public readonly farmActionUsageCounts = signal<FarmActionUsageCount[]>([]);
+  public readonly selectedFarmActionCodes = signal<ChunkActionCode[]>([]);
+  public readonly chunkActionSettingsOpen = signal(false);
+  public readonly chunkActionSettingsLoading = signal(false);
+  public readonly syncingFarmActions = signal(false);
   public readonly plantations = signal<ChunkPlantation[]>([]);
   public readonly chunkActionEntries = signal<ChunkActionEntry[]>([]);
   public readonly chunkInputCosts = signal<Array<{ chunkId: string; totalCost: number }>>([]);
@@ -104,6 +117,7 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly plantationMaterialsLoading = signal(false);
   public readonly plantationMaterialsError = signal('');
   public readonly activeChunkAction = signal<{ chunk: Plot; action: ChunkAction } | null>(null);
+  public readonly editingChunkActionEntry = signal<ChunkActionEntry | null>(null);
   public readonly chunkActionMaterials = signal<GodownItem[]>([]);
   public readonly chunkActionMaterialsLoading = signal(false);
   public readonly chunkActionMaterialsError = signal('');
@@ -151,6 +165,8 @@ export class FarmWorkspaceComponent implements OnInit {
     outputType: new FormControl<ExpectedYieldType | ''>('', { nonNullable: true }),
     plantationId: new FormControl('', { nonNullable: true }),
     gradeName: new FormControl('Grade A', { nonNullable: true }),
+    entryDate: new FormControl(getTodayDate(), { nonNullable: true, validators: [Validators.required] }),
+    notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(2000)] }),
   });
 
   private farmId = '';
@@ -158,6 +174,11 @@ export class FarmWorkspaceComponent implements OnInit {
   private workspaceDataLoadedFarmId = '';
   private workspaceLoadPromise?: Promise<void>;
   private chunkActionMaterialsRequestId = 0;
+  private chunkActionsLoadedFarmId = '';
+  private chunkActionsRequest?: Promise<boolean>;
+  private insightsContextLoadedFarmId = '';
+  private insightsContextRequestId = 0;
+  private insightsContextPromise?: Promise<void>;
 
   async ngOnInit(): Promise<void> {
     this.route.paramMap
@@ -175,27 +196,35 @@ export class FarmWorkspaceComponent implements OnInit {
           this.workspaceRequestId += 1;
           this.workspaceDataLoadedFarmId = '';
           this.workspaceLoadPromise = undefined;
+          this.chunkActionsLoadedFarmId = '';
+          this.chunkActionsRequest = undefined;
+          this.insightsContextLoadedFarmId = '';
+          this.insightsContextRequestId += 1;
+          this.insightsContextPromise = undefined;
           this.farm.set(null);
           this.role.set(null);
           this.plantations.set([]);
           this.chunkActionEntries.set([]);
+          this.activeChunkAction.set(null);
+          this.editingChunkActionEntry.set(null);
           this.chunkInputCosts.set([]);
+          this.farmChunkActions.set([]);
+          this.farmActionUsageCounts.set([]);
+          this.selectedFarmActionCodes.set([]);
+          this.chunkActionSettingsOpen.set(false);
+          this.chunkActionSettingsLoading.set(false);
+          this.syncingFarmActions.set(false);
+          this.busy.set(false);
+          this.chunkStatusChangingIds.set(new Set());
+          this.fertilizerStatusChangingIds.set(new Set());
         }
-        if (this.isGodownRoute()) {
-          this.loadGodownShell(farmId);
-          return;
+        this.loadFarmShell(farmId);
+        if (this.shouldLoadWorkspaceData()) {
+          void this.loadWorkspace();
+        } else if (this.isInsightsRoute()) {
+          void this.loadInsightsContext();
         }
-        void this.loadWorkspace();
       });
-  }
-
-  public get showWorkspaceTabs(): boolean {
-    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    return segments.length === 4 &&
-      segments[0] === 'farms' &&
-      normalizeFarmId(segments[1]) !== null &&
-      segments[2] === 'workspace' &&
-      WORKSPACE_SECTIONS.has(segments[3]);
   }
 
   public toggleFarmSwitcher(): void {
@@ -214,13 +243,51 @@ export class FarmWorkspaceComponent implements OnInit {
     }
 
     const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    const currentSection = segments[3] ?? '';
-    const section = WORKSPACE_SECTIONS.has(currentSection) ? currentSection : 'entry';
-    void this.router.navigate(['/farms', selectedFarmId, 'workspace', section]);
+    const currentSection = this.currentFarmSection(segments);
+    const legacySection = segments[3] ?? '';
+    const destination = [FARM_SECTIONS.has(currentSection) ? currentSection : 'chunks'];
+    if (currentSection === 'workspace') {
+      if (legacySection === 'stock-in') {
+        destination.push('stock-in');
+      } else if (legacySection === 'exports') {
+        destination.push('dispatch');
+      }
+    } else if (
+      currentSection === 'chunks' &&
+      (legacySection === 'stock-in' || legacySection === 'dispatch')
+    ) {
+      destination.push(legacySection);
+    }
+    void this.router.navigate(['/farms', selectedFarmId, ...destination]);
+  }
+
+  public isChunksSectionActive(): boolean {
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    return segments[2] === 'chunks' || segments[2] === 'workspace';
+  }
+
+  public isChunkSubTabActive(tab: 'entry' | 'stock-in' | 'dispatch'): boolean {
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    let currentTab: 'entry' | 'stock-in' | 'dispatch' = 'entry';
+    if (segments[2] === 'chunks' && segments[3] === 'entry') {
+      currentTab = 'entry';
+    } else if (segments[2] === 'workspace' && segments[3] === 'stock-in') {
+      currentTab = 'stock-in';
+    } else if (
+      (segments[2] === 'workspace' && segments[3] === 'exports') ||
+      (segments[2] === 'chunks' && segments[3] === 'dispatch')
+    ) {
+      currentTab = 'dispatch';
+    } else if (
+      (segments[2] === 'chunks' && segments[3] === 'stock-in')
+    ) {
+      currentTab = 'stock-in';
+    }
+    return currentTab === tab;
   }
 
   public navigateToDashboard(): void {
-    void this.router.navigate(['/farms', 'managed']);
+    void this.router.navigate(['/farms', 'my-farms']);
   }
 
   public plantationsFor(chunkId: string): ChunkPlantation[] {
@@ -287,18 +354,112 @@ export class FarmWorkspaceComponent implements OnInit {
       return;
     }
     this.busy.set(true);
+    let requestedFarmId = this.farmId;
     try {
       const farmId = this.requireValidFarmId();
-      await this.workspaceService.addChunks(farmId, chunkCodes);
+      requestedFarmId = farmId;
+      await this.workspaceService.addChunks(
+        farmId,
+        chunkCodes,
+        this.selectedFarmActionCodes(),
+      );
+      if (farmId !== this.farmId) {
+        return;
+      }
       this.chunkCodes.set('');
       const freshMaster = await this.workspaceService.getMasterData(farmId);
+      if (farmId !== this.farmId) {
+        return;
+      }
       this.applyMasterData(freshMaster);
       this.notifications.success(`${chunkCodes.length} chunk${chunkCodes.length === 1 ? '' : 's'} added.`);
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Could not add chunks.');
+      if (!requestedFarmId || requestedFarmId === this.farmId) {
+        this.errorMessage.set(error instanceof Error ? error.message : 'Could not add chunks.');
+      }
+    } finally {
+      if (!requestedFarmId || requestedFarmId === this.farmId) {
+        this.busy.set(false);
+      }
+    }
+  }
+
+  public async deleteChunkActionEntry(entry: ChunkActionEntry): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      const deleted = await this.workspaceService.deleteChunkActionEntry(entry.farmId, entry.id);
+      if (!deleted) throw new Error('Could not delete this action entry.');
+      this.chunkActionEntries.update((entries) => entries.filter((current) => current.id !== entry.id));
+      if (entry.materialCost > 0) {
+        this.applyGodownInputCost([{
+          chunkId: entry.chunkId,
+          totalCost: -entry.materialCost,
+        }]);
+      }
+      this.notifications.success(`${entry.actionLabel} entry deleted.`);
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : 'Could not delete this action entry.');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  public async toggleChunkActionSettings(): Promise<void> {
+    if (this.chunkActionSettingsOpen()) {
+      this.chunkActionSettingsOpen.set(false);
+      return;
+    }
+    this.chunkActionSettingsOpen.set(true);
+    await this.ensureChunkActionsLoaded();
+  }
+
+  public isFarmChunkActionLocked(code: ChunkActionCode): boolean {
+    return this.farmActionUsageCounts().some(
+      (usage) => usage.code === code && usage.recordedEntryCount > 0,
+    );
+  }
+
+  public allFarmChunkActionsSelected(): boolean {
+    const actions = this.farmChunkActions();
+    const selected = new Set(this.selectedFarmActionCodes());
+    return actions.length > 0 && actions.every((action) => selected.has(action.code));
+  }
+
+  public someFarmChunkActionsSelected(): boolean {
+    const selectedCount = this.selectedFarmActionCodes().length;
+    return selectedCount > 0 && !this.allFarmChunkActionsSelected();
+  }
+
+  public allFarmChunkActionsLocked(): boolean {
+    const actions = this.farmChunkActions();
+    return actions.length > 0 && actions.every((action) => this.isFarmChunkActionLocked(action.code));
+  }
+
+  public async setFarmChunkAction(code: ChunkActionCode, selected: boolean): Promise<void> {
+    if (this.syncingFarmActions() || (this.isFarmChunkActionLocked(code) && !selected)) {
+      return;
+    }
+    const codes = new Set(this.selectedFarmActionCodes());
+    if (selected) {
+      codes.add(code);
+    } else {
+      codes.delete(code);
+    }
+    await this.syncFarmChunkActions([...codes]);
+  }
+
+  public async setAllFarmChunkActions(selected: boolean): Promise<void> {
+    if (this.syncingFarmActions()) {
+      return;
+    }
+    const lockedCodes = this.selectedFarmActionCodes().filter((code) =>
+      this.isFarmChunkActionLocked(code),
+    );
+    const codes = selected
+      ? this.farmChunkActions().map((action) => action.code)
+      : lockedCodes;
+    await this.syncFarmChunkActions(codes);
   }
 
   public handleChunkAction(chunk: Plot, action: ChunkAction): void {
@@ -346,7 +507,8 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   public availableChunkActionMaterialQuantity(): number | null {
-    return this.selectedChunkActionMaterial()?.availableQuantity ?? null;
+    const material = this.selectedChunkActionMaterial();
+    return material ? this.effectiveChunkActionMaterialQuantity(material) : null;
   }
 
   public requiredChunkActionQuantityInvalid(): boolean {
@@ -365,17 +527,27 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public hasAvailableChunkActionMaterials(): boolean {
     return this.chunkActionMaterials().some((item) =>
-      Number(item.availableQuantity ?? 0) > 0,
+      this.chunkActionMaterialHasStock(item),
     );
   }
 
   public chunkActionMaterialHasStock(item: GodownItem): boolean {
-    return Number(item.availableQuantity ?? 0) > 0;
+    return this.effectiveChunkActionMaterialQuantity(item) > 0;
   }
 
   public chunkActionMaterialLabel(item: GodownItem): string {
     const name = item.variety ? `${item.name} (${item.variety})` : item.name;
-    return `${name} · ${item.availableQuantity ?? 0} ${item.unit} available`;
+    return `${name} · ${this.effectiveChunkActionMaterialQuantity(item)} ${item.unit} available`;
+  }
+
+  private effectiveChunkActionMaterialQuantity(item: GodownItem): number {
+    const available = Number(item.availableQuantity ?? 0);
+    const editingEntry = this.editingChunkActionEntry();
+    return available + (
+      editingEntry?.itemId === item.id
+        ? Number(editingEntry.quantity ?? 0)
+        : 0
+    );
   }
 
   public latestChunkActionEntry(chunkId: string): ChunkActionEntry | null {
@@ -413,25 +585,32 @@ export class FarmWorkspaceComponent implements OnInit {
   public openChunkActionForm(
     chunk: Plot,
     action: ChunkAction,
+    entry?: ChunkActionEntry,
   ): void {
     if (chunk.isDisabled || action.code === 'PLANTATION' || !this.canEdit()) {
       return;
     }
     this.clearMessages();
+    this.editingChunkActionEntry.set(entry ?? null);
     this.activeChunkAction.set({ chunk, action });
     this.chunkActionMaterials.set([]);
     this.chunkActionMaterialsError.set('');
+    const plantation = entry?.plantationId
+      ? this.plantations().find((item) => item.id === entry.plantationId)
+      : undefined;
     this.chunkActionForm.reset({
-      itemId: '',
-      quantity: null,
-      outputType: '',
-      plantationId: '',
-      gradeName: 'Grade A',
+      itemId: entry?.itemId ?? '',
+      quantity: entry?.quantity ?? null,
+      outputType: plantation?.expected_yield_type ?? '',
+      plantationId: entry?.plantationId ?? '',
+      gradeName: entry?.gradeName ?? 'Grade A',
+      entryDate: entry?.entryDate ?? getTodayDate(),
+      notes: entry?.notes ?? '',
     });
     this.setChunkActionInventoryValidators(ACTIONS_REQUIRING_INVENTORY.has(action.code));
     this.setChunkActionHarvestValidators(action.code === 'HARVESTING');
 
-    if (action.code === 'HARVESTING') {
+    if (action.code === 'HARVESTING' && !entry) {
       this.initializeHarvestSelection(chunk.id);
     }
 
@@ -480,12 +659,14 @@ export class FarmWorkspaceComponent implements OnInit {
     if (this.busy() && !force) return;
     this.chunkActionMaterialsRequestId += 1;
     this.activeChunkAction.set(null);
+    this.editingChunkActionEntry.set(null);
     this.chunkActionMaterials.set([]);
     this.chunkActionMaterialsLoading.set(false);
     this.chunkActionMaterialsError.set('');
   }
 
   public selectHarvestChunk(chunkId: string): void {
+    if (this.editingChunkActionEntry()) return;
     const context = this.activeChunkAction();
     const chunk = this.harvestableChunks().find((item) => item.id === chunkId);
     if (!context || context.action.code !== 'HARVESTING' || !chunk) {
@@ -555,6 +736,12 @@ export class FarmWorkspaceComponent implements OnInit {
     const value = this.chunkActionForm.getRawValue();
     const actionCode = context.action.code;
     if (actionCode === 'PLANTATION') return;
+    if (this.chunkActionForm.controls.entryDate.invalid || this.chunkActionForm.controls.notes.invalid) {
+      this.chunkActionForm.controls.entryDate.markAsTouched();
+      this.chunkActionForm.controls.notes.markAsTouched();
+      this.errorMessage.set('Enter a valid activity date and notes of 2,000 characters or fewer.');
+      return;
+    }
 
     const itemId = value.itemId || null;
     const quantity = value.quantity;
@@ -573,9 +760,10 @@ export class FarmWorkspaceComponent implements OnInit {
         this.errorMessage.set('The selected Godown material is no longer available.');
         return;
       }
-      if (quantity !== null && quantity > Number(material.availableQuantity ?? 0)) {
+      const availableQuantity = this.effectiveChunkActionMaterialQuantity(material);
+      if (quantity !== null && quantity > availableQuantity) {
         this.errorMessage.set(
-          `${material.name} has only ${material.availableQuantity ?? 0} ${material.unit} available.`,
+          `${material.name} has only ${availableQuantity} ${material.unit} available.`,
         );
         return;
       }
@@ -604,22 +792,31 @@ export class FarmWorkspaceComponent implements OnInit {
       this.errorMessage.set('Farm ID is invalid.');
       return;
     }
+    const editingEntry = this.editingChunkActionEntry();
     const input: SaveChunkActionEntryInput = {
       farmId,
       chunkId: context.chunk.id,
       actionCode,
-      entryDate: getTodayDate(),
+      entryDate: value.entryDate,
       itemId,
       plantationId: harvestPlantation?.plantationId ?? null,
       unit: harvestPlantation?.unit ?? null,
       cropName: harvestPlantation?.outputName ?? null,
       gradeName: this.actionNeedsHarvestDetails() ? value.gradeName.trim() : null,
       quantity: this.actionNeedsHarvestDetails() ? quantity : itemId ? quantity : null,
+      waterQuantity: editingEntry?.waterQuantity ?? null,
+      waterUnit: editingEntry?.waterUnit ?? null,
+      durationMinutes: editingEntry?.durationMinutes ?? null,
+      totalBoxes: editingEntry?.totalBoxes ?? null,
+      weightKg: editingEntry?.weightKg ?? null,
+      notes: value.notes.trim() || null,
     };
 
     this.busy.set(true);
     try {
-      const savedEntry = await this.workspaceService.saveChunkActionEntry(input);
+      const savedEntry = editingEntry
+        ? await this.workspaceService.updateChunkActionEntry(editingEntry.id, input)
+        : await this.workspaceService.saveChunkActionEntry(input);
       this.chunkActionEntries.update((entries) =>
         [savedEntry, ...entries.filter((entry) => entry.id !== savedEntry.id)]
           .sort((a, b) =>
@@ -627,14 +824,19 @@ export class FarmWorkspaceComponent implements OnInit {
             b.createdAt.localeCompare(a.createdAt),
           ),
       );
-      if (savedEntry.materialCost > 0) {
+      const costDelta = savedEntry.materialCost - (editingEntry?.materialCost ?? 0);
+      if (costDelta !== 0) {
         this.applyGodownInputCost([{
           chunkId: savedEntry.chunkId,
-          totalCost: savedEntry.materialCost,
+          totalCost: costDelta,
         }]);
       }
       this.closeChunkActionForm(true);
-      this.notifications.success(`${context.action.label} recorded for ${context.chunk.plot_code}.`);
+      this.notifications.success(
+        editingEntry
+          ? `${context.action.label} entry updated for ${context.chunk.plot_code}.`
+          : `${context.action.label} recorded for ${context.chunk.plot_code}.`,
+      );
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Could not save this chunk action.');
     } finally {
@@ -1116,9 +1318,75 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
+  private ensureChunkActionsLoaded(): Promise<boolean> {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId) {
+      return Promise.resolve(false);
+    }
+    if (this.chunkActionsLoadedFarmId === farmId) {
+      return Promise.resolve(true);
+    }
+    if (this.chunkActionsRequest) {
+      return this.chunkActionsRequest;
+    }
+
+    this.chunkActionSettingsLoading.set(true);
+    let request: Promise<boolean>;
+    request = this.chunkActionsService.getActive().then((actions) => {
+      if (farmId !== this.farmId) {
+        return false;
+      }
+      this.farmChunkActions.set(actions);
+      this.chunkActionsLoadedFarmId = farmId;
+      return true;
+    }).catch((error: unknown) => {
+      if (farmId === this.farmId) {
+        const message = error instanceof Error ? error.message : 'Could not load active chunk actions.';
+        this.errorMessage.set(message);
+        this.notifications.error(message);
+      }
+      return false;
+    }).finally(() => {
+      if (this.chunkActionsRequest === request) {
+        this.chunkActionsRequest = undefined;
+        this.chunkActionSettingsLoading.set(false);
+      }
+    });
+    this.chunkActionsRequest = request;
+    return request;
+  }
+
+  private async syncFarmChunkActions(actionCodes: ChunkActionCode[]): Promise<void> {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId || this.syncingFarmActions()) {
+      return;
+    }
+
+    this.syncingFarmActions.set(true);
+    this.errorMessage.set('');
+    try {
+      const actions = await this.workspaceService.syncFarmChunkActions(farmId, actionCodes);
+      if (farmId !== this.farmId) {
+        return;
+      }
+      this.selectedFarmActionCodes.set(actions.map((action) => action.code));
+      this.chunks.update((chunks) => chunks.map((chunk) => ({ ...chunk, actions })));
+    } catch (error) {
+      if (farmId === this.farmId) {
+        const message = error instanceof Error ? error.message : 'Could not update chunk actions.';
+        this.errorMessage.set(message);
+        this.notifications.error(message);
+      }
+    } finally {
+      if (farmId === this.farmId) {
+        this.syncingFarmActions.set(false);
+      }
+    }
+  }
+
   public async loadWorkspace(): Promise<void> {
     const farmId = normalizeFarmId(this.farmId);
-    if (!farmId || this.isGodownRoute()) {
+    if (!farmId || !this.shouldLoadWorkspaceData()) {
       return;
     }
     if (this.workspaceDataLoadedFarmId === farmId) {
@@ -1136,6 +1404,63 @@ export class FarmWorkspaceComponent implements OnInit {
       if (this.workspaceLoadPromise === request) {
         this.workspaceLoadPromise = undefined;
       }
+    }
+  }
+
+  public async loadInsightsContext(): Promise<void> {
+    const farmId = normalizeFarmId(this.farmId);
+    if (!farmId || !this.isInsightsRoute()) {
+      return;
+    }
+    if (this.insightsContextLoadedFarmId === farmId) {
+      return;
+    }
+    if (this.insightsContextPromise) {
+      return this.insightsContextPromise;
+    }
+
+    const requestId = ++this.insightsContextRequestId;
+    const request = this.fetchInsightsContext(farmId, requestId);
+    this.insightsContextPromise = request;
+    try {
+      await request;
+    } finally {
+      if (this.insightsContextPromise === request) {
+        this.insightsContextPromise = undefined;
+      }
+    }
+  }
+
+  private async fetchInsightsContext(farmId: string, requestId: number): Promise<void> {
+    this.errorMessage.set('');
+    try {
+      const [masterData, plantations] = await Promise.all([
+        this.workspaceService.getMasterData(farmId, (fresh) => {
+          if (requestId === this.insightsContextRequestId) {
+            this.applyMasterData(fresh);
+          }
+        }),
+        this.workspaceService.getPlantations(farmId, (fresh) => {
+          if (requestId === this.insightsContextRequestId) {
+            this.plantations.set(fresh);
+          }
+        }),
+      ]);
+      if (requestId !== this.insightsContextRequestId || farmId !== this.farmId) {
+        return;
+      }
+      this.applyMasterData(masterData);
+      this.plantations.set(plantations);
+      if (this.farm()) {
+        this.insightsContextLoadedFarmId = farmId;
+      }
+    } catch (error) {
+      if (requestId !== this.insightsContextRequestId || farmId !== this.farmId) {
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Could not load farm insights context.';
+      this.errorMessage.set(message);
+      this.notifications.error(message);
     }
   }
 
@@ -1186,16 +1511,27 @@ export class FarmWorkspaceComponent implements OnInit {
     }
   }
 
-  private isGodownRoute(): boolean {
+  private currentFarmSection(
+    segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean),
+  ): string {
     const childPath = this.route.snapshot.firstChild?.routeConfig?.path;
-    if (childPath) {
-      return childPath === 'godown';
-    }
-    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    return segments[0] === 'farms' && segments[2] === 'godown';
+    return childPath ?? segments[2] ?? '';
   }
 
-  private loadGodownShell(farmId: string): void {
+  private shouldLoadWorkspaceData(): boolean {
+    const section = this.currentFarmSection();
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    const subSection = segments[3] ?? '';
+    return (section === 'chunks' && (!subSection || subSection === 'entry'))
+      || (section === 'workspace' && (!subSection || subSection === 'entry'));
+  }
+
+  private isInsightsRoute(): boolean {
+    const section = this.currentFarmSection();
+    return section === 'insights' || section === 'analytics';
+  }
+
+  private loadFarmShell(farmId: string): void {
     const farm = this.authState.farms().find((item) => item.id === farmId);
     if (!farm) {
       this.farm.set(null);
@@ -1233,7 +1569,7 @@ export class FarmWorkspaceComponent implements OnInit {
     this.role.set(null);
     this.loading.set(false);
     this.errorMessage.set('');
-    void this.router.navigate(['/farms', 'managed'], { replaceUrl: true });
+    void this.router.navigate(['/farms', 'my-farms'], { replaceUrl: true });
   }
 
   private applyMasterData(masterData: Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>): void {
@@ -1252,6 +1588,8 @@ export class FarmWorkspaceComponent implements OnInit {
     this.chunks.set(masterData.chunks);
     this.fertilizers.set(masterData.fertilizers);
     this.members.set(masterData.members);
+    this.farmActionUsageCounts.set(masterData.actionUsageCounts);
+    this.selectedFarmActionCodes.set(masterData.effectiveActions.map((action) => action.code));
     const role = currentUserRoles.includes('SUPERVISOR')
       ? 'SUPERVISOR'
       : currentUserRoles.includes('OWNER')

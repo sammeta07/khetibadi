@@ -1,6 +1,4 @@
-import { inject } from '@angular/core';
 import { RedirectFunction, Routes } from '@angular/router';
-import { AuthStateService } from './core/auth/auth-state.service';
 import {
   guestGuard,
   signedInGuard,
@@ -9,11 +7,7 @@ import {
 
 const defaultFarmWorkspaceRedirect: RedirectFunction = (route) => {
   const farmId = route.paramMap.get('farmId');
-  const isOwner = Boolean(
-    farmId &&
-    inject(AuthStateService).user()?.ownedFarms.some((farm) => farm.id === farmId),
-  );
-  return `/farms/${farmId}/${isOwner ? 'reports' : 'workspace/entry'}`;
+  return farmId ? `/farms/${farmId}/chunks` : '/farms/my-farms';
 };
 
 export const appRoutes: Routes = [
@@ -33,23 +27,29 @@ export const appRoutes: Routes = [
       import('./features/dashboard/farms-hub/farms-hub.component').then((module) => module.FarmsHubComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'my-farms' },
-      { path: 'managed', pathMatch: 'full', redirectTo: 'my-farms' },
       {
         path: 'my-farms',
-        data: { hubTab: 'owned' },
-        loadComponent: () =>
-          import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
-            (module) => module.FarmsHubContentComponent,
-          ),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'owned' },
+          {
+            path: 'owned',
+            data: { hubTab: 'owned' },
+            loadComponent: () =>
+              import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
+                (module) => module.FarmsHubContentComponent,
+              ),
+          },
+          {
+            path: 'supervised',
+            data: { hubTab: 'supervised' },
+            loadComponent: () =>
+              import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
+                (module) => module.FarmsHubContentComponent,
+              ),
+          },
+        ],
       },
-      {
-        path: 'managed',
-        data: { hubTab: 'managed' },
-        loadComponent: () =>
-          import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
-            (module) => module.FarmsHubContentComponent,
-          ),
-      },
+      { path: 'managed', pathMatch: 'full', redirectTo: 'my-farms/supervised' },
       {
         path: 'invitations',
         data: { hubTab: 'invitations' },
@@ -60,6 +60,7 @@ export const appRoutes: Routes = [
       },
     ],
   },
+  { path: 'invitations', pathMatch: 'full', redirectTo: '/farms/invitations' },
   {
     path: 'farms/:farmId',
     canMatch: [validFarmIdGuard],
@@ -73,35 +74,10 @@ export const appRoutes: Routes = [
         path: 'workspace',
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'entry' },
-          {
-            path: 'entry',
-            data: { workspaceTab: 'entry' },
-            loadComponent: () =>
-              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
-                (module) => module.FarmWorkspaceTabComponent,
-              ),
-          },
-          {
-            path: 'stock-in',
-            data: { workspaceTab: 'stock-in' },
-            loadComponent: () =>
-              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
-                (module) => module.FarmWorkspaceTabComponent,
-              ),
-          },
-          {
-            path: 'chunks',
-            pathMatch: 'full',
-            redirectTo: '../../chunks',
-          },
-          {
-            path: 'exports',
-            data: { workspaceTab: 'exports' },
-            loadComponent: () =>
-              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
-                (module) => module.FarmWorkspaceTabComponent,
-              ),
-          },
+          { path: 'entry', pathMatch: 'full', redirectTo: '../../chunks' },
+          { path: 'stock-in', pathMatch: 'full', redirectTo: '../../chunks/stock-in' },
+          { path: 'chunks', pathMatch: 'full', redirectTo: '../../chunks' },
+          { path: 'exports', pathMatch: 'full', redirectTo: '../../chunks/dispatch' },
         ],
       },
       {
@@ -129,14 +105,48 @@ export const appRoutes: Routes = [
       },
       {
         path: 'chunks',
-        data: { workspaceTab: 'chunks' },
-        loadComponent: () =>
-          import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
-            (module) => module.FarmWorkspaceTabComponent,
-          ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            redirectTo: 'entry',
+          },
+          {
+            path: 'entry',
+            pathMatch: 'full',
+            data: { workspaceTab: 'chunks' },
+            loadComponent: () =>
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
+            path: 'stock-in',
+            pathMatch: 'full',
+            data: { workspaceTab: 'stock-in' },
+            loadComponent: () =>
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+          {
+            path: 'dispatch',
+            pathMatch: 'full',
+            data: { workspaceTab: 'exports' },
+            loadComponent: () =>
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
+                (module) => module.FarmWorkspaceTabComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'analytics',
+        pathMatch: 'full',
+        redirectTo: 'insights',
+      },
+      {
+        path: 'insights',
         data: { workspaceTab: 'analytics' },
         loadComponent: () =>
           import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(

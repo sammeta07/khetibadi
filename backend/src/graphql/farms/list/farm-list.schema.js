@@ -4,6 +4,18 @@ export const farmListTypeDefs = `
     recordedEntryCount: Int!
   }
 
+  type FarmDashboardSummary {
+    id: ID!
+    name: String!
+    location: String
+    role: String!
+    acres: Float
+    chunksCount: Int!
+    supervisorsCount: Int!
+    workersCount: Int!
+    godownStockValue: Float!
+  }
+
   type FarmMasterData {
     farm: Farm!
     chunks: [Chunk!]!
@@ -14,6 +26,8 @@ export const farmListTypeDefs = `
   }
 
   extend type Query {
+    getOwnedFarms: [FarmDashboardSummary!]!
+    getSupervisedFarms: [FarmDashboardSummary!]!
     getFarmMasterData(farmId: ID!): FarmMasterData!
   }
 `;

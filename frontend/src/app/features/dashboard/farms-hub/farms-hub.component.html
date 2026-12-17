@@ -12,17 +12,15 @@
       </header>
       @if (ownedFarms.length || supervisedFarms.length) {
         <nav class="farm-owner-tabs segmented-tabs" aria-label="Farm ownership">
-          @if (ownedFarms.length) {
-            <button
-              class="segmented-tab"
-              type="button"
-              [class.active]="activeFarmListTab === 'owned'"
-              [attr.aria-pressed]="activeFarmListTab === 'owned'"
-              (click)="selectFarmListTab('owned')"
-            >
-              Owned
-            </button>
-          }
+          <button
+            class="segmented-tab"
+            type="button"
+            [class.active]="activeFarmListTab === 'owned'"
+            [attr.aria-pressed]="activeFarmListTab === 'owned'"
+            (click)="selectFarmListTab('owned')"
+          >
+            Owned
+          </button>
           @if (supervisedFarms.length) {
             <button
               class="segmented-tab"

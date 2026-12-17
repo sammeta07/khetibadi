@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
@@ -39,7 +39,7 @@ import type {
   templateUrl: './farm-workers.component.html',
   styleUrl: './farm-workers.component.scss',
 })
-export class FarmWorkersComponent implements OnInit {
+export class FarmWorkersComponent implements OnChanges {
   private readonly workersService = inject(FarmWorkersService);
   private readonly notifications = inject(NotificationService);
 
@@ -79,6 +79,7 @@ export class FarmWorkersComponent implements OnInit {
   readonly workerRoleTagOptions: WorkerRoleTag[] = ['General', 'Harvesting', 'Spraying', 'Plucking'];
   readonly workerRoleDropdownOpen = signal(false);
   readonly workerRoleDropdownPosition = signal<WorkerRoleDropdownPosition | null>(null);
+  private initialDataRequestId = 0;
 
   readonly activeWorkers = computed(() => this.workers().filter((worker) => worker.isActive));
   readonly presentCount = computed(() => {
@@ -188,8 +189,10 @@ export class FarmWorkersComponent implements OnInit {
     note: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
   });
 
-  ngOnInit(): void {
-    void this.loadInitialData();
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['farmId'] && this.farmId) {
+      void this.loadInitialData();
+    }
   }
 
   openRegister(): void {
@@ -198,15 +201,16 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async loadAttendanceMonth(): Promise<void> {
+    const farmId = this.farmId;
     const month = this.selectedMonth();
-    if (this.loadedAttendanceMonth() === month || this.monthAttendanceLoading()) {
+    if (!farmId || this.loadedAttendanceMonth() === month || this.monthAttendanceLoading()) {
       return;
     }
     this.monthAttendanceLoading.set(true);
     this.errorMessage.set('');
     try {
-      const rows = await this.workersService.getAttendanceMonth(this.farmId, month);
-      if (this.selectedMonth() !== month) {
+      const rows = await this.workersService.getAttendanceMonth(farmId, month);
+      if (this.farmId !== farmId || this.selectedMonth() !== month) {
         return;
       }
       this.monthAttendance.set(rows);
@@ -218,11 +222,11 @@ export class FarmWorkersComponent implements OnInit {
         ]);
       }
     } catch (error) {
-      if (this.selectedMonth() === month) {
+      if (this.farmId === farmId && this.selectedMonth() === month) {
         this.errorMessage.set(this.errorText(error, 'Could not load the monthly attendance register.'));
       }
     } finally {
-      if (this.selectedMonth() === month) {
+      if (this.farmId === farmId && this.selectedMonth() === month) {
         this.monthAttendanceLoading.set(false);
       }
     }
@@ -370,22 +374,45 @@ export class FarmWorkersComponent implements OnInit {
   }
 
   async loadInitialData(): Promise<void> {
+    const farmId = this.farmId;
+    if (!farmId) {
+      return;
+    }
+    const requestId = ++this.initialDataRequestId;
     this.loading.set(true);
     this.errorMessage.set('');
+    this.workers.set([]);
+    this.attendance.set([]);
+    this.ledger.set([]);
+    this.monthAttendance.set([]);
+    this.loadedAttendanceMonth.set('');
+    this.monthAttendanceLoading.set(false);
+    this.attendanceRateDrafts.set({});
+    this.attendanceRateOverrides.set({});
+    this.editingAttendanceRateIds.set(new Set());
+    this.attendanceSavingIds.set(new Set());
+    this.activeSavingIds.set(new Set());
     const date = this.selectedDate();
     try {
       const [workers, attendance, ledger] = await Promise.all([
-        this.workersService.getFarmWorkers(this.farmId),
-        this.workersService.getAttendance(this.farmId, date),
-        this.workersService.getLedger(this.farmId, 'ALL'),
+        this.workersService.getFarmWorkers(farmId),
+        this.workersService.getAttendance(farmId, date),
+        this.workersService.getLedger(farmId, 'ALL'),
       ]);
+      if (requestId !== this.initialDataRequestId || farmId !== this.farmId) {
+        return;
+      }
       this.workers.set(workers);
       this.attendance.set(attendance);
       this.ledger.set(ledger);
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Could not load farm workers.'));
+      if (requestId === this.initialDataRequestId && farmId === this.farmId) {
+        this.errorMessage.set(this.errorText(error, 'Could not load farm workers.'));
+      }
     } finally {
-      this.loading.set(false);
+      if (requestId === this.initialDataRequestId && farmId === this.farmId) {
+        this.loading.set(false);
+      }
     }
   }
 

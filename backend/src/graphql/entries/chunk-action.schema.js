@@ -51,5 +51,7 @@ export const chunkActionTypeDefs = `
 
   extend type Mutation {
     saveChunkActionEntry(input: ChunkActionEntryInput!): ChunkActionEntry!
+    updateChunkActionEntry(entryId: ID!, input: ChunkActionEntryInput!): ChunkActionEntry!
+    deleteChunkActionEntry(farmId: ID!, entryId: ID!): Boolean!
   }
 `;

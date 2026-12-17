@@ -1,19 +1,36 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, RedirectCommand, Router } from '@angular/router';
 import { AuthStateService } from '../auth/auth-state.service';
-import { BiometricAuthService } from '../auth/biometric-auth.service';
+import { BiometricAuthService, isJwtExpired } from '../auth/biometric-auth.service';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
+
+function safeReturnUrl(value: unknown): string | null {
+  return typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.startsWith('/login')
+    ? value
+    : null;
+}
 
 export const validFarmIdGuard: CanMatchFn = (_route, segments) =>
   normalizeFarmId(segments[1]?.path) !== null;
 
-export const signedInGuard: CanActivateFn = () => {
+export const signedInGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthStateService);
   const biometric = inject(BiometricAuthService);
   const router = inject(Router);
-  return auth.isAuthenticatedSessionReady() && !biometric.isBiometricPending()
+  const token = auth.accessToken;
+  const restoredSessionIsValid = Boolean(
+    auth.user() &&
+    token &&
+    !isJwtExpired(token) &&
+    !biometric.isStartupUnlockRequired(),
+  );
+  return (auth.isAuthenticatedSessionReady() || restoredSessionIsValid) &&
+    !biometric.isBiometricPending()
     ? true
-    : router.createUrlTree(['/login']);
+    : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };
 
 export const ownerGuard: CanActivateFn = () => {
@@ -52,5 +69,11 @@ export const guestGuard: CanActivateFn = (route) => {
   if (!auth.isAuthenticatedSessionReady() || biometric.isBiometricPending()) {
     return true;
   }
-  return router.createUrlTree(['/farms', 'managed'], { queryParams: route.queryParams });
+  const returnUrl = safeReturnUrl(route.queryParams['returnUrl']);
+  if (returnUrl) {
+    return router.parseUrl(returnUrl);
+  }
+  const queryParams = { ...route.queryParams };
+  delete queryParams['returnUrl'];
+  return router.createUrlTree(['/farms', 'managed'], { queryParams });
 };

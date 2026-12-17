@@ -46,6 +46,12 @@ export class BiometricAuthService {
   readonly hasSavedSession = this.savedSessionState.asReadonly();
   readonly isBiometricPending = this.biometricPendingState.asReadonly();
 
+  isStartupUnlockRequired(): boolean {
+    return Capacitor.isNativePlatform() &&
+      Capacitor.getPlatform() === 'android' &&
+      this.enabled();
+  }
+
   async refreshAvailability(): Promise<void> {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
       this.availableState.set(false);

@@ -59,7 +59,7 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('app-toast-notifications')).not.toBeNull();
   });
 
-  it('omits Workspace and labels the Godown navigation link', () => {
+  it('shows only minimal global navigation outside a selected farm workspace', () => {
     const fixture = TestBed.createComponent(AppComponent);
     vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
     const authState = TestBed.inject(AuthStateService);
@@ -79,9 +79,26 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const navigation = fixture.nativeElement.querySelector('.bottom-nav') as HTMLElement;
-    expect(navigation.textContent).not.toContain('Workspace');
-    expect(navigation.textContent).toContain('Godown');
-    expect(navigation.textContent).not.toContain('Stock In');
+    expect(navigation.textContent).toContain('My Farms');
+    expect(navigation.textContent).toContain('Invitations');
+    expect(navigation.textContent).not.toContain('Godown');
+    expect(navigation.textContent).not.toContain('Workers');
+    expect(navigation.textContent).not.toContain('Reports');
+    expect(navigation.textContent).not.toContain('Insights');
+  });
+
+  it('hides global navigation inside a selected farm workspace', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
+    const authState = TestBed.inject(AuthStateService);
+    authState.setAccessToken('test-token');
+    authState.setUser(user);
+    authState.markAuthenticatedSessionReady();
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/farms/42/chunks');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
   });
 
   it('shows login error notifications without an authenticated session', async () => {
@@ -171,11 +188,11 @@ describe('AppComponent biometric startup', () => {
       return { token: validTestToken(), user };
     });
     vi.spyOn(TestBed.inject(FarmsDataService), 'refreshCurrentUser').mockResolvedValue(user);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     await app['initializeStoredSession']();
 
-    expect(navigate).toHaveBeenCalledWith(['/farms', 'managed'], { replaceUrl: true });
+    expect(navigateByUrl).toHaveBeenCalledWith('/farms/my-farms/owned', { replaceUrl: true });
     expect(TestBed.inject(AuthStateService).isAuthenticatedSessionReady()).toBe(true);
   });
 
@@ -191,7 +208,10 @@ describe('AppComponent biometric startup', () => {
 
     expect(TestBed.inject(AuthStateService).isAuthenticatedSessionReady()).toBe(false);
     expect(biometric.isBiometricPending()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      replaceUrl: true,
+      queryParams: { returnUrl: '/farms/my-farms/owned' },
+    });
   });
 });
 

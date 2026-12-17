@@ -10,7 +10,6 @@ import { ToastNotificationsComponent } from '../shared/notifications/toast-notif
 import { EnvironmentBadgeComponent } from '../shared/components/environment-badge/environment-badge.component';
 import { AccountDetailsModalComponent } from '../features/account/account-details-modal/account-details-modal.component';
 import { AppService } from './app.service';
-import type { FarmNavigationSection } from './app.models';
 
 @Component({
   selector: 'app-root',
@@ -88,32 +87,18 @@ export class AppComponent implements OnInit, OnDestroy {
       void this.router.navigate(['/farms', 'my-farms']);
       return;
     }
-    void this.router.navigate([
-      '/farms',
-      farm.id,
-      ...(farm.role === 'Owner' ? ['reports'] : ['workspace', 'entry']),
-    ]);
+    void this.router.navigate(['/farms', farm.id, 'chunks']);
   }
 
   protected get isFarmRoute(): boolean {
     return this.router.url.startsWith('/farms/');
   }
 
-  protected activeFarmLink(section: FarmNavigationSection): string[] {
-    const farm = this.authState.activeFarm();
-    if (!farm) {
-      return ['/farms', 'my-farms'];
-    }
-    return ['/farms', farm.id, ...section.split('/')];
-  }
-
-  protected showAnalyticsLink(): boolean {
-    return Boolean(this.authState.activeFarm());
-  }
-
-  protected isFarmSectionRoute(section: FarmNavigationSection): boolean {
-    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
-    return path.endsWith(`/${section}`);
+  protected get isFarmWorkspaceRoute(): boolean {
+    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
+    return segments[0] === 'farms' &&
+      Boolean(segments[1]) &&
+      !['managed', 'my-farms', 'invitations'].includes(segments[1]);
   }
 
   protected get isLoginRoute(): boolean {
@@ -128,11 +113,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const currentPath = this.router.url.split(/[?#]/, 1)[0] || '/';
     const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
+    const isFarmListRoute = /^\/farms\/my-farms(?:\/(?:owned|supervised))?$/.test(normalizedPath);
     const isHomeRoute = normalizedPath === '/' ||
       normalizedPath === '/login' ||
       normalizedPath === '/farms' ||
       normalizedPath === '/farms/managed' ||
-      normalizedPath === '/farms/my-farms';
+      isFarmListRoute;
 
     if (isHomeRoute) {
       void CapacitorApp.exitApp().catch((error: unknown) => {

@@ -8,8 +8,7 @@ import type { Farm } from '../../../shared/models/farm.models';
 import type { FarmInvitation } from '../../../shared/models/invitation.models';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { FarmsHubComponent } from '../farms-hub/farms-hub.component';
-import type { FarmCardChunk } from '../farms-hub/farms-hub.models';
-import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
+import type { FarmDashboardCard } from '../farms-hub/farms-hub.models';
 import type { FarmsHubTab } from './farms-hub-content.models';
 import { FarmsHubContentService } from './farms-hub-content.service';
 
@@ -21,7 +20,6 @@ import { FarmsHubContentService } from './farms-hub-content.service';
     EmptyStateComponent,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
-    NormalizeTextDirective,
   ],
   templateUrl: './farms-hub-content.component.html',
   styleUrl: './farms-hub-content.component.scss',
@@ -32,10 +30,8 @@ export class FarmsHubContentComponent implements OnInit {
   private readonly hub = inject(FarmsHubComponent);
   private readonly farmsHubContentService = inject(FarmsHubContentService);
 
-  protected readonly activeTab = signal<FarmsHubTab>('owned');
-  protected readonly chunkActionsDialogFarmId = signal<string | null>(null);
+  protected readonly activeTab = signal<FarmsHubTab>(this.tabFromRoute());
   protected readonly loading = this.hub.loading;
-  protected readonly chunkActions = this.hub.chunkActions;
 
   protected get farmListTab(): 'owned' | 'supervised' {
     return this.hub.activeFarmListTab;
@@ -51,14 +47,28 @@ export class FarmsHubContentComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.data.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((data) => {
-      const tab = data['hubTab'] as FarmsHubTab;
+      const routeTab = data['hubTab'];
+      const tab: FarmsHubTab = routeTab === 'owned' ||
+        routeTab === 'supervised' ||
+        routeTab === 'invitations'
+        ? routeTab
+        : this.tabFromRoute();
       this.activeTab.set(tab);
       if (tab === 'invitations') {
         void this.hub.loadInvitations();
       } else {
-        void this.hub.loadDashboard();
+        void this.hub.loadDashboard(false, tab);
       }
     });
+  }
+
+  private tabFromRoute(): FarmsHubTab {
+    const routeTab = this.route.snapshot?.data?.['hubTab'];
+    if (routeTab === 'owned' || routeTab === 'supervised' || routeTab === 'invitations') {
+      return routeTab;
+    }
+    const path = this.route.snapshot?.url?.map((segment) => segment.path).join('/') ?? '';
+    return path.endsWith('supervised') ? 'supervised' : path.endsWith('owned') ? 'owned' : 'invitations';
   }
 
   protected get ownedFarms(): Farm[] {
@@ -69,19 +79,8 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.supervisedFarms;
   }
 
-  protected get farmsForSelectedTab(): Farm[] {
-    return this.farmListTab === 'owned' ? this.ownedFarms : this.supervisedFarms;
-  }
-
-  protected openChunkActionsDialog(farmId: string, event: Event): void {
-    event.stopPropagation();
-    this.chunkActionsDialogFarmId.set(farmId);
-    void this.hub.ensureChunkActionsLoaded();
-  }
-
-  protected closeChunkActionsDialog(event?: Event): void {
-    event?.stopPropagation();
-    this.chunkActionsDialogFarmId.set(null);
+  protected get farmsForSelectedTab(): FarmDashboardCard[] {
+    return this.hub.farmCardsForSelectedTab;
   }
 
   protected isFarmOwner(farm: Farm): boolean {
@@ -116,20 +115,6 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.statsFor(farmId);
   }
 
-  protected activeChunksCount(farmId: string): number {
-    return (this.statsFor(farmId)?.chunks ?? []).filter(
-      (chunk) => chunk.is_active && !chunk.isDisabled,
-    ).length;
-  }
-
-  protected isFarmCardChunkChanging(farmId: string, chunkId: string): boolean {
-    return this.hub.isFarmCardChunkChanging(farmId, chunkId);
-  }
-
-  protected toggleFarmCardChunk(farm: Farm, chunk: FarmCardChunk, event: Event): Promise<void> {
-    return this.hub.toggleFarmCardChunk(farm, chunk, event);
-  }
-
   protected openAddFarm(): void {
     this.hub.openAddFarm();
   }
@@ -148,61 +133,6 @@ export class FarmsHubContentComponent implements OnInit {
 
   protected openFarm(farm: Farm): void {
     this.hub.openFarm(farm);
-  }
-
-  protected chunkCodesForFarm(farmId: string): string {
-    return this.hub.chunkCodesForFarm(farmId);
-  }
-
-  protected setChunkCodesForFarm(farmId: string, event: Event): void {
-    this.hub.setChunkCodesForFarm(farmId, (event.target as HTMLInputElement).value);
-  }
-
-  protected selectedChunkActionCodesForFarm(farmId: string): string[] {
-    return this.hub.selectedChunkActionCodesForFarm(farmId);
-  }
-
-  protected allChunkActionsSelectedForFarm(farmId: string): boolean {
-    return this.hub.allChunkActionsSelectedForFarm(farmId);
-  }
-
-  protected allChunkActionsLockedForFarm(farmId: string): boolean {
-    return this.hub.allChunkActionsLockedForFarm(farmId);
-  }
-
-  protected isChunkActionLockedForFarm(farmId: string, code: string): boolean {
-    return this.hub.isChunkActionLockedForFarm(farmId, code);
-  }
-
-  protected someChunkActionsSelectedForFarm(farmId: string): boolean {
-    return this.hub.someChunkActionsSelectedForFarm(farmId);
-  }
-
-  protected toggleChunkActionForFarm(farmId: string, code: string, event: Event): Promise<void> {
-    return this.hub.toggleChunkActionForFarm(
-      farmId,
-      code,
-      (event.target as HTMLInputElement).checked,
-    );
-  }
-
-  protected selectAllChunkActionsForFarm(farmId: string, event: Event): Promise<void> {
-    return this.hub.selectAllChunkActionsForFarm(
-      farmId,
-      (event.target as HTMLInputElement).checked,
-    );
-  }
-
-  protected isAddingChunksToFarm(farmId: string): boolean {
-    return this.hub.isAddingChunksToFarm(farmId);
-  }
-
-  protected isSyncingChunkActionsForFarm(farmId: string): boolean {
-    return this.hub.isSyncingChunkActionsForFarm(farmId);
-  }
-
-  protected addChunksToFarm(farm: Farm, event: SubmitEvent): Promise<void> {
-    return this.hub.addChunksToFarm(farm, event);
   }
 
   protected selectInvitationSubTab(tab: 'received' | 'sent'): void {

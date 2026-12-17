@@ -1,6 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import { ChunkAction, ChunkActionCode, Plot } from '../../../shared/models/chunk.models';
+import {
+  ChunkAction,
+  ChunkActionCode,
+  FarmActionUsageCount,
+  Plot,
+} from '../../../shared/models/chunk.models';
 import { Fertilizer } from '../../../shared/models/fertilizer.models';
 import { Farm } from '../../../shared/models/farm.models';
 
@@ -34,6 +39,8 @@ export interface WorkspaceMasterData {
   farm: Farm;
   chunks: Plot[];
   fertilizers: Fertilizer[];
+  effectiveActions: ChunkAction[];
+  actionUsageCounts: FarmActionUsageCount[];
   members: Array<{
     user_id: string;
     name: string;
@@ -47,6 +54,8 @@ interface FarmMasterDataResponse {
     farm: Farm;
     chunks?: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }> | null;
     fertilizers?: Fertilizer[] | null;
+    effectiveActions?: ChunkAction[] | null;
+    actionUsageCounts?: FarmActionUsageCount[] | null;
     members?: WorkspaceMasterData['members'] | null;
   } | null;
 }
@@ -155,6 +164,8 @@ export class FarmWorkspaceService {
       query FarmWorkspaceGetMasterData($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id farm_name location total_area }
+          effectiveActions { id code label sortOrder isActive }
+          actionUsageCounts { code recordedEntryCount }
           chunks {
             id farm_id chunk_code area_size is_active isDisabled canDisable
             actions { id code label sortOrder isActive }
@@ -194,8 +205,12 @@ export class FarmWorkspaceService {
       throw new Error('Farm master data was not returned.');
     }
 
+    const effectiveActions = masterData.effectiveActions ?? [];
+
     return {
       farm: masterData.farm,
+      effectiveActions,
+      actionUsageCounts: masterData.actionUsageCounts ?? [],
       chunks: (masterData.chunks ?? []).map((chunk) => ({
         id: chunk.id,
         farm_id: chunk.farm_id,
@@ -204,7 +219,7 @@ export class FarmWorkspaceService {
         is_active: chunk.is_active,
         isDisabled: chunk.isDisabled,
         canDisable: chunk.canDisable,
-        actions: chunk.actions ?? [],
+        actions: effectiveActions.length ? effectiveActions : chunk.actions ?? [],
       })),
       fertilizers: masterData?.fertilizers ?? [],
       members: masterData.members ?? [],
@@ -320,6 +335,32 @@ export class FarmWorkspaceService {
       }
     `, { input });
     return response.saveChunkActionEntry;
+  }
+
+  async updateChunkActionEntry(
+    entryId: string,
+    input: SaveChunkActionEntryInput,
+  ): Promise<ChunkActionEntry> {
+    const response = await this.graphql.request<{ updateChunkActionEntry: ChunkActionEntry }>(`
+      mutation FarmWorkspaceUpdateChunkActionEntry($entryId: ID!, $input: ChunkActionEntryInput!) {
+        updateChunkActionEntry(entryId: $entryId, input: $input) {
+          id farmId chunkId chunkCode actionCode actionLabel entryDate
+          itemId itemName quantity unit waterQuantity waterUnit durationMinutes
+          plantationId cropName gradeName totalBoxes weightKg harvestBatchId
+          materialCost notes createdBy createdAt
+        }
+      }
+    `, { entryId, input });
+    return response.updateChunkActionEntry;
+  }
+
+  async deleteChunkActionEntry(farmId: string, entryId: string): Promise<boolean> {
+    const response = await this.graphql.request<{ deleteChunkActionEntry: boolean }>(`
+      mutation FarmWorkspaceDeleteChunkActionEntry($farmId: ID!, $entryId: ID!) {
+        deleteChunkActionEntry(farmId: $farmId, entryId: $entryId)
+      }
+    `, { farmId, entryId });
+    return response.deleteChunkActionEntry;
   }
 
   async addFertilizer(
