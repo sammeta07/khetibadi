@@ -1,12 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import {
-  ChunkAction,
-  ChunkActionCode,
-  Farm,
-  Fertilizer,
-  Plot,
-} from '../../../shared/models/domain.models';
+import { ChunkAction, ChunkActionCode, Plot } from '../../../shared/models/chunk.models';
+import { Fertilizer } from '../../../shared/models/fertilizer.models';
+import { Farm } from '../../../shared/models/farm.models';
 
 export interface ChunkPlantation {
   id: string;

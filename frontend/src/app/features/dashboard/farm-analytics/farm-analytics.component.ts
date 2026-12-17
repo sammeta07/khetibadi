@@ -2,13 +2,17 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, input, OnChanges, OnInit, signal, SimpleChanges, inject } from '@angular/core';
 import { ChartData, ChartOptions } from 'chart.js';
 import { ReportService } from '../../reports/report/report.service';
-import { ReportRow, Fertilizer, Plot, Farm, FarmInvitation } from '../../../shared/models/domain.models';
+import { Plot } from '../../../shared/models/chunk.models';
+import { Fertilizer } from '../../../shared/models/fertilizer.models';
+import { Farm } from '../../../shared/models/farm.models';
+import { FarmInvitation } from '../../../shared/models/invitation.models';
+import { ReportRow } from '../../../shared/models/report.models';
 import { formatLocalDate } from '../../../shared/utils/local-date.util';
 import { ExportDispatch, ExportDispatchService, DispatchBuyer, HarvestBatch } from '../export-dispatch/export-dispatch.service';
-import { ChunkPlantation } from '../farm-workspace/farm-workspace.service';
+import { ChunkPlantation } from '../../farm-workspace/shell/farm-workspace.service';
 import { AnalyticsChartComponent } from '../analytics-chart/analytics-chart.component';
 import { FarmWorkersService, WorkerAttendanceRecord } from '../farm-workers/farm-workers.service';
-import { DashboardService } from '../farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { InviteSupervisorModalComponent } from '../invite-supervisor-modal/invite-supervisor-modal.component';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import type {
@@ -52,7 +56,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   private readonly exportService = inject(ExportDispatchService);
   private readonly reportService = inject(ReportService);
   private readonly workersService = inject(FarmWorkersService);
-  private readonly dashboardService = inject(DashboardService);
+  private readonly farmsDataService = inject(FarmsDataService);
   private readonly notifications = inject(NotificationService);
 
   protected readonly selectedRange = signal<AnalyticsRange>('30D');
@@ -728,7 +732,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     }
     this.invitationError.set('');
     try {
-      this.farmInvitations.set(await this.dashboardService.getFarmInvitations(this.farmId()));
+      this.farmInvitations.set(await this.farmsDataService.getFarmInvitations(this.farmId()));
     } catch (error) {
       this.invitationError.set(
         error instanceof Error ? error.message : 'Could not load team invitations.',
@@ -743,7 +747,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
     this.revokingInvitationId.set(invitation.id);
     this.invitationError.set('');
     try {
-      await this.dashboardService.revokeInvitation(invitation.id);
+      await this.farmsDataService.revokeInvitation(invitation.id);
       this.farmInvitations.update((invitations) => invitations.map((item) =>
         item.id === invitation.id ? { ...item, status: 'CANCELLED' } : item,
       ));

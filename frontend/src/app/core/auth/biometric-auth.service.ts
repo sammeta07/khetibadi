@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { AccessControl, NativeBiometric } from '@capgo/capacitor-native-biometric';
-import { AppUser } from '../../shared/models/domain.models';
+import { AppUser } from '../../shared/models/user.models';
 import { isAppUser } from './auth-state.service';
 
 const CREDENTIAL_SERVER = 'com.khetibadi.app';

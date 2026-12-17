@@ -75,8 +75,7 @@ export class GraphqlService {
       return existing as Promise<T>;
     }
 
-    let request: Promise<T>;
-    request = this.send<T>(query, variables, background).then((data) => {
+    const request = this.send<T>(query, variables, background).then((data) => {
       if (generation === this.cacheGeneration) {
         this.queryCache.delete(key);
         this.queryCache.set(key, data);

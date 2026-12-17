@@ -1,4 +1,4 @@
-import type { ChunkAction, FarmActionUsageCount } from '../../../shared/models/domain.models';
+import type { ChunkAction, FarmActionUsageCount } from '../../../shared/models/chunk.models';
 
 export interface FarmCardStats {
   chunksCount: number;

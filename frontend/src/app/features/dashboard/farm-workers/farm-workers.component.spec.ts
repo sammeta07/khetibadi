@@ -80,7 +80,7 @@ describe('FarmWorkersComponent', () => {
     expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-identity-row .attendance-worker-name').textContent.trim()).toBe('Shyam Lala');
     expect(fixture.nativeElement.querySelector('.attendance-base-rate').textContent).toMatch(/Base:.*350.*\/day/);
-    expect(fixture.nativeElement.querySelector('.attendance-action-row')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.attendance-buttons-grid')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-rate-field input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.edit-rate')).not.toBeNull();
 
@@ -202,19 +202,19 @@ describe('FarmWorkersComponent', () => {
   });
 
   it('uses the edited rate for marking attendance and recalculates wages optimistically', async () => {
-    let saved!: WorkerAttendance;
-    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
-    const component = fixture.componentInstance;
-    saved = {
+    const saved: WorkerAttendance = {
       id: 'saved-custom-rate',
       farmId: '24',
       workerId: worker.id,
-      date: component.selectedDate(),
+      date: '',
       status: 'HALF_DAY',
       wageEarned: 125,
       appliedDailyRate: 250,
       note: null,
     };
+    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
+    const component = fixture.componentInstance;
+    saved.date = component.selectedDate();
     component.ledger.set([{
       workerId: worker.id,
       name: worker.name,
@@ -246,19 +246,19 @@ describe('FarmWorkersComponent', () => {
   });
 
   it('saves an edited rate for existing present attendance and updates wages optimistically', async () => {
-    let saved!: WorkerAttendance;
-    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
-    const component = fixture.componentInstance;
-    saved = {
+    const saved: WorkerAttendance = {
       id: 'saved-rate-edit',
       farmId: '24',
       workerId: worker.id,
-      date: component.selectedDate(),
+      date: '',
       status: 'PRESENT',
       wageEarned: 500,
       appliedDailyRate: 500,
       note: null,
     };
+    const { fixture, workersService } = await createComponent(() => Promise.resolve(saved));
+    const component = fixture.componentInstance;
+    saved.date = component.selectedDate();
     component.attendance.set([{
       ...saved,
       wageEarned: 350,
@@ -412,7 +412,7 @@ describe('FarmWorkersComponent', () => {
     expect(sectionTabs).toContain('Payments');
     expect(sectionTabs).toContain('Workers');
     expect(fixture.nativeElement.querySelector('.mark-all-button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.attendance-choice').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.attendance-pill').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.attendance-rate-icon')).toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-rate-readonly')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.attendance-rate-readonly').textContent.replace(/\s+/g, '')).toContain('₹350/day');

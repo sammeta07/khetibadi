@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { DashboardService } from '../farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { AddFarmModalComponent } from './add-farm-modal.component';
 
 describe('AddFarmModalComponent', () => {
@@ -12,7 +12,7 @@ describe('AddFarmModalComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AddFarmModalComponent],
       providers: [
-        { provide: DashboardService, useValue: dashboard },
+        { provide: FarmsDataService, useValue: dashboard },
         { provide: NotificationService, useValue: notifications },
       ],
     }).compileComponents();

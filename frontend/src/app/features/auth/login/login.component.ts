@@ -8,11 +8,11 @@ import { CredentialStorageService } from '../../../core/auth/credential-storage.
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
-import { AppUser } from '../../../shared/models/domain.models';
+import { AppUser } from '../../../shared/models/user.models';
 import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge/environment-badge.component';
 import type { LoginResponse } from './login.models';
 import { LoginService } from './login.service';
-import { DashboardService } from '../../dashboard/farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 
 const invalidCredentialsMessage = 'Email/mobile or password is incorrect.';
 
@@ -34,7 +34,7 @@ export class LoginComponent implements OnInit {
   private readonly authState = inject(AuthStateService);
   private readonly credentialStorage = inject(CredentialStorageService);
   private readonly biometricAuth = inject(BiometricAuthService);
-  private readonly dashboardService = inject(DashboardService);
+  private readonly farmsDataService = inject(FarmsDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
@@ -260,7 +260,7 @@ export class LoginComponent implements OnInit {
     this.biometricAuth.clearBiometricPending();
     if (verifyExistingSession) {
       try {
-        const verifiedUser = await this.dashboardService.refreshCurrentUser();
+        const verifiedUser = await this.farmsDataService.refreshCurrentUser();
         if (verifiedUser.id !== user.id || this.authState.accessToken !== token) {
           throw new Error('The saved session could not be verified. Please sign in again.');
         }

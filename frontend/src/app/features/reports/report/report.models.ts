@@ -1,4 +1,5 @@
-import { Plot, ReportRow } from '../../../shared/models/domain.models';
+import { Plot } from '../../../shared/models/chunk.models';
+import { ReportRow } from '../../../shared/models/report.models';
 import { formatDateForDisplay } from '../../../shared/utils/local-date.util';
 
 export interface PlantationReportRow {

@@ -14,7 +14,6 @@ import type {
 import type {
   ContactDeleteTarget,
   GodownItemGroup,
-  GodownPurchaseCategoryEntry,
   GodownPurchaseCategoryGroup,
   GodownPurchaseGroup,
   GodownStockGroup,

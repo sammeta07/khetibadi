@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FarmWorkspaceComponent } from '../farm-workspace/farm-workspace.component';
+import { FarmWorkspaceComponent } from '../shell/farm-workspace.component';
 import { FarmWorkspaceTabComponent } from './farm-workspace-tab.component';
 
 describe('FarmWorkspaceTabComponent', () => {

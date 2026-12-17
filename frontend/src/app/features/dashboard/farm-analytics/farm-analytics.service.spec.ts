@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ExportDispatchService } from '../export-dispatch/export-dispatch.service';
 import { FarmWorkersService } from '../farm-workers/farm-workers.service';
-import { FarmWorkspaceService } from '../farm-workspace/farm-workspace.service';
+import { FarmWorkspaceService } from '../../farm-workspace/shell/farm-workspace.service';
 import { FarmAnalyticsAvailabilityService } from './farm-analytics.service';
 import { ReportService } from '../../reports/report/report.service';
 

@@ -2,9 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import type { ChunkPlantation } from './farm-workspace.service';
 import { FarmWorkspaceComponent } from './farm-workspace.component';
 import { FarmWorkspaceService } from './farm-workspace.service';
-import { GodownService } from '../farm-workspace/godown/godown.service';
-import { AuthStateService } from '../../core/auth/auth-state.service';
-import { NotificationService } from '../../core/notifications/notification.service';
+import { GodownService } from '../godown/godown.service';
+import { AuthStateService } from '../../../core/auth/auth-state.service';
+import { NotificationService } from '../../../core/notifications/notification.service';
 import { ActivatedRoute, Router } from '@angular/router';
 
 describe('FarmWorkspaceComponent', () => {

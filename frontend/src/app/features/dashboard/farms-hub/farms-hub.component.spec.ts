@@ -3,13 +3,15 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { AppUser, Farm, FarmInvitation } from '../../../shared/models/domain.models';
-import { DashboardService } from './dashboard.service';
-import { DashboardComponent } from './dashboard.component';
-import { FarmWorkspaceService } from '../farm-workspace/farm-workspace.service';
+import { Farm } from '../../../shared/models/farm.models';
+import { FarmInvitation } from '../../../shared/models/invitation.models';
+import { AppUser } from '../../../shared/models/user.models';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
+import { FarmsHubComponent } from './farms-hub.component';
+import { FarmWorkspaceService } from '../../farm-workspace/shell/farm-workspace.service';
 import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service';
 
-describe('DashboardComponent', () => {
+describe('FarmsHubComponent', () => {
   it('toggles farm card chunk status without changing the total chunk count', async () => {
     const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
     const user: AppUser = {
@@ -58,10 +60,10 @@ describe('DashboardComponent', () => {
     const notifications = { success: vi.fn(), error: vi.fn() };
 
     TestBed.configureTestingModule({
-      imports: [DashboardComponent],
+      imports: [FarmsHubComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
-        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmsDataService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
         { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
@@ -75,10 +77,10 @@ describe('DashboardComponent', () => {
         { provide: NotificationService, useValue: notifications },
       ],
     });
-    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
     await TestBed.compileComponents();
 
-    const fixture = TestBed.createComponent(DashboardComponent);
+    const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.componentInstance.farmStats.set({
@@ -187,13 +189,20 @@ describe('DashboardComponent', () => {
       isDisabled: true,
       canDisable: true,
     };
+    const plantationAction = {
+      id: '1',
+      code: 'PLANTATION' as const,
+      label: 'Plantation',
+      sortOrder: 2,
+      isActive: true,
+    };
     const currentStats = {
       chunksCount: 1,
       activeSupervisorCount: 1,
       workersCount: 0,
       godownStockValue: 0,
       chunks: [existingChunk],
-      effectiveActions: [],
+      effectiveActions: [plantationAction],
       actionUsageCounts: [],
     };
     const refreshedStats = {
@@ -223,10 +232,10 @@ describe('DashboardComponent', () => {
     };
 
     TestBed.configureTestingModule({
-      imports: [DashboardComponent],
+      imports: [FarmsHubComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
-        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmsDataService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
         { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
@@ -240,17 +249,15 @@ describe('DashboardComponent', () => {
         { provide: NotificationService, useValue: notifications },
       ],
     });
-    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
     await TestBed.compileComponents();
 
-    const fixture = TestBed.createComponent(DashboardComponent);
+    const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     dashboardService.getFarmCardStats.mockResolvedValue(refreshedStats);
     fixture.componentInstance.farmStats.set({ [farm.id]: currentStats });
-    fixture.componentInstance.chunkActions.set([
-      { id: '1', code: 'PLANTATION', label: 'Plantation', sortOrder: 2, isActive: true },
-    ]);
+    fixture.componentInstance.chunkActions.set([plantationAction]);
     fixture.componentInstance.setChunkCodesForFarm(farm.id, 'C2');
 
     const event = {
@@ -320,10 +327,11 @@ describe('DashboardComponent', () => {
     const router = { navigate: vi.fn().mockResolvedValue(true) };
 
     TestBed.configureTestingModule({
-      imports: [DashboardComponent],
+      imports: [FarmsHubComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
-        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmsDataService, useValue: dashboardService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
@@ -335,10 +343,10 @@ describe('DashboardComponent', () => {
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
-    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
     await TestBed.compileComponents();
 
-    const fixture = TestBed.createComponent(DashboardComponent);
+    const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
@@ -400,10 +408,11 @@ describe('DashboardComponent', () => {
     };
 
     TestBed.configureTestingModule({
-      imports: [DashboardComponent],
+      imports: [FarmsHubComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
-        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmsDataService, useValue: dashboardService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
@@ -415,10 +424,10 @@ describe('DashboardComponent', () => {
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
-    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
     await TestBed.compileComponents();
 
-    const fixture = TestBed.createComponent(DashboardComponent);
+    const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.componentInstance.openFarm(managedFarm);
@@ -433,7 +442,9 @@ describe('DashboardComponent', () => {
     fixture.componentInstance['openInviteModal'](ownedFarm);
     fixture.componentInstance['onSupervisorInvitationSent']();
     expect(fixture.componentInstance['inviteFarm']).toBeNull();
-    expect(dashboardService.getDashboardData).toHaveBeenCalledTimes(refreshCount + 1);
+    await vi.waitFor(() =>
+      expect(dashboardService.getDashboardData).toHaveBeenCalledTimes(refreshCount + 1),
+    );
   });
 
   it('does not load farm stats or show errors after the dashboard session ends', async () => {
@@ -476,10 +487,11 @@ describe('DashboardComponent', () => {
     };
 
     TestBed.configureTestingModule({
-      imports: [DashboardComponent],
+      imports: [FarmsHubComponent],
       providers: [
         { provide: AuthStateService, useValue: authState },
-        { provide: DashboardService, useValue: dashboardService },
+        { provide: FarmsDataService, useValue: dashboardService },
+        { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
@@ -491,12 +503,12 @@ describe('DashboardComponent', () => {
         { provide: NotificationService, useValue: notifications },
       ],
     });
-    TestBed.overrideComponent(DashboardComponent, { set: { template: '' } });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
     await TestBed.compileComponents();
 
-    const fixture = TestBed.createComponent(DashboardComponent);
+    const fixture = TestBed.createComponent(FarmsHubComponent);
     fixture.detectChanges();
-    expect(dashboardService.getDashboardData).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(dashboardService.getDashboardData).toHaveBeenCalledOnce());
 
     currentUser = null;
     currentToken = '';

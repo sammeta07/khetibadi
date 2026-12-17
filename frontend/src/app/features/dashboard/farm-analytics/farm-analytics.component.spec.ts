@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { ReportService } from '../../reports/report/report.service';
 import { ExportDispatch, ExportDispatchService, HarvestBatch } from '../export-dispatch/export-dispatch.service';
-import { ChunkPlantation } from '../farm-workspace/farm-workspace.service';
+import { ChunkPlantation } from '../../farm-workspace/shell/farm-workspace.service';
 import { FarmWorkersService } from '../farm-workers/farm-workers.service';
 import { FarmAnalyticsComponent } from './farm-analytics.component';
-import { DashboardService } from '../farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 
 describe('FarmAnalyticsComponent', () => {
@@ -22,7 +22,7 @@ describe('FarmAnalyticsComponent', () => {
         },
         { provide: ReportService, useValue: { getFarmReport: vi.fn().mockResolvedValue({ dailyEntries: [] }) } },
         { provide: FarmWorkersService, useValue: { getAttendanceRange: vi.fn().mockResolvedValue([]) } },
-        { provide: DashboardService, useValue: { getFarmInvitations: vi.fn(), revokeInvitation: vi.fn() } },
+        { provide: FarmsDataService, useValue: { getFarmInvitations: vi.fn(), revokeInvitation: vi.fn() } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();

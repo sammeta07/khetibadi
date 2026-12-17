@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { FarmInvitation } from '../../../shared/models/domain.models';
+import type { FarmInvitation } from '../../../shared/models/invitation.models';
 
 @Injectable({ providedIn: 'root' })
 export class FarmsHubContentService {

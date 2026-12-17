@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import type { AppUser } from '../../../shared/models/domain.models';
+import type { AppUser } from '../../../shared/models/user.models';
 import type { ChangeAccountPasswordInput, UpdateAccountProfileInput } from './account-details-modal.models';
 
 @Injectable({ providedIn: 'root' })

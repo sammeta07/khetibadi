@@ -6,7 +6,9 @@ import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog/conf
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
-import { AppUser, Farm, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
+import { Farm, FarmMasterData } from '../../shared/models/farm.models';
+import { AppUser } from '../../shared/models/user.models';
+import { FarmWorkerSummary } from '../../shared/models/worker.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { FertilizerDraft } from './farm-setup.models';
 import { FarmSetupService } from './farm-setup.service';
@@ -57,12 +59,12 @@ export class FarmSetupComponent implements OnInit {
   protected errorMessage = '';
   protected successMessage = '';
   protected busy = false;
-  protected pendingWorkerRemoval: FarmWorker | null = null;
+  protected pendingWorkerRemoval: FarmWorkerSummary | null = null;
 
   ngOnInit(): void {
     this.user = this.authState.user();
     if (this.user) {
-      this.patchUser(this.user);
+      this.patchUser();
     }
     if (this.route.snapshot.data['mode'] === 'manage') {
       this.farm = this.authState.activeFarm();
@@ -72,11 +74,11 @@ export class FarmSetupComponent implements OnInit {
     }
   }
 
-  protected get activeWorkers(): FarmWorker[] {
+  protected get activeWorkers(): FarmWorkerSummary[] {
     return this.masterData?.workers.filter((worker) => worker.is_active) ?? [];
   }
 
-  protected get inactiveWorkers(): FarmWorker[] {
+  protected get inactiveWorkers(): FarmWorkerSummary[] {
     return this.masterData?.workers.filter((worker) => !worker.is_active) ?? [];
   }
 
@@ -198,7 +200,7 @@ export class FarmSetupComponent implements OnInit {
     }
   }
 
-  protected async setWorkerActive(worker: FarmWorker, isActive: boolean): Promise<void> {
+  protected async setWorkerActive(worker: FarmWorkerSummary, isActive: boolean): Promise<void> {
     if (!this.farm) {
       return;
     }
@@ -242,7 +244,7 @@ export class FarmSetupComponent implements OnInit {
     }
   }
 
-  protected requestWorkerRemoval(worker: FarmWorker): void {
+  protected requestWorkerRemoval(worker: FarmWorkerSummary): void {
     this.pendingWorkerRemoval = worker;
   }
 
@@ -305,7 +307,7 @@ export class FarmSetupComponent implements OnInit {
     return codes.map((code) => code.toUpperCase());
   }
 
-  private patchUser(user: AppUser): void {
+  private patchUser(): void {
     this.farmForm.patchValue({
       farmName: '',
       location: '',

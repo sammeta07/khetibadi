@@ -3,14 +3,14 @@ import { Router } from '@angular/router';
 import { AuthStateService } from '../core/auth/auth-state.service';
 import { BiometricAuthService, isJwtExpired } from '../core/auth/biometric-auth.service';
 import { NotificationService } from '../core/notifications/notification.service';
-import { DashboardService } from '../features/dashboard/farms-hub/dashboard.service';
+import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
 
 @Injectable({ providedIn: 'root' })
 export class AppService {
   private readonly authState = inject(AuthStateService);
   private readonly biometricAuth = inject(BiometricAuthService);
   private readonly notifications = inject(NotificationService);
-  private readonly dashboardService = inject(DashboardService);
+  private readonly farmsDataService = inject(FarmsDataService);
   private readonly router = inject(Router);
 
   async initializeStoredSession(): Promise<void> {
@@ -41,7 +41,7 @@ export class AppService {
     }
 
     try {
-      const verifiedUser = await this.dashboardService.refreshCurrentUser();
+      const verifiedUser = await this.farmsDataService.refreshCurrentUser();
       if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
         return;
       }
@@ -82,7 +82,7 @@ export class AppService {
 
       this.authState.setAccessToken(session.token);
       this.authState.setUser(session.user);
-      const verifiedUser = await this.dashboardService.refreshCurrentUser();
+      const verifiedUser = await this.farmsDataService.refreshCurrentUser();
       if (
         this.authState.accessToken !== session.token ||
         this.authState.user()?.id !== session.user.id ||

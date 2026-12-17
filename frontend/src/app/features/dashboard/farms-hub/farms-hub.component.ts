@@ -1,17 +1,19 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
-import { ChunkAction, Farm, FarmActionUsageCount, FarmInvitation } from '../../../shared/models/domain.models';
+import { ChunkAction } from '../../../shared/models/chunk.models';
+import { Farm } from '../../../shared/models/farm.models';
+import { FarmInvitation } from '../../../shared/models/invitation.models';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { AddFarmModalComponent } from '../add-farm-modal/add-farm-modal.component';
-import { DashboardService } from './dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { InviteSupervisorModalComponent } from '../invite-supervisor-modal/invite-supervisor-modal.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service';
-import { FarmWorkspaceService, parseChunkCodeInput } from '../farm-workspace/farm-workspace.service';
-import type { FarmCardChunk, FarmCardStats } from './dashboard.models';
+import { FarmWorkspaceService, parseChunkCodeInput } from '../../farm-workspace/shell/farm-workspace.service';
+import type { FarmCardChunk, FarmCardStats } from './farms-hub.models';
 
 @Component({
   selector: 'app-farms-hub',
@@ -23,12 +25,12 @@ import type { FarmCardChunk, FarmCardStats } from './dashboard.models';
     SmartTitleCasePipe,
     RouterOutlet,
   ],
-  templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss',
+  templateUrl: './farms-hub.component.html',
+  styleUrl: './farms-hub.component.scss',
 })
 export class FarmsHubComponent implements OnInit {
   readonly authState = inject(AuthStateService);
-  private readonly dashboardService = inject(DashboardService);
+  private readonly farmsDataService = inject(FarmsDataService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
@@ -124,7 +126,7 @@ export class FarmsHubComponent implements OnInit {
     }
     try {
       this.chunkActions.set(await this.chunkActionsService.getActive());
-      const dashboardData = await this.dashboardService.getDashboardData((fresh) => {
+      const dashboardData = await this.farmsDataService.getDashboardData((fresh) => {
         if (!isCurrentSession()) {
           return;
         }
@@ -148,7 +150,7 @@ export class FarmsHubComponent implements OnInit {
       const stats = await Promise.all(
         uniqueFarms.map(async (farm) => [
           farm.id,
-          await this.dashboardService.getFarmCardStats(farm.id, (fresh) => {
+          await this.farmsDataService.getFarmCardStats(farm.id, (fresh) => {
             if (isCurrentSession()) {
               this.farmStats.update((stats) => ({ ...stats, [farm.id]: fresh }));
             }
@@ -282,7 +284,7 @@ export class FarmsHubComponent implements OnInit {
     }
     this.deletingFarmId = farm.id;
     try {
-      await this.dashboardService.deleteFarm(farm.id);
+      await this.farmsDataService.deleteFarm(farm.id);
       this.farmToDelete = null;
       this.notifications.success('Farm and its data deleted.');
       if (this.authState.activeFarmId() === farm.id) {
@@ -317,7 +319,7 @@ export class FarmsHubComponent implements OnInit {
       this.notifications.error('Farm ID is invalid.');
       return;
     }
-    this.dashboardService.selectFarm(normalizedFarmId);
+    this.farmsDataService.selectFarm(normalizedFarmId);
     void this.router.navigate(['/farms', farmId, 'workspace', 'entry']);
   }
 
@@ -520,7 +522,7 @@ export class FarmsHubComponent implements OnInit {
     }
 
     try {
-      const freshStats = await this.dashboardService.getFarmCardStats(farmId);
+      const freshStats = await this.farmsDataService.getFarmCardStats(farmId);
       this.farmStats.update((stats) => ({ ...stats, [farmId]: freshStats }));
     } catch (error) {
       this.notifications.error(
@@ -538,7 +540,7 @@ export class FarmsHubComponent implements OnInit {
     this.invitationAction = { id: invitation.id, action: accept ? 'accept' : 'reject' };
     try {
       const token = invitation.id === this.invitationId ? this.invitationToken : null;
-      const updatedInvitation = await this.dashboardService.respondToInvitation(invitation.id, accept, token);
+      const updatedInvitation = await this.farmsDataService.respondToInvitation(invitation.id, accept, token);
       this.receivedInvitations = this.receivedInvitations.map((item) =>
         item.id === invitation.id ? updatedInvitation : item,
       );
@@ -569,7 +571,7 @@ export class FarmsHubComponent implements OnInit {
     }
     this.sentInvitationActionId = invitation.id;
     try {
-      await this.dashboardService.revokeInvitation(invitation.id);
+      await this.farmsDataService.revokeInvitation(invitation.id);
       this.sentInvitations = this.sentInvitations.map((item) =>
         item.id === invitation.id
           ? { ...item, status: 'CANCELLED', responded_at: new Date().toISOString() }
@@ -584,5 +586,3 @@ export class FarmsHubComponent implements OnInit {
   }
 
 }
-
-export { FarmsHubComponent as DashboardComponent };

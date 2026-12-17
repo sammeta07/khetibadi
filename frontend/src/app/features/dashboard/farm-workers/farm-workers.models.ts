@@ -1,9 +1,4 @@
-import type {
-  FarmWorker,
-  WorkerAttendanceRecord,
-  WorkerLedgerEntry,
-  WorkerRoleTag,
-} from './farm-workers.service';
+import type { FarmWorker } from './farm-workers.service';
 
 export type WorkersSection = 'attendance' | 'ledger' | 'workers' | 'register';
 

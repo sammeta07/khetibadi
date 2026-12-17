@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import { Plot } from '../../../shared/models/domain.models';
+import { Plot } from '../../../shared/models/chunk.models';
 import { FarmReportResponse, ReportPlotsResponse } from './report.models';
 
 @Injectable({ providedIn: 'root' })

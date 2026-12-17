@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Farm } from '../../../shared/models/domain.models';
+import { Farm } from '../../../shared/models/farm.models';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { DashboardService } from '../farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
 
 const farm: Farm = {
@@ -24,7 +24,7 @@ describe('InviteSupervisorModalComponent', () => {
     await TestBed.configureTestingModule({
       imports: [InviteSupervisorModalComponent],
       providers: [
-        { provide: DashboardService, useValue: dashboard },
+        { provide: FarmsDataService, useValue: dashboard },
         { provide: NotificationService, useValue: notifications },
       ],
     }).compileComponents();

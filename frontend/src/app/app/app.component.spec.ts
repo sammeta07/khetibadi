@@ -9,8 +9,8 @@ import { NotificationService } from '../core/notifications/notification.service'
 import { apiErrorInterceptor } from '../core/interceptors/api-error.interceptor';
 import { authHeaderInterceptor } from '../core/interceptors/auth-header.interceptor';
 import { graphqlEndpointInterceptor } from '../core/interceptors/graphql-endpoint.interceptor';
-import { DashboardService } from '../features/dashboard/farms-hub/dashboard.service';
-import { AppUser } from '../shared/models/domain.models';
+import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
+import { AppUser } from '../shared/models/user.models';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -107,7 +107,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('खेती का हिसाब, आसान');
+    expect(compiled.querySelector('h1')?.textContent?.trim()).toBe('KhetiBadi');
   });
 
   it('should show password-based account registration after selecting create account', async () => {
@@ -115,12 +115,13 @@ describe('AppComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/login');
     fixture.detectChanges();
     const createAccountButton = [...fixture.nativeElement.querySelectorAll('button')]
-      .find((button: HTMLButtonElement) => button.textContent?.includes('Create a new account')) as HTMLButtonElement;
+      .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Create New Account') as HTMLButtonElement;
     createAccountButton.click();
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('Create an account');
+    expect(fixture.nativeElement.querySelector('#create-account-title')?.textContent?.trim())
+      .toBe('Create Account');
     expect(fixture.nativeElement.querySelector('input[formControlName="name"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[formControlName="email"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[formControlName="mobile"]')).not.toBeNull();
@@ -169,7 +170,7 @@ describe('AppComponent biometric startup', () => {
       biometric.clearBiometricPending();
       return { token: validTestToken(), user };
     });
-    vi.spyOn(TestBed.inject(DashboardService), 'refreshCurrentUser').mockResolvedValue(user);
+    vi.spyOn(TestBed.inject(FarmsDataService), 'refreshCurrentUser').mockResolvedValue(user);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     await app['initializeStoredSession']();

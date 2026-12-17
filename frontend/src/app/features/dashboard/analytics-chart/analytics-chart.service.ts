@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Chart, registerables } from 'chart.js';
-import type { ChartConfiguration, ChartData, ChartOptions, ChartType } from 'chart.js';
+import type { ChartConfiguration, ChartOptions, ChartType } from 'chart.js';
 import type { AnalyticsChartModel } from './analytics-chart.models';
 
 Chart.register(...registerables);

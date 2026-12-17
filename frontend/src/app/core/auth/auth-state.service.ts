@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { AppUser, Farm, FarmOption } from '../../shared/models/domain.models';
+import { Farm, FarmOption } from '../../shared/models/farm.models';
+import { AppUser } from '../../shared/models/user.models';
 
 const USER_STORAGE_KEY = 'current_user';
 const FARM_STORAGE_KEY = 'khetibadi-active-farm';

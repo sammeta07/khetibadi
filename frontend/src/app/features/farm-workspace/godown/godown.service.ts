@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import { ChunkActionCode } from '../../../shared/models/domain.models';
+import { ChunkActionCode } from '../../../shared/models/chunk.models';
 
 export type GodownCategory =
   | ChunkActionCode

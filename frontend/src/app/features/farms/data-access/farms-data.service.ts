@@ -1,13 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
-import {
-  AppUser,
-  ChunkAction,
-  Farm,
-  FarmActionUsageCount,
-  FarmInvitation,
-} from '../../../shared/models/domain.models';
+import { ChunkAction, FarmActionUsageCount } from '../../../shared/models/chunk.models';
+import { Farm } from '../../../shared/models/farm.models';
+import { FarmInvitation } from '../../../shared/models/invitation.models';
+import { AppUser } from '../../../shared/models/user.models';
 import { RegisterFarmInput } from '../../farm-setup/farm-setup.models';
 
 interface DashboardData {
@@ -17,7 +14,7 @@ interface DashboardData {
 }
 
 @Injectable({ providedIn: 'root' })
-export class DashboardService {
+export class FarmsDataService {
   private readonly authState = inject(AuthStateService);
   private readonly graphql = inject(GraphqlService);
 

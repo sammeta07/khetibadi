@@ -1,9 +1,6 @@
-import {
-  Farm,
-  FarmMasterData,
-  Fertilizer,
-  Plot,
-} from '../../shared/models/domain.models';
+import { Plot } from '../../shared/models/chunk.models';
+import { Fertilizer } from '../../shared/models/fertilizer.models';
+import { Farm } from '../../shared/models/farm.models';
 
 export interface FarmMasterResponse {
   getFarmMasterData: {

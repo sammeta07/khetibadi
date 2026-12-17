@@ -3,7 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import type { AppUser } from '../../../shared/models/domain.models';
+import type { AppUser } from '../../../shared/models/user.models';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AccountDetailsModalService } from './account-details-modal.service';
 import type { ChangeAccountPasswordInput, UpdateAccountProfileInput } from './account-details-modal.models';

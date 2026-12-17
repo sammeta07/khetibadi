@@ -8,15 +8,12 @@ import type {
   CompanyDispatchGroup,
   DispatchDisplayStatus,
   DispatchItemForm,
-  DispatchRecordView,
   DispatchStockItem,
   DropdownPosition,
   ExportDispatchView,
   LastSoldRate,
   StockCropGroup,
   StockCropGroupBuilder,
-  StockGradeGroup,
-  StockGradeGroupBuilder,
 } from './export-dispatch.models';
 import { ExportDispatchService } from './export-dispatch.service';
 import type {
@@ -51,6 +48,7 @@ const STOCK_UNIT_LABELS: Record<string, string> = {
 })
 export class ExportDispatchComponent implements OnInit {
   readonly farmId = input.required<string>();
+  // eslint-disable-next-line @angular-eslint/no-input-rename
   readonly readOnly = input(false, { alias: 'readonly' });
   readonly view = input<ExportDispatchView>('dispatches');
 

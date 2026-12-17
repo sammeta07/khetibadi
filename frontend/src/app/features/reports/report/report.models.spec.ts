@@ -1,4 +1,4 @@
-import { ReportRow } from '../../../shared/models/domain.models';
+import { ReportRow } from '../../../shared/models/report.models';
 import {
   fertilizerNamesForPdf,
   groupDailyReportRows,

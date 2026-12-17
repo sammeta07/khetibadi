@@ -30,7 +30,7 @@ export const appRoutes: Routes = [
     canActivate: [signedInGuard],
     canActivateChild: [signedInGuard],
     loadComponent: () =>
-      import('./features/dashboard/farms-hub/dashboard.component').then((module) => module.FarmsHubComponent),
+      import('./features/dashboard/farms-hub/farms-hub.component').then((module) => module.FarmsHubComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'my-farms' },
       { path: 'managed', pathMatch: 'full', redirectTo: 'my-farms' },
@@ -66,7 +66,7 @@ export const appRoutes: Routes = [
     canActivate: [signedInGuard],
     canActivateChild: [signedInGuard],
     loadComponent: () =>
-      import('./features/dashboard/farm-workspace/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
+      import('./features/farm-workspace/shell/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: defaultFarmWorkspaceRedirect },
       {
@@ -77,7 +77,7 @@ export const appRoutes: Routes = [
             path: 'entry',
             data: { workspaceTab: 'entry' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -85,7 +85,7 @@ export const appRoutes: Routes = [
             path: 'stock-in',
             data: { workspaceTab: 'stock-in' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -98,7 +98,7 @@ export const appRoutes: Routes = [
             path: 'exports',
             data: { workspaceTab: 'exports' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+              import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -115,7 +115,7 @@ export const appRoutes: Routes = [
         path: 'reports',
         data: { farmSection: 'reports', workspaceTab: 'reports' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+          import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -123,7 +123,7 @@ export const appRoutes: Routes = [
         path: 'workers',
         data: { farmSection: 'workers', workspaceTab: 'workers' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+          import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -131,7 +131,7 @@ export const appRoutes: Routes = [
         path: 'chunks',
         data: { workspaceTab: 'chunks' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+          import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -139,7 +139,7 @@ export const appRoutes: Routes = [
         path: 'analytics',
         data: { workspaceTab: 'analytics' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
+          import('./features/farm-workspace/workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },

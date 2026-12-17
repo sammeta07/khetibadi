@@ -4,7 +4,7 @@ import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { DashboardService } from '../../dashboard/farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { LoginService } from './login.service';
 import { LoginComponent } from './login.component';
 
@@ -29,7 +29,7 @@ describe('LoginComponent', () => {
     expect(component['isCreateAccountOpen']).toBe(false);
 
     const createAccountLink = fixture.nativeElement.querySelector(
-      '.create-account-link',
+      'button.button-secondary',
     ) as HTMLButtonElement;
     createAccountLink.click();
     fixture.detectChanges();
@@ -178,7 +178,7 @@ describe('LoginComponent', () => {
       confirmPassword: 'password',
     });
     const createAccountLink = fixture.nativeElement.querySelector(
-      '.create-account-link',
+      'button.button-secondary',
     ) as HTMLButtonElement;
     createAccountLink.click();
     fixture.detectChanges();
@@ -227,7 +227,7 @@ async function createFixture(loginService: {
         },
       },
       {
-        provide: DashboardService,
+        provide: FarmsDataService,
         useValue: { refreshCurrentUser: vi.fn() },
       },
       {

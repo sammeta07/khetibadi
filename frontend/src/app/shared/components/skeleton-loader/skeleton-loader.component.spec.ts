@@ -14,6 +14,6 @@ describe('SkeletonLoaderComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.getAttribute('aria-busy')).toBe('true');
     expect(element.getAttribute('aria-label')).toBe('Loading chunks and fertilizers');
-    expect(element.querySelector('.loading-selection-grid')).not.toBeNull();
+    expect(element.querySelector('.daily-skeleton-selection-grid')).not.toBeNull();
   });
 });

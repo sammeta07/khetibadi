@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { ChunkAction } from '../../shared/models/domain.models';
+import { ChunkAction } from '../../shared/models/chunk.models';
 
 @Injectable({ providedIn: 'root' })
 export class ChunkActionsService {

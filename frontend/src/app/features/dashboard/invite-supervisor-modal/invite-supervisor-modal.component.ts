@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { Farm } from '../../../shared/models/domain.models';
+import type { Farm } from '../../../shared/models/farm.models';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import type { InviteSupervisorFormControls } from './invite-supervisor-modal.models';

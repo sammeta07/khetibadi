@@ -4,19 +4,20 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, map } from 'rxjs';
-import { FarmWorkspaceComponent } from '../farm-workspace/farm-workspace.component';
+import { FarmWorkspaceComponent } from '../shell/farm-workspace.component';
 import { ReportComponent } from '../../reports/report/report.component';
-import { ExportDispatchComponent } from '../export-dispatch/export-dispatch.component';
-import { FarmAnalyticsComponent } from '../farm-analytics/farm-analytics.component';
-import { FarmWorkersComponent } from '../farm-workers/farm-workers.component';
+import { ExportDispatchComponent } from '../../dashboard/export-dispatch/export-dispatch.component';
+import { FarmAnalyticsComponent } from '../../dashboard/farm-analytics/farm-analytics.component';
+import { FarmWorkersComponent } from '../../dashboard/farm-workers/farm-workers.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
-import type { ChunkAction, Fertilizer, Plot } from '../../../shared/models/domain.models';
-import type { ChunkPlantation, HarvestPlantationSummary } from '../farm-workspace/farm-workspace.service';
-import type { GodownItem } from '../../farm-workspace/godown/godown.service';
+import type { ChunkAction, Plot } from '../../../shared/models/chunk.models';
+import type { Fertilizer } from '../../../shared/models/fertilizer.models';
+import type { ChunkPlantation, HarvestPlantationSummary } from '../shell/farm-workspace.service';
+import type { GodownItem } from '../godown/godown.service';
 import type {
   ExpectedYieldType,
   HarvestGrade,

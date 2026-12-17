@@ -2,25 +2,25 @@ import { Capacitor } from '@capacitor/core';
 import {
   AuthenticationStrength,
   BiometryType,
+  NativeBiometric,
 } from '@capgo/capacitor-native-biometric';
-import { AppUser } from '../../shared/models/domain.models';
-import { BiometricAuthService, isJwtExpired } from './biometric-auth.service';
-
-const biometricMocks = vi.hoisted(() => ({
-  isAvailable: vi.fn(),
-  isCredentialsSaved: vi.fn(),
-  getSecureCredentials: vi.fn(),
-  setCredentials: vi.fn(),
-  deleteCredentials: vi.fn(),
-  verifyIdentity: vi.fn(),
-}));
+import { AppUser } from '../../shared/models/user.models';
 
 vi.mock('@capgo/capacitor-native-biometric', () => ({
   AccessControl: { BIOMETRY_ANY: 1 },
   AuthenticationStrength: { STRONG: 1 },
   BiometryType: { FINGERPRINT: 3 },
-  NativeBiometric: biometricMocks,
+  NativeBiometric: {
+    isAvailable: vi.fn(),
+    isCredentialsSaved: vi.fn(),
+    getSecureCredentials: vi.fn(),
+    setCredentials: vi.fn(),
+    deleteCredentials: vi.fn(),
+    verifyIdentity: vi.fn(),
+  },
 }));
+
+const biometricMocks = vi.mocked(NativeBiometric);
 
 const tokenWithExpiration = (expiration: number): string => {
   const payload = btoa(JSON.stringify({ exp: expiration }))
@@ -29,20 +29,6 @@ const tokenWithExpiration = (expiration: number): string => {
     .replace(/=+$/, '');
   return `header.${payload}.signature`;
 };
-
-describe('isJwtExpired', () => {
-  it('identifies expired JWTs', () => {
-    expect(isJwtExpired(tokenWithExpiration(1), 2000)).toBe(true);
-  });
-
-  it('keeps JWTs valid until their expiration time', () => {
-    expect(isJwtExpired(tokenWithExpiration(3), 2000)).toBe(false);
-  });
-
-  it('treats malformed JWTs as expired', () => {
-    expect(isJwtExpired('not-a-jwt')).toBe(true);
-  });
-});
 
 describe('BiometricAuthService', () => {
   const user: AppUser = {
@@ -81,6 +67,7 @@ describe('BiometricAuthService', () => {
   });
 
   it('does not enable biometrics just because the device supports them', async () => {
+    const { BiometricAuthService } = await import('./biometric-auth.service');
     const service = new BiometricAuthService();
 
     await service.refreshAvailability();
@@ -93,6 +80,7 @@ describe('BiometricAuthService', () => {
   });
 
   it('verifies identity once before saving an explicitly enabled biometric session', async () => {
+    const { BiometricAuthService } = await import('./biometric-auth.service');
     const service = new BiometricAuthService();
     biometricMocks.verifyIdentity.mockImplementation(async () => {
       expect(biometricMocks.setCredentials).not.toHaveBeenCalled();
@@ -113,6 +101,7 @@ describe('BiometricAuthService', () => {
   });
 
   it('honors explicit opt-out but saves the session when re-enabled', async () => {
+    const { BiometricAuthService } = await import('./biometric-auth.service');
     const service = new BiometricAuthService();
     localStorage.setItem('khetibadi_remembered_user', user.email ?? '');
 
@@ -135,6 +124,7 @@ describe('BiometricAuthService', () => {
 
   it('keeps biometric unlock pending only while the prompt is active', async () => {
     localStorage.setItem('biometricEnabled', 'true');
+    const { BiometricAuthService } = await import('./biometric-auth.service');
     const service = new BiometricAuthService();
     const token = tokenWithExpiration(Math.floor(Date.now() / 1000) + 3600);
     biometricMocks.isCredentialsSaved.mockResolvedValue({ isSaved: true });
@@ -153,6 +143,7 @@ describe('BiometricAuthService', () => {
     localStorage.setItem('khetibadi-biometric-login-enabled', 'true');
     biometricMocks.isCredentialsSaved.mockResolvedValue({ isSaved: true });
 
+    const { BiometricAuthService } = await import('./biometric-auth.service');
     const service = new BiometricAuthService();
     await service.refreshAvailability();
 
@@ -161,5 +152,22 @@ describe('BiometricAuthService', () => {
     expect(localStorage.getItem('biometricEnabled')).toBeNull();
     expect(localStorage.getItem('khetibadi-biometric-login-enabled')).toBeNull();
     expect(biometricMocks.deleteCredentials).toHaveBeenCalledOnce();
+  });
+});
+
+describe('isJwtExpired', () => {
+  it('identifies expired JWTs', async () => {
+    const { isJwtExpired } = await import('./biometric-auth.service');
+    expect(isJwtExpired(tokenWithExpiration(1), 2000)).toBe(true);
+  });
+
+  it('keeps JWTs valid until their expiration time', async () => {
+    const { isJwtExpired } = await import('./biometric-auth.service');
+    expect(isJwtExpired(tokenWithExpiration(3), 2000)).toBe(false);
+  });
+
+  it('treats malformed JWTs as expired', async () => {
+    const { isJwtExpired } = await import('./biometric-auth.service');
+    expect(isJwtExpired('not-a-jwt')).toBe(true);
   });
 });

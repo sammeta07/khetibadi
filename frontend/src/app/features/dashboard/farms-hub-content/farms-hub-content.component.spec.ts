@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { FarmsHubComponent } from '../farms-hub/dashboard.component';
+import type { FarmInvitation } from '../../../shared/models/invitation.models';
+import { FarmsHubComponent } from '../farms-hub/farms-hub.component';
 import { FarmsHubContentComponent } from './farms-hub-content.component';
 
 describe('FarmsHubContentComponent', () => {
@@ -27,10 +28,29 @@ describe('FarmsHubContentComponent', () => {
     expect(component['activeTab']()).toBe('owned');
     routeData.next({ hubTab: 'invitations' });
     expect(component['activeTab']()).toBe('invitations');
-    expect(component['assignedChunkLabel']([
-      { id: 'chunk-1', chunk_code: 'C1', area_size: 1 },
-      { id: 'chunk-2', chunk_code: 'C2', area_size: 2 },
-    ])).toBe('C1, C2');
+    const invitation: FarmInvitation = {
+      id: 'invitation-1',
+      farm_id: 'farm-1',
+      farm_name: 'Farm',
+      location: null,
+      owner_name: 'Owner',
+      owner_email: null,
+      owner_mobile: null,
+      invited_by_name: 'Owner',
+      invitee_email: null,
+      invitee_mobile: null,
+      invitee_name: null,
+      assigned_chunks: [
+        { id: 'chunk-1', chunk_code: 'C1', area_size: 1 },
+        { id: 'chunk-2', chunk_code: 'C2', area_size: 2 },
+      ],
+      role: 'SUPERVISOR',
+      status: 'PENDING',
+      created_at: '2026-12-17T00:00:00Z',
+      responded_at: null,
+      token: null,
+    };
+    expect(component['assignedChunkLabel'](invitation)).toBe('C1, C2');
 
     fixture.destroy();
   });

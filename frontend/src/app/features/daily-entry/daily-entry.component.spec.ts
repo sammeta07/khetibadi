@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { AppUser, FarmMasterData } from '../../shared/models/domain.models';
+import type { GodownStock } from '../farm-workspace/godown/godown.service';
+import { FarmMasterData } from '../../shared/models/farm.models';
+import { AppUser } from '../../shared/models/user.models';
 import { DailyEntryService } from './daily-entry.service';
 import { DailyEntryComponent } from './daily-entry.component';
 
@@ -67,7 +69,19 @@ describe('DailyEntryComponent', () => {
       workers: [],
     };
     const getFarmMasterData = vi.fn().mockResolvedValue(masterData);
-    const getGodownStockSummary = vi.fn().mockResolvedValue([]);
+    const godownStock = ['Urea', 'Potassium', 'Calcium', 'Iron', 'Zinc', 'Boron']
+      .map<GodownStock>((name, index) => ({
+        itemId: `stock-${index}`,
+        name,
+        category: 'FERTILIZER_PESTICIDE',
+        unit: 'kg',
+        purchasedQty: 10,
+        usedQty: 0,
+        availableQty: 10,
+        avgUnitCost: 0,
+        stockValue: 0,
+      }));
+    const getGodownStockSummary = vi.fn().mockResolvedValue(godownStock);
     const saveDailyEntries = vi.fn().mockResolvedValue(true);
     const entryService = { getFarmMasterData, getGodownStockSummary, saveDailyEntries };
     const user: AppUser = {
@@ -110,7 +124,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.componentInstance['selectablePlots']()).toHaveLength(1);
     expect(getFarmMasterData).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.entry-selection-grid fieldset')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.entry-form fieldset.choice-group')).toHaveLength(3);
     expect(fixture.nativeElement.querySelectorAll('.fertilizer-quantity input')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.fertilizer-quantity input').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.fertilizer-row select')).toBeNull();
@@ -123,7 +137,7 @@ describe('DailyEntryComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('C2');
     expect(fixture.nativeElement.querySelector('.fertilizer-quantity-unit')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Chunks (0 selected)');
-    expect(fixture.nativeElement.textContent).toContain('Fertilizers used (0)');
+    expect(fixture.nativeElement.textContent).toContain('Godown Items (0 selected)');
     fixture.componentRef.setInput('farmFertilizers', [
       {
         id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',
@@ -154,17 +168,18 @@ describe('DailyEntryComponent', () => {
       })),
     ]);
     fixture.detectChanges();
-    const fertilizerSearch = fixture.nativeElement.querySelector(
-      '.fertilizer-search input',
+    const godownSearch = fixture.nativeElement.querySelector(
+      '[aria-label="Available Godown items"] input[aria-label="Search Godown items"]',
     ) as HTMLInputElement;
-    expect(fertilizerSearch).not.toBeNull();
-    fertilizerSearch.value = 'potassium';
-    fertilizerSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(godownSearch).not.toBeNull();
+    godownSearch.value = 'potassium';
+    godownSearch.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.fertilizer-row')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelector('.fertilizer-name').textContent.trim()).toBe('Potassium');
-    fertilizerSearch.value = '';
-    fertilizerSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    const filteredGodownItems = fixture.nativeElement.querySelectorAll('.godown-entry-card.available');
+    expect(filteredGodownItems).toHaveLength(1);
+    expect(filteredGodownItems[0].textContent).toContain('Potassium');
+    godownSearch.value = '';
+    godownSearch.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.componentRef.setInput('farmFertilizers', [
       {
         id: '21', farm_id: '1', name: 'Urea', default_unit: 'kg',

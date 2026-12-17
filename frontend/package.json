@@ -9,6 +9,7 @@
     "build:stage": "ng build --configuration stage && npx cap sync android",
     "build:prod": "ng build --configuration production && npx cap sync android",
     "generate:brand-assets": "node scripts/generate-brand-assets.mjs",
+    "lint": "eslint src",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -39,10 +40,13 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^9.39.5",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "sharp": "^0.34.5",
     "typescript": "~6.0.2",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.0.0"
   }
 }

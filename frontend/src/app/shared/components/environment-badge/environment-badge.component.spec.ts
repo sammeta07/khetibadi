@@ -15,7 +15,7 @@ describe('EnvironmentBadgeComponent', () => {
     fixture.detectChanges();
 
     const badge = fixture.nativeElement.querySelector('.environment-badge') as HTMLElement;
-    expect(badge.textContent).toBe(label);
+    expect(badge.textContent?.trim()).toBe(label);
     expect(badge.classList).toContain(styleClass);
   });
 

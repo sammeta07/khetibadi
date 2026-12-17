@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { FarmMasterData } from '../../shared/models/domain.models';
+import { FarmMasterData } from '../../shared/models/farm.models';
 import {
   FarmMasterResponse,
   SaveDailyEntriesInput,

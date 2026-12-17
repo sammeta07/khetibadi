@@ -66,7 +66,7 @@
                 <div class="chunk-card-heading">
                   <div class="chunk-title-left">
                     <h3>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h3>
-                    @if (chunk.area_size != null) {
+                    @if (chunk.area_size !== null) {
                       <span class="chunk-pill">Area: {{ formatArea(chunk.area_size) }} Acres</span>
                     }
                   </div>

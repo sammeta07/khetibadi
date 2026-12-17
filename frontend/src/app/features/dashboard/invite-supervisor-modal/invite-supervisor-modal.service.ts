@@ -1,11 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { DashboardService } from '../farms-hub/dashboard.service';
+import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import type { InviteSupervisorContact } from './invite-supervisor-modal.models';
 
 @Injectable({ providedIn: 'root' })
 export class InviteSupervisorModalService {
-  private readonly dashboard = inject(DashboardService);
+  private readonly farmsData = inject(FarmsDataService);
   private readonly notifications = inject(NotificationService);
 
   parseContact(value: string): InviteSupervisorContact | null {
@@ -26,7 +26,7 @@ export class InviteSupervisorModalService {
     contact: InviteSupervisorContact,
     name: string,
   ): Promise<void> {
-    await this.dashboard.inviteSupervisor(farmId, {
+    await this.farmsData.inviteSupervisor(farmId, {
       email: contact.email,
       mobile: contact.mobile,
       name: name.trim() || null,

@@ -1,4 +1,4 @@
-import { AppUser } from '../../../shared/models/domain.models';
+import { AppUser } from '../../../shared/models/user.models';
 
 export interface AuthPayload {
   token: string;

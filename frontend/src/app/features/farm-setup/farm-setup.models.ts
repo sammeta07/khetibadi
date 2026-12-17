@@ -1,4 +1,6 @@
-import { Farm, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
+import { Farm, FarmMasterData } from '../../shared/models/farm.models';
+import { AppUser } from '../../shared/models/user.models';
+import { FarmWorkerSummary } from '../../shared/models/worker.models';
 
 export interface FertilizerDraft {
   name: string;
@@ -20,7 +22,7 @@ export interface RegisterFarmResponse {
 }
 
 export interface LoginUserResponse {
-  me: import('../../shared/models/domain.models').AppUser;
+  me: AppUser;
 }
 
 export interface FarmMasterResponse {
@@ -34,5 +36,5 @@ export interface AddWorkerInput {
 }
 
 export interface FarmWorkerResponse {
-  addWorkerToFarm: FarmWorker;
+  addWorkerToFarm: FarmWorkerSummary;
 }

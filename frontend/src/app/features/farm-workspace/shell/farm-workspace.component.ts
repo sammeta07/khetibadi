@@ -4,20 +4,15 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import {
-  ChunkAction,
-  ChunkActionCode,
-  Fertilizer,
-  Farm,
-  Plot,
-} from '../../../shared/models/domain.models';
+import { ChunkAction, ChunkActionCode, Plot } from '../../../shared/models/chunk.models';
+import { Fertilizer } from '../../../shared/models/fertilizer.models';
 import { formatDateForDisplay, getTodayDate } from '../../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import {
   GodownItem,
   GodownService,
-} from '../../farm-workspace/godown/godown.service';
+} from '../godown/godown.service';
 import type { ExpectedYieldType, WorkspaceRole } from './farm-workspace.models';
 import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
 import type {
@@ -841,7 +836,7 @@ export class FarmWorkspaceComponent implements OnInit {
     const editingPlantation = this.editingPlantation();
     let plantName = editingPlantation?.plant_name ?? '';
     const outputName = value.outputName.trim();
-    let plantCategory = editingPlantation?.plant_category ?? null;
+    const plantCategory = editingPlantation?.plant_category ?? null;
     let plantCount = editingPlantation?.plant_count ?? 0;
     if (!this.editingPlantation()) {
       const material = this.plantationMaterials().find((item) => item.id === value.materialItemId);
@@ -1194,7 +1189,6 @@ export class FarmWorkspaceComponent implements OnInit {
         ? 'OWNER'
         : 'WORKER';
     this.role.set(role);
-    const section = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean)[2];
   }
 
   private parseChunkCodes(raw: string): string[] | null {

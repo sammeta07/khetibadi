@@ -1,5 +1,6 @@
 import { AuthStateService } from './auth-state.service';
-import { AppUser, Farm } from '../../shared/models/domain.models';
+import { Farm } from '../../shared/models/farm.models';
+import { AppUser } from '../../shared/models/user.models';
 
 describe('AuthStateService', () => {
   beforeEach(() => {

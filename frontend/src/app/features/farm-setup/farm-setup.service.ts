@@ -1,10 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../core/graphql/graphql.service';
-import { AppUser, FarmMasterData, FarmWorker } from '../../shared/models/domain.models';
+import { Farm, FarmMasterData } from '../../shared/models/farm.models';
+import { Fertilizer } from '../../shared/models/fertilizer.models';
+import { AppUser } from '../../shared/models/user.models';
+import { FarmWorkerSummary } from '../../shared/models/worker.models';
 import {
   AddWorkerInput,
-  FarmMasterResponse,
-  FarmWorkerResponse,
   FertilizerDraft,
   LoginUserResponse,
   RegisterFarmInput,
@@ -49,7 +50,7 @@ export class FarmSetupService {
   async getFarmMasterData(farmId: string): Promise<FarmMasterData> {
     const result = await this.graphql.request<{
       getFarmMasterData: {
-        farm: import('../../shared/models/domain.models').Farm;
+        farm: Farm;
         chunks: Array<{
           id: string;
           farm_id: string;
@@ -57,7 +58,7 @@ export class FarmSetupService {
           is_active: boolean;
           isDisabled: boolean;
         }>;
-        fertilizers: import('../../shared/models/domain.models').Fertilizer[];
+        fertilizers: Fertilizer[];
         members: Array<{
           user_id: string;
           name: string;
@@ -116,7 +117,7 @@ export class FarmSetupService {
     );
   }
 
-  async addWorker(input: AddWorkerInput): Promise<FarmWorker> {
+  async addWorker(input: AddWorkerInput): Promise<FarmWorkerSummary> {
     const result = await this.graphql.request<{
       inviteFarmMember: { id: string; invitee_email: string; role: string };
     }>(

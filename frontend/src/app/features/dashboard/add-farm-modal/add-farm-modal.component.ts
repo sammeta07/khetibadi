@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
-import type { Farm } from '../../../shared/models/domain.models';
+import type { Farm } from '../../../shared/models/farm.models';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import type { AddFarmModalFormControls } from './add-farm-modal.models';
 import { AddFarmModalService } from './add-farm-modal.service';

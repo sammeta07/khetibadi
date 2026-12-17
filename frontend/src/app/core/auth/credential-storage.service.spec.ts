@@ -1,16 +1,22 @@
-import { Capacitor } from '@capacitor/core';
-import { CredentialStorageService, RememberedCredentials } from './credential-storage.service';
+import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+import type { RememberedCredentials } from './credential-storage.service';
 
-const secureStorageMocks = vi.hoisted(() => ({
-  setKeyPrefix: vi.fn(),
-  setItem: vi.fn(),
-  getItem: vi.fn(),
-  removeItem: vi.fn(),
+const nativePlatformMock = vi.hoisted(() => vi.fn(() => false));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: nativePlatformMock },
 }));
 
 vi.mock('@aparajita/capacitor-secure-storage', () => ({
-  SecureStorage: secureStorageMocks,
+  SecureStorage: {
+    setKeyPrefix: vi.fn(),
+    setItem: vi.fn(),
+    getItem: vi.fn(),
+    removeItem: vi.fn(),
+  },
 }));
+
+const secureStorageMocks = vi.mocked(SecureStorage);
 
 describe('CredentialStorageService', () => {
   const credentials: RememberedCredentials = {
@@ -22,7 +28,7 @@ describe('CredentialStorageService', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    nativePlatformMock.mockReset().mockReturnValue(true);
     secureStorageMocks.setKeyPrefix.mockReset().mockResolvedValue(undefined);
     secureStorageMocks.setItem.mockReset().mockResolvedValue(undefined);
     secureStorageMocks.getItem.mockReset().mockResolvedValue(null);
@@ -31,9 +37,11 @@ describe('CredentialStorageService', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    nativePlatformMock.mockReset().mockReturnValue(false);
   });
 
   it('stores credentials only through native secure storage', async () => {
+    const { CredentialStorageService } = await import('./credential-storage.service');
     const service = new CredentialStorageService();
 
     await service.save(credentials);
@@ -49,6 +57,7 @@ describe('CredentialStorageService', () => {
 
   it('loads and clears saved credentials through native secure storage', async () => {
     secureStorageMocks.getItem.mockResolvedValue(JSON.stringify(credentials));
+    const { CredentialStorageService } = await import('./credential-storage.service');
     const service = new CredentialStorageService();
 
     await expect(service.load()).resolves.toEqual(credentials);

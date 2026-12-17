@@ -44,6 +44,7 @@ export class FarmWorkersComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   @Input({ required: true }) farmId = '';
+  // eslint-disable-next-line @angular-eslint/no-input-rename
   @Input({ alias: 'readonly' }) readOnly = false;
 
   readonly section = signal<WorkersSection>('attendance');

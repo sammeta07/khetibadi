@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { formatLocalDate } from '../../../shared/utils/local-date.util';
 import { ExportDispatchService } from '../export-dispatch/export-dispatch.service';
 import { FarmWorkersService } from '../farm-workers/farm-workers.service';
-import { FarmWorkspaceService } from '../farm-workspace/farm-workspace.service';
+import { FarmWorkspaceService } from '../../farm-workspace/shell/farm-workspace.service';
 import { ReportService } from '../../reports/report/report.service';
 
 interface AnalyticsAvailability {
