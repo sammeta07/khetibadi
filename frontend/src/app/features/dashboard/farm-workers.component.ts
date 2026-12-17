@@ -6,9 +6,15 @@ import { DigitsOnlyDirective } from '../../shared/directives/digits-only.directi
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../shared/utils/local-date.util';
-import {
+import type {
+  AttendanceRegisterDay,
+  WorkerMonthlySummary,
+  WorkerRoleDropdownPosition,
+  WorkersSection,
+} from './farm-workers.models';
+import { FarmWorkersService } from './farm-workers.service';
+import type {
   FarmWorker,
-  FarmWorkersService,
   WorkerAttendance,
   WorkerAttendanceRecord,
   WorkerAttendanceStatus,
@@ -19,29 +25,6 @@ import {
   WorkerPaymentType,
   WorkerRoleTag,
 } from './farm-workers.service';
-
-type WorkersSection = 'attendance' | 'ledger' | 'workers' | 'register';
-
-interface AttendanceRegisterDay {
-  date: string;
-  number: string;
-  name: string;
-  dayOfWeek: number;
-}
-
-interface WorkerMonthlySummary {
-  worker: FarmWorker;
-  daysWorked: number;
-  payout: number;
-  status: 'Paid' | 'Pending';
-}
-
-interface WorkerRoleDropdownPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-}
 
 @Component({
   selector: 'app-farm-workers',

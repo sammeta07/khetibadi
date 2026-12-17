@@ -11,9 +11,16 @@ import { FarmWorkersService, WorkerAttendanceRecord } from './farm-workers.servi
 import { DashboardService } from './dashboard.service';
 import { InviteSupervisorModalComponent } from './invite-supervisor-modal.component';
 import { NotificationService } from '../../core/notifications/notification.service';
-
-type AnalyticsRange = '7D' | '30D' | '90D' | 'ALL';
-type GradeName = 'Grade A' | 'Grade B' | 'Grade C';
+import type {
+  AnalyticsRange,
+  BuyerSummary,
+  CropSellingRate,
+  FarmAnalyticsMember,
+  FertilizerConsumption,
+  FertilizerInventoryItem,
+  GradeName,
+  GradeSummary,
+} from './farm-analytics.models';
 
 const GRADES: GradeName[] = ['Grade A', 'Grade B', 'Grade C'];
 const GRADE_COLORS = ['#16A34A', '#2563EB', '#D97706'];
@@ -26,51 +33,6 @@ const CHART_COLORS = {
   slate: '#64748B',
 };
 
-interface GradeSummary {
-  name: GradeName;
-  boxes: number;
-  share: number;
-  color: string;
-}
-
-interface BuyerSummary {
-  name: string;
-  collected: number;
-  due: number;
-}
-
-interface FertilizerConsumption {
-  name: string;
-  unit: string;
-  quantity: number;
-  entriesCount: number;
-  chunks: string[];
-  recordedEntries: number;
-  unrecordedEntries: number;
-}
-
-interface FertilizerInventoryItem {
-  id: string;
-  name: string;
-  unit: string;
-  total: number;
-  used: number;
-  remaining: number;
-  remainingPercent: number;
-  usedPercent: number;
-  lowStock: boolean;
-}
-
-interface CropSellingRate {
-  name: string;
-  boxes: number;
-  weightKg: number;
-  totalAmount: number;
-  averageRate: number;
-  minRate: number;
-  maxRate: number;
-}
-
 @Component({
   selector: 'app-farm-analytics',
   standalone: true,
@@ -82,12 +44,7 @@ export class FarmAnalyticsComponent implements OnInit, OnChanges {
   readonly farmId = input.required<string>();
   readonly farm = input<Farm | null>(null);
   readonly role = input<'OWNER' | 'SUPERVISOR' | 'WORKER'>('SUPERVISOR');
-  readonly members = input<Array<{
-    user_id: string;
-    name: string;
-    role: 'OWNER' | 'SUPERVISOR' | 'WORKER';
-    is_active: boolean;
-  }>>([]);
+  readonly members = input<FarmAnalyticsMember[]>([]);
   readonly chunks = input<Plot[]>([]);
   readonly fertilizers = input<Fertilizer[]>([]);
   readonly plantations = input<ChunkPlantation[]>([]);

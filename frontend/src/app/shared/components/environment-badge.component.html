@@ -1,0 +1,9 @@
+@if (badge; as currentBadge) {
+  <span
+    class="environment-badge"
+    [class.environment-badge-test]="currentBadge.variant === 'test'"
+    [class.environment-badge-stage]="currentBadge.variant === 'stage'"
+  >
+    {{ currentBadge.label }}
+  </span>
+}

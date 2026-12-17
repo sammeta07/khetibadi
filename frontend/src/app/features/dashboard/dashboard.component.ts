@@ -11,24 +11,7 @@ import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../shared/utils/farm-id.util';
 import { ChunkActionsService } from '../farm-workspace/chunk-actions.service';
 import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
-
-export interface FarmCardStats {
-  chunksCount: number;
-  activeSupervisorCount: number;
-  workersCount: number;
-  godownStockValue: number;
-  chunks: FarmCardChunk[];
-  effectiveActions?: ChunkAction[];
-  actionUsageCounts: FarmActionUsageCount[];
-}
-
-export interface FarmCardChunk {
-  id: string;
-  chunkCode: string;
-  is_active: boolean;
-  isDisabled: boolean;
-  canDisable: boolean;
-}
+import type { FarmCardChunk, FarmCardStats } from './dashboard.models';
 
 @Component({
   selector: 'app-farms-hub',

@@ -1,12 +1,12 @@
 <div class="empty-state-fill">
-  @if (badge) {
-    <span class="empty-badge">{{ badge }}</span>
+  @if (hasBadge) {
+    <span class="empty-badge">{{ content.badge }}</span>
   }
-  <p class="empty-title">{{ title }}</p>
-  @if (subtitle) {
-    <p class="empty-subtitle">{{ subtitle }}</p>
+  <p class="empty-title">{{ content.title }}</p>
+  @if (hasSubtitle) {
+    <p class="empty-subtitle">{{ content.subtitle }}</p>
   }
-  @if (actionLabel) {
-    <button class="empty-action" type="button" (click)="action.emit()">{{ actionLabel }}</button>
+  @if (hasAction) {
+    <button class="empty-action" type="button" (click)="action.emit()">{{ content.actionLabel }}</button>
   }
 </div>

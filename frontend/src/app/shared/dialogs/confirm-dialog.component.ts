@@ -1,36 +1,16 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, inject, Input, Output } from '@angular/core';
+import type { ConfirmDialogContent } from './confirm-dialog.models';
+import { ConfirmDialogService } from './confirm-dialog.service';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
+  templateUrl: './confirm-dialog.component.html',
   styleUrl: './confirm-dialog.component.scss',
-  template: `
-    @if (open) {
-      <div class="dialog-backdrop" (click)="cancel()">
-        <section
-          class="confirm-dialog"
-          role="alertdialog"
-          aria-modal="true"
-          [attr.aria-label]="title"
-          (click)="$event.stopPropagation()"
-          tabindex="-1"
-        >
-          <h2>{{ title }}</h2>
-          <p>{{ message }}</p>
-          <div class="dialog-actions">
-            <button class="button button-secondary" type="button" (click)="cancel()">
-              {{ cancelLabel }}
-            </button>
-            <button class="button button-primary" type="button" (click)="confirm()">
-              {{ confirmLabel }}
-            </button>
-          </div>
-        </section>
-      </div>
-    }
-  `,
 })
 export class ConfirmDialogComponent {
+  private readonly confirmDialogService = inject(ConfirmDialogService);
+
   @Input() open = false;
   @Input() title = 'Confirm action';
   @Input() message = 'Are you sure you want to continue?';
@@ -38,6 +18,15 @@ export class ConfirmDialogComponent {
   @Input() cancelLabel = 'Cancel';
   @Output() readonly confirmed = new EventEmitter<void>();
   @Output() readonly cancelled = new EventEmitter<void>();
+
+  get content(): ConfirmDialogContent {
+    return {
+      title: this.title,
+      message: this.message,
+      confirmLabel: this.confirmLabel,
+      cancelLabel: this.cancelLabel,
+    };
+  }
 
   protected confirm(): void {
     this.confirmed.emit();
@@ -49,7 +38,7 @@ export class ConfirmDialogComponent {
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    if (this.open) {
+    if (this.confirmDialogService.shouldCancelOnEscape(this.open)) {
       this.cancel();
     }
   }

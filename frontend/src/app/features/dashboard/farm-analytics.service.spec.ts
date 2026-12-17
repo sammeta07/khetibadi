@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ExportDispatchService } from './export-dispatch.service';
 import { FarmWorkersService } from './farm-workers.service';
 import { FarmWorkspaceService } from './farm-workspace.service';
-import { FarmAnalyticsAvailabilityService } from './farm-analytics-availability.service';
+import { FarmAnalyticsAvailabilityService } from './farm-analytics.service';
 import { ReportService } from '../reports/report.service';
 
 describe('FarmAnalyticsAvailabilityService', () => {

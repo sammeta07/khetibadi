@@ -4,12 +4,13 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
-import { Farm, FarmInvitation } from '../../shared/models/domain.models';
+import type { Farm, FarmInvitation } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
-import { FarmCardChunk, FarmsHubComponent } from './dashboard.component';
+import { FarmsHubComponent } from './dashboard.component';
+import type { FarmCardChunk } from './dashboard.models';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
-
-type FarmsHubTab = 'owned' | 'invitations';
+import type { FarmsHubTab } from './farms-hub-content.models';
+import { FarmsHubContentService } from './farms-hub-content.service';
 
 @Component({
   selector: 'app-farms-hub-content',
@@ -22,12 +23,13 @@ type FarmsHubTab = 'owned' | 'invitations';
     NormalizeTextDirective,
   ],
   templateUrl: './farms-hub-content.component.html',
-  styleUrl: './dashboard.component.scss',
+  styleUrl: './farms-hub-content.component.scss',
 })
 export class FarmsHubContentComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly hub = inject(FarmsHubComponent);
+  private readonly farmsHubContentService = inject(FarmsHubContentService);
 
   protected readonly activeTab = signal<FarmsHubTab>('owned');
   protected readonly chunkActionsDialogFarmId = signal<string | null>(null);
@@ -91,7 +93,7 @@ export class FarmsHubContentComponent implements OnInit {
   }
 
   protected assignedChunkLabel(invitation: FarmInvitation): string {
-    return invitation.assigned_chunks.map((chunk) => chunk.chunk_code).join(', ');
+    return this.farmsHubContentService.assignedChunkLabel(invitation.assigned_chunks);
   }
 
   protected get invitationSubTab(): 'received' | 'sent' {

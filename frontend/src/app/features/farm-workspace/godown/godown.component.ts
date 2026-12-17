@@ -5,72 +5,36 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
-import {
+import { ExportDispatchService } from '../../dashboard/export-dispatch.service';
+import type {
   CreateDispatchBuyerInput,
   DispatchBuyer,
-  ExportDispatchService,
   UpdateDispatchBuyerInput,
 } from '../../dashboard/export-dispatch.service';
-import {
+import type {
+  ContactDeleteTarget,
+  GodownItemGroup,
+  GodownPurchaseCategoryEntry,
+  GodownPurchaseCategoryGroup,
+  GodownPurchaseGroup,
+  GodownStockGroup,
+  GodownTab,
+  PurchaseDropdownField,
+  PurchaseDropdownPosition,
+  PurchaseDropdownState,
+} from './godown.models';
+import { GodownService } from './godown.service';
+import type {
   GodownCategory,
   GodownCategoryOption,
   GodownItem,
   GodownPurchase,
-  GodownService,
   GodownStock,
   GodownSupplier,
   StockInCategory,
   StockInCatalogOption,
   StockInSelectedItem,
 } from './godown.service';
-
-type GodownTab = 'stock' | 'purchases' | 'buyers' | 'suppliers';
-interface GodownStockGroup {
-  category: GodownCategory;
-  label: string;
-  stocks: GodownStock[];
-}
-
-interface GodownItemGroup {
-  category: GodownCategory;
-  label: string;
-  items: GodownItem[];
-}
-
-interface GodownPurchaseGroup {
-  key: string;
-  supplierName: string;
-  purchases: GodownPurchase[];
-  hasPendingPurchase: boolean;
-}
-
-interface GodownPurchaseCategoryEntry {
-  purchase: GodownPurchase;
-  items: GodownPurchase['items'];
-  categoryTotal: number;
-}
-
-interface GodownPurchaseCategoryGroup {
-  category: GodownCategory;
-  label: string;
-  entries: GodownPurchaseCategoryEntry[];
-  hasPendingPurchase: boolean;
-}
-
-type PurchaseDropdownField = 'item' | 'supplier';
-interface PurchaseDropdownState {
-  lineIndex: number;
-  field: PurchaseDropdownField;
-}
-interface PurchaseDropdownPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-}
-type ContactDeleteTarget =
-  | { type: 'buyer'; buyer: DispatchBuyer }
-  | { type: 'supplier'; supplier: GodownSupplier };
 
 const UNIT_OPTIONS_BY_CATEGORY: Partial<Record<GodownCategory, readonly string[]>> = {
   SETUP: ['truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter'],

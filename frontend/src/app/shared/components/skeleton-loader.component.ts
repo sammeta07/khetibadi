@@ -1,12 +1,6 @@
-import { Component, Input } from '@angular/core';
-
-export type SkeletonVariant =
-  | 'dashboard'
-  | 'workspace'
-  | 'daily'
-  | 'chunks'
-  | 'fertilizers'
-  | 'report';
+import { Component, inject, Input } from '@angular/core';
+import type { SkeletonVariant } from './skeleton-loader.models';
+import { SkeletonLoaderService } from './skeleton-loader.service';
 
 @Component({
   selector: 'app-skeleton-loader',
@@ -20,17 +14,11 @@ export type SkeletonVariant =
   },
 })
 export class SkeletonLoaderComponent {
+  private readonly skeletonLoaderService = inject(SkeletonLoaderService);
+
   @Input() variant: SkeletonVariant = 'dashboard';
 
   protected get loadingLabel(): string {
-    const labels: Record<SkeletonVariant, string> = {
-      dashboard: 'Loading dashboard',
-      workspace: 'Loading farm workspace',
-      daily: 'Loading chunks and fertilizers',
-      chunks: 'Loading chunks',
-      fertilizers: 'Loading fertilizers',
-      report: 'Loading report',
-    };
-    return labels[this.variant];
+    return this.skeletonLoaderService.getLoadingLabel(this.variant);
   }
 }

@@ -14,23 +14,17 @@ import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader
 import { ConfirmDialogComponent } from '../../shared/dialogs/confirm-dialog.component';
 import { NormalizeTextDirective } from '../../shared/directives/normalize-text.directive';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
-import { ChunkAction, Fertilizer, Plot } from '../../shared/models/domain.models';
-import { ChunkPlantation, HarvestPlantationSummary } from './farm-workspace.service';
-import { GodownItem } from '../farm-workspace/godown/godown.service';
-import { normalizeFarmId } from '../../shared/utils/farm-id.util';
-
-type WorkspaceTab = 'entry' | 'stock-in' | 'chunks' | 'reports' | 'exports' | 'workers' | 'analytics';
-type WorkspaceDropdown =
-  | 'plantingMaterial'
-  | 'yieldType'
-  | 'yieldUnit'
-  | 'chunkMaterial'
-  | 'harvestChunk'
-  | 'harvestOutputType'
-  | 'harvestPlantation';
-type ExpectedYieldType = 'FRUIT' | 'GRAIN' | 'FLOWER' | 'VEGETABLE' | 'TIMBER' | 'OTHER';
-type WorkspaceDropdownPosition = { top: number; left: number; width: number; maxHeight: number };
-type HarvestGrade = 'Grade A' | 'Grade B' | 'Grade C';
+import type { ChunkAction, Fertilizer, Plot } from '../../shared/models/domain.models';
+import type { ChunkPlantation, HarvestPlantationSummary } from './farm-workspace.service';
+import type { GodownItem } from '../farm-workspace/godown/godown.service';
+import type {
+  ExpectedYieldType,
+  HarvestGrade,
+  WorkspaceDropdown,
+  WorkspaceDropdownPosition,
+  WorkspaceTab,
+} from './farm-workspace-tab.models';
+import { FarmWorkspaceTabService } from './farm-workspace-tab.service';
 
 @Component({
   selector: 'app-farm-workspace-tab',
@@ -50,9 +44,10 @@ type HarvestGrade = 'Grade A' | 'Grade B' | 'Grade C';
     SmartTitleCasePipe,
   ],
   templateUrl: './farm-workspace-tab.component.html',
-  styleUrl: './farm-workspace.component.scss',
+  styleUrl: './farm-workspace-tab.component.scss',
 })
 export class FarmWorkspaceTabComponent implements OnInit {
+  private readonly farmWorkspaceTabService = inject(FarmWorkspaceTabService);
   private readonly workspace = inject(FarmWorkspaceComponent);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -60,10 +55,8 @@ export class FarmWorkspaceTabComponent implements OnInit {
 
   readonly activeTab = signal(this.route.snapshot.data['workspaceTab'] as WorkspaceTab);
   readonly farmId = signal(
-    normalizeFarmId(
-      this.route.snapshot.pathFromRoot
-        .map((route) => route.paramMap.get('farmId'))
-        .find((farmId) => farmId !== null),
+    this.farmWorkspaceTabService.farmIdFromRoute(
+      this.route.snapshot.pathFromRoot.map((route) => route.paramMap.get('farmId')),
     ) ?? '',
   );
   readonly farm = this.workspace.farm;
@@ -138,18 +131,19 @@ export class FarmWorkspaceTabComponent implements OnInit {
     combineLatest(this.route.pathFromRoot.map((route) => route.paramMap))
       .pipe(
         map((paramMaps) =>
-          paramMaps.map((params) => params.get('farmId')).find((farmId) => farmId !== null) ?? null,
+          this.farmWorkspaceTabService.farmIdFromRoute(
+            paramMaps.map((params) => params.get('farmId')),
+          ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((routeFarmId) => {
-        const farmId = normalizeFarmId(routeFarmId);
-        if (!farmId) {
+        if (!routeFarmId) {
           this.farmId.set('');
           void this.router.navigate(['/farms', 'managed'], { replaceUrl: true });
           return;
         }
-        this.farmId.set(farmId);
+        this.farmId.set(routeFarmId);
       });
   }
 

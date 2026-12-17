@@ -18,18 +18,16 @@ import {
   GodownItem,
   GodownService,
 } from '../farm-workspace/godown/godown.service';
-import {
+import type { ExpectedYieldType, WorkspaceRole } from './farm-workspace.models';
+import { FarmWorkspaceService, parseChunkCodeInput } from './farm-workspace.service';
+import type {
   ChunkActionEntry,
   ChunkPlantation,
-  FarmWorkspaceService,
   HarvestPlantationSummary,
-  parseChunkCodeInput,
   PlantationInput,
   SaveChunkActionEntryInput,
 } from './farm-workspace.service';
 
-type WorkspaceRole = 'OWNER' | 'SUPERVISOR' | 'WORKER';
-type ExpectedYieldType = ChunkPlantation['expected_yield_type'];
 const WORKSPACE_SECTIONS = new Set(['entry', 'stock-in', 'exports']);
 const ACTIONS_WITH_INVENTORY = new Set<ChunkActionCode>([
   'SETUP',

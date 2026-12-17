@@ -1,0 +1,42 @@
+<div class="modal-backdrop" role="presentation" (click)="close()">
+  <section class="bottom-sheet invite-sheet" role="dialog" aria-modal="true" aria-label="Invite Supervisor" (click)="$event.stopPropagation()">
+    <header>
+      <div>
+        <p class="eyebrow">Invite Supervisor</p>
+        <h2>{{ farm?.farm_name | smartTitleCase }}</h2>
+      </div>
+      <button class="modal-close" type="button" aria-label="Close" title="Close" (click)="close()">×</button>
+    </header>
+    <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
+      <div class="invite-intro">
+        <h3>Invite New Supervisor</h3>
+        <p>Invite a supervisor to help manage this farm.</p>
+      </div>
+      <label>
+        <span>Email or mobile number <small class="required-marker" aria-hidden="true">*</small></span>
+        <input
+          formControlName="contact"
+          appNormalizeText
+          type="text"
+          autocomplete="email"
+          placeholder="suresh.verma@email.com or 9425512044"
+          required
+        />
+      </label>
+      <label>
+        <span>Supervisor name</span>
+        <input formControlName="name" appNormalizeText maxlength="100" placeholder="Supervisor name" />
+      </label>
+      <p class="invite-hint invite-access-note">
+        Supervisors have full farm-level operational access, including creating and managing chunks, daily entries,
+        attendance, and dispatch.
+      </p>
+      @if (submitError()) {
+        <div class="notice notice-error" role="alert">{{ submitError() }}</div>
+      }
+      <button class="button button-primary button-wide" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Sending invite…' : 'Send Invite to Supervisor' }}
+      </button>
+    </form>
+  </section>
+</div>

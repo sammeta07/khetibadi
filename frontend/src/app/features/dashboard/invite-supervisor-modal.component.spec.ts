@@ -78,4 +78,17 @@ describe('InviteSupervisorModalComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent)
       .toContain('Could not create invitation.');
   });
+
+  it('rejects invalid email or mobile contacts before sending', async () => {
+    const fixture = await createComponent();
+    const component = fixture.componentInstance;
+    component['form'].controls.contact.setValue('not a contact');
+
+    await component['submit']();
+    fixture.detectChanges();
+
+    expect(dashboard.inviteSupervisor).not.toHaveBeenCalled();
+    expect(component['submitError']()).toBe('Enter a valid email address or mobile number.');
+    expect(component['busy']()).toBe(false);
+  });
 });

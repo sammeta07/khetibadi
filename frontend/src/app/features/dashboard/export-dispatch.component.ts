@@ -4,16 +4,28 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } fr
 import { NotificationService } from '../../core/notifications/notification.service';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../shared/utils/local-date.util';
-import {
+import type {
+  CompanyDispatchGroup,
+  DispatchDisplayStatus,
+  DispatchItemForm,
+  DispatchRecordView,
+  DispatchStockItem,
+  DropdownPosition,
+  ExportDispatchView,
+  LastSoldRate,
+  StockCropGroup,
+  StockCropGroupBuilder,
+  StockGradeGroup,
+  StockGradeGroupBuilder,
+} from './export-dispatch.models';
+import { ExportDispatchService } from './export-dispatch.service';
+import type {
   CreateExportDispatchInput,
   DispatchBuyer,
   DispatchPaymentStatus,
   ExportDispatch,
-  ExportDispatchService,
   HarvestBatch,
 } from './export-dispatch.service';
-
-type ExportDispatchView = 'stock' | 'dispatches';
 
 const STOCK_UNIT_LABELS: Record<string, string> = {
   piece: 'Pieces',
@@ -29,92 +41,6 @@ const STOCK_UNIT_LABELS: Record<string, string> = {
   quintal: 'Quintal',
   ton: 'Ton',
 };
-
-interface StockGradeGroup {
-  key: string;
-  gradeName: string;
-  remainingByUnit: Array<{ unit: string; quantity: number }>;
-  batches: HarvestBatch[];
-}
-
-interface StockCropGroup {
-  key: string;
-  cropName: string;
-  remainingByUnit: Array<{ unit: string; quantity: number }>;
-  grades: StockGradeGroup[];
-}
-
-interface StockGradeGroupBuilder {
-  key: string;
-  gradeName: string;
-  quantities: Map<string, number>;
-  batches: HarvestBatch[];
-}
-
-interface StockCropGroupBuilder {
-  key: string;
-  cropName: string;
-  grades: Map<string, StockGradeGroupBuilder>;
-}
-
-interface DispatchStockItem {
-  batchId: string;
-  cropName: string;
-  gradeName: string;
-  unit: string;
-  availableQuantity: number;
-  chunkCode: string;
-  harvestDate: string;
-}
-
-interface LastSoldRate {
-  buyerKey: string;
-  buyerName: string;
-  rate: number;
-  unit: string;
-}
-
-type DispatchDisplayStatus = 'PAID' | 'PARTIAL' | 'DUE';
-
-interface DispatchRecordView {
-  record: ExportDispatch;
-  id: string;
-  dispatchDate: string;
-  status: DispatchDisplayStatus;
-  boxes: number;
-  weightKg: number;
-  totalAmount: number;
-  receivedAmount: number;
-  dueAmount: number;
-}
-
-interface CompanyDispatchGroup {
-  key: string;
-  companyName: string;
-  contactSummary: string;
-  totalBoxes: number;
-  totalKg: number;
-  totalAmount: number;
-  totalReceived: number;
-  totalDue: number;
-  dispatchCount: number;
-  dispatches: DispatchRecordView[];
-}
-
-interface DropdownPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-}
-
-type DispatchItemForm = FormGroup<{
-  selected: FormControl<boolean>;
-  configured: FormControl<boolean>;
-  batchId: FormControl<string>;
-  quantity: FormControl<number>;
-  ratePerUnit: FormControl<number>;
-}>;
 
 @Component({
   selector: 'app-export-dispatch',

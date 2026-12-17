@@ -11,7 +11,7 @@ import { NotificationService } from './core/notifications/notification.service';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
-import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-analytics-availability.service';
+import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-analytics.service';
 import { AppService } from './app.service';
 import type { FarmNavigationSection } from './app.models';
 
