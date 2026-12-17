@@ -3,8 +3,8 @@ import { Component, computed, effect, ElementRef, inject, input, output, signal,
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { NotificationService } from '../../core/notifications/notification.service';
-import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 import { Fertilizer, Plot } from '../../shared/models/domain.models';
 import { SmartTitleCasePipe } from '../../shared/pipes/smart-title-case.pipe';
 import { formatDateForDisplay, getTodayDate } from '../../shared/utils/local-date.util';

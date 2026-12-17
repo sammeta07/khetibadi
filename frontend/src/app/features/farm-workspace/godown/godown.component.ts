@@ -3,14 +3,14 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
-import { ExportDispatchService } from '../../dashboard/export-dispatch.service';
+import { ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
 import type {
   CreateDispatchBuyerInput,
   DispatchBuyer,
   UpdateDispatchBuyerInput,
-} from '../../dashboard/export-dispatch.service';
+} from '../../dashboard/export-dispatch/export-dispatch.service';
 import type {
   ContactDeleteTarget,
   GodownItemGroup,

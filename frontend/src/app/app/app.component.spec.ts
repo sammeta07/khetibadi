@@ -1,0 +1,216 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { AppComponent } from './app.component';
+import { appRoutes } from '../app.routes';
+import { AuthStateService } from '../core/auth/auth-state.service';
+import { BiometricAuthService } from '../core/auth/biometric-auth.service';
+import { NotificationService } from '../core/notifications/notification.service';
+import { apiErrorInterceptor } from '../core/interceptors/api-error.interceptor';
+import { authHeaderInterceptor } from '../core/interceptors/auth-header.interceptor';
+import { graphqlEndpointInterceptor } from '../core/interceptors/graphql-endpoint.interceptor';
+import { DashboardService } from '../features/dashboard/farms-hub/dashboard.service';
+import { AppUser } from '../shared/models/domain.models';
+
+describe('AppComponent', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(withInterceptors([
+          authHeaderInterceptor,
+          graphqlEndpointInterceptor,
+          apiErrorInterceptor,
+        ])),
+        provideRouter(appRoutes),
+      ],
+    }).compileComponents();
+  });
+
+  it('should create the app', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    expect(app).toBeTruthy();
+  });
+
+  it('does not mount authenticated chrome while restored credentials are unverified', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const authState = TestBed.inject(AuthStateService);
+    authState.setAccessToken('restored-token');
+    authState.setUser({
+      id: 'user-1',
+      name: 'Supervisor',
+      mobile: null,
+      email: 'supervisor@example.com',
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+    vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-toast-notifications')).not.toBeNull();
+  });
+
+  it('omits Workspace and labels the Godown navigation link', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    vi.spyOn(fixture.componentInstance, 'ngOnInit').mockImplementation(() => undefined);
+    const authState = TestBed.inject(AuthStateService);
+    authState.setAccessToken('test-token');
+    authState.setUser({
+      id: 'user-1',
+      name: 'Supervisor',
+      mobile: null,
+      email: 'supervisor@example.com',
+      ownedFarms: [],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    });
+    authState.markAuthenticatedSessionReady();
+
+    fixture.detectChanges();
+
+    const navigation = fixture.nativeElement.querySelector('.bottom-nav') as HTMLElement;
+    expect(navigation.textContent).not.toContain('Workspace');
+    expect(navigation.textContent).toContain('Godown');
+    expect(navigation.textContent).not.toContain('Stock In');
+  });
+
+  it('shows login error notifications without an authenticated session', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.auth-layout')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.topbar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tabs')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.bottom-nav')).toBeNull();
+    TestBed.inject(NotificationService).error('Email/mobile or password is incorrect.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.toast-error .toast-message')?.textContent)
+      .toContain('Email/mobile or password is incorrect.');
+  });
+
+  it('should render title', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('खेती का हिसाब, आसान');
+  });
+
+  it('should show password-based account registration after selecting create account', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await TestBed.inject(Router).navigateByUrl('/login');
+    fixture.detectChanges();
+    const createAccountButton = [...fixture.nativeElement.querySelectorAll('button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes('Create a new account')) as HTMLButtonElement;
+    createAccountButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Create an account');
+    expect(fixture.nativeElement.querySelector('input[formControlName="name"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('input[formControlName="email"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('input[formControlName="mobile"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('input[formControlName="confirmPassword"]')).not.toBeNull();
+  });
+});
+
+const user: AppUser = {
+  id: 'user-1',
+  name: 'Supervisor',
+  mobile: null,
+  email: 'supervisor@example.com',
+  ownedFarms: [],
+  managedFarms: [],
+  workerFarms: [],
+  farmMemberships: [],
+};
+
+describe('AppComponent biometric startup', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(withInterceptors([
+          authHeaderInterceptor,
+          graphqlEndpointInterceptor,
+          apiErrorInterceptor,
+        ])),
+        provideRouter(appRoutes),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('automatically unlocks an opted-in biometric session and replaces the login route', async () => {
+    const { app, biometric, router } = createAppFixture();
+    vi.spyOn(biometric, 'refreshAvailability').mockResolvedValue();
+    vi.spyOn(biometric, 'enabled').mockReturnValue(true);
+    vi.spyOn(biometric, 'hasSavedSession').mockReturnValue(true);
+    vi.spyOn(biometric, 'unlockSession').mockImplementation(async () => {
+      biometric.clearBiometricPending();
+      return { token: validTestToken(), user };
+    });
+    vi.spyOn(TestBed.inject(DashboardService), 'refreshCurrentUser').mockResolvedValue(user);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    await app['initializeStoredSession']();
+
+    expect(navigate).toHaveBeenCalledWith(['/farms', 'managed'], { replaceUrl: true });
+    expect(TestBed.inject(AuthStateService).isAuthenticatedSessionReady()).toBe(true);
+  });
+
+  it('stays on the login route when startup biometric unlock is cancelled', async () => {
+    const { app, biometric, router } = createAppFixture();
+    vi.spyOn(biometric, 'refreshAvailability').mockResolvedValue();
+    vi.spyOn(biometric, 'enabled').mockReturnValue(true);
+    vi.spyOn(biometric, 'hasSavedSession').mockReturnValue(true);
+    vi.spyOn(biometric, 'unlockSession').mockRejectedValue(new Error('User cancelled.'));
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    await app['initializeStoredSession']();
+
+    expect(TestBed.inject(AuthStateService).isAuthenticatedSessionReady()).toBe(false);
+    expect(biometric.isBiometricPending()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+  });
+});
+
+function createAppFixture(): {
+  app: AppComponent;
+  biometric: BiometricAuthService;
+  router: Router;
+} {
+  const fixture = TestBed.createComponent(AppComponent);
+  const app = fixture.componentInstance;
+  vi.spyOn(app, 'ngOnInit').mockImplementation(() => undefined);
+  fixture.detectChanges();
+  return {
+    app,
+    biometric: TestBed.inject(BiometricAuthService),
+    router: TestBed.inject(Router),
+  };
+}
+
+function validTestToken(): string {
+  const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `header.${payload}.signature`;
+}

@@ -1,4 +1,4 @@
-import type { DispatchBuyer } from '../../dashboard/export-dispatch.service';
+import type { DispatchBuyer } from '../../dashboard/export-dispatch/export-dispatch.service';
 import type {
   GodownCategory,
   GodownItem,

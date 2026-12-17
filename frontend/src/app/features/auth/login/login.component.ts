@@ -9,10 +9,10 @@ import { NotificationService } from '../../../core/notifications/notification.se
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/domain.models';
-import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge.component';
+import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge/environment-badge.component';
 import type { LoginResponse } from './login.models';
 import { LoginService } from './login.service';
-import { DashboardService } from '../../dashboard/dashboard.service';
+import { DashboardService } from '../../dashboard/farms-hub/dashboard.service';
 
 const invalidCredentialsMessage = 'Email/mobile or password is incorrect.';
 

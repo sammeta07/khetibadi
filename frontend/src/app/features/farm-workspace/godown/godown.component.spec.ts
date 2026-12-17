@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { ExportDispatchService } from '../../dashboard/export-dispatch.service';
+import { ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
 import { GodownComponent } from './godown.component';
 import { GodownService } from './godown.service';
 

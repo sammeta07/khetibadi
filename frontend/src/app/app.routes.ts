@@ -30,7 +30,7 @@ export const appRoutes: Routes = [
     canActivate: [signedInGuard],
     canActivateChild: [signedInGuard],
     loadComponent: () =>
-      import('./features/dashboard/dashboard.component').then((module) => module.FarmsHubComponent),
+      import('./features/dashboard/farms-hub/dashboard.component').then((module) => module.FarmsHubComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'my-farms' },
       { path: 'managed', pathMatch: 'full', redirectTo: 'my-farms' },
@@ -38,7 +38,7 @@ export const appRoutes: Routes = [
         path: 'my-farms',
         data: { hubTab: 'owned' },
         loadComponent: () =>
-          import('./features/dashboard/farms-hub-content.component').then(
+          import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
             (module) => module.FarmsHubContentComponent,
           ),
       },
@@ -46,7 +46,7 @@ export const appRoutes: Routes = [
         path: 'managed',
         data: { hubTab: 'managed' },
         loadComponent: () =>
-          import('./features/dashboard/farms-hub-content.component').then(
+          import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
             (module) => module.FarmsHubContentComponent,
           ),
       },
@@ -54,7 +54,7 @@ export const appRoutes: Routes = [
         path: 'invitations',
         data: { hubTab: 'invitations' },
         loadComponent: () =>
-          import('./features/dashboard/farms-hub-content.component').then(
+          import('./features/dashboard/farms-hub-content/farms-hub-content.component').then(
             (module) => module.FarmsHubContentComponent,
           ),
       },
@@ -66,7 +66,7 @@ export const appRoutes: Routes = [
     canActivate: [signedInGuard],
     canActivateChild: [signedInGuard],
     loadComponent: () =>
-      import('./features/dashboard/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
+      import('./features/dashboard/farm-workspace/farm-workspace.component').then((module) => module.FarmWorkspaceComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: defaultFarmWorkspaceRedirect },
       {
@@ -77,7 +77,7 @@ export const appRoutes: Routes = [
             path: 'entry',
             data: { workspaceTab: 'entry' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab.component').then(
+              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -85,7 +85,7 @@ export const appRoutes: Routes = [
             path: 'stock-in',
             data: { workspaceTab: 'stock-in' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab.component').then(
+              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -98,7 +98,7 @@ export const appRoutes: Routes = [
             path: 'exports',
             data: { workspaceTab: 'exports' },
             loadComponent: () =>
-              import('./features/dashboard/farm-workspace-tab.component').then(
+              import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
                 (module) => module.FarmWorkspaceTabComponent,
               ),
           },
@@ -115,7 +115,7 @@ export const appRoutes: Routes = [
         path: 'reports',
         data: { farmSection: 'reports', workspaceTab: 'reports' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
+          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -123,7 +123,7 @@ export const appRoutes: Routes = [
         path: 'workers',
         data: { farmSection: 'workers', workspaceTab: 'workers' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
+          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -131,7 +131,7 @@ export const appRoutes: Routes = [
         path: 'chunks',
         data: { workspaceTab: 'chunks' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
+          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -139,7 +139,7 @@ export const appRoutes: Routes = [
         path: 'analytics',
         data: { workspaceTab: 'analytics' },
         loadComponent: () =>
-          import('./features/dashboard/farm-workspace-tab.component').then(
+          import('./features/dashboard/farm-workspace-tab/farm-workspace-tab.component').then(
             (module) => module.FarmWorkspaceTabComponent,
           ),
       },
@@ -158,7 +158,7 @@ export const appRoutes: Routes = [
     path: 'reports',
     canActivate: [signedInGuard],
     loadComponent: () =>
-      import('./features/reports/report.component').then((module) => module.ReportComponent),
+      import('./features/reports/report/report.component').then((module) => module.ReportComponent),
   },
   { path: '', pathMatch: 'full', redirectTo: 'farms/my-farms' },
   { path: '**', redirectTo: '/farms/my-farms' },

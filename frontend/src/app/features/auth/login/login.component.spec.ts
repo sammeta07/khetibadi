@@ -4,7 +4,7 @@ import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { BiometricAuthService } from '../../../core/auth/biometric-auth.service';
 import { CredentialStorageService } from '../../../core/auth/credential-storage.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { DashboardService } from '../../dashboard/dashboard.service';
+import { DashboardService } from '../../dashboard/farms-hub/dashboard.service';
 import { LoginService } from './login.service';
 import { LoginComponent } from './login.component';
 
