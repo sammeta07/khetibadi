@@ -1,43 +1,13 @@
-import { CommonModule } from '@angular/common';
-import { Component, effect, ElementRef, input, OnDestroy, viewChild } from '@angular/core';
-import { Chart, ChartConfiguration, ChartData, ChartOptions, ChartType, registerables } from 'chart.js';
-
-Chart.register(...registerables);
+import { Component, effect, ElementRef, inject, OnDestroy, viewChild, input } from '@angular/core';
+import type { Chart, ChartData, ChartOptions, ChartType } from 'chart.js';
+import { AnalyticsChartService } from './analytics-chart.service';
+import type { AnalyticsChartModel } from './analytics-chart.models';
 
 @Component({
   selector: 'app-analytics-chart',
   standalone: true,
-  imports: [CommonModule],
-  template: `
-    <div class="chart-shell" [style.height.px]="height()">
-      <canvas #canvas aria-hidden="true"></canvas>
-      <ng-content />
-    </div>
-  `,
-  styles: [`
-    :host {
-      display: block;
-      min-width: 0;
-      width: 100%;
-    }
-
-    .chart-shell {
-      position: relative;
-      box-sizing: border-box;
-      min-width: 0;
-      width: 100%;
-      max-width: 100%;
-      height: 195px;
-      overflow: hidden;
-    }
-
-    canvas {
-      display: block;
-      height: 100%;
-      max-width: 100%;
-      width: 100%;
-    }
-  `],
+  templateUrl: './analytics-chart.component.html',
+  styleUrl: './analytics-chart.component.scss',
 })
 export class AnalyticsChartComponent implements OnDestroy {
   readonly type = input.required<ChartType>();
@@ -48,51 +18,36 @@ export class AnalyticsChartComponent implements OnDestroy {
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private chart: Chart<ChartType> | null = null;
   private chartType: ChartType | null = null;
+  private readonly chartService = inject(AnalyticsChartService);
 
   constructor() {
     effect(() => {
       const canvas = this.canvasRef()?.nativeElement;
-      const type = this.type();
-      const data = this.data();
-      const options = this.options();
+      const model: AnalyticsChartModel = {
+        type: this.type(),
+        data: this.data(),
+        options: this.options(),
+      };
       if (canvas) {
-        this.syncChart(canvas, type, data, options);
+        this.syncChart(canvas, model);
       }
     });
   }
 
   ngOnDestroy(): void {
-    this.chart?.destroy();
+    this.chartService.destroyChart(this.chart);
     this.chart = null;
     this.chartType = null;
   }
 
-  private syncChart(
-    canvas: HTMLCanvasElement,
-    type: ChartType,
-    data: ChartData,
-    options: ChartOptions,
-  ): void {
-    const configuration: ChartConfiguration<ChartType> = {
-      type,
-      data,
-      options: {
-        ...options,
-        responsive: true,
-        maintainAspectRatio: false,
-        devicePixelRatio: typeof window === 'undefined' ? 1 : Math.max(1, window.devicePixelRatio || 1),
-      },
-    };
-
-    if (!this.chart || this.chart.canvas !== canvas || this.chartType !== type) {
-      this.chart?.destroy();
-      this.chart = new Chart<ChartType>(canvas, configuration);
-      this.chartType = type;
+  private syncChart(canvas: HTMLCanvasElement, model: AnalyticsChartModel): void {
+    if (!this.chart || this.chart.canvas !== canvas || this.chartType !== model.type) {
+      this.chartService.destroyChart(this.chart);
+      this.chart = this.chartService.createChart(canvas, model);
+      this.chartType = model.type;
       return;
     }
 
-    this.chart.data = data;
-    this.chart.options = configuration.options ?? {};
-    this.chart.update('none');
+    this.chartService.updateChart(this.chart, model);
   }
 }
