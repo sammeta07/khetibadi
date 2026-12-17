@@ -6,13 +6,14 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { AuthStateService } from './core/auth/auth-state.service';
-import { BiometricAuthService, isJwtExpired } from './core/auth/biometric-auth.service';
+import { BiometricAuthService } from './core/auth/biometric-auth.service';
 import { NotificationService } from './core/notifications/notification.service';
-import { DashboardService } from './features/dashboard/dashboard.service';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications.component';
 import { EnvironmentBadgeComponent } from './shared/components/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal.component';
 import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-analytics-availability.service';
+import { AppService } from './app.service';
+import type { FarmNavigationSection } from './app.models';
 
 @Component({
   selector: 'app-root',
@@ -25,20 +26,20 @@ import { FarmAnalyticsAvailabilityService } from './features/dashboard/farm-anal
     EnvironmentBadgeComponent,
     AccountDetailsModalComponent,
   ],
-  templateUrl: './app.html',
-  styleUrl: './app.scss',
+  templateUrl: './app.component.html',
+  styleUrl: './app.component.scss',
   encapsulation: ViewEncapsulation.None,
 })
-export class App implements OnInit, OnDestroy {
+export class AppComponent implements OnInit, OnDestroy {
   protected readonly authState = inject(AuthStateService);
   protected readonly biometricAuth = inject(BiometricAuthService);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly location = inject(Location);
   private readonly notifications = inject(NotificationService);
-  private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly analyticsAvailability = inject(FarmAnalyticsAvailabilityService);
+  private readonly appService = inject(AppService);
   private readonly analyticsAvailabilityEffect = effect(() => {
     if (!this.authState.isAuthenticatedSessionReady()) {
       return;
@@ -91,6 +92,10 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
+  private initializeStoredSession(): Promise<void> {
+    return this.appService.initializeStoredSession();
+  }
+
   protected signOut(): void {
     this.notifications.dismissAll();
     this.authState.clear();
@@ -119,7 +124,7 @@ export class App implements OnInit, OnDestroy {
     return this.router.url.startsWith('/farms/');
   }
 
-  protected activeFarmLink(section: string): string[] {
+  protected activeFarmLink(section: FarmNavigationSection): string[] {
     const farm = this.authState.activeFarm();
     if (!farm) {
       return ['/farms', 'my-farms'];
@@ -132,7 +137,7 @@ export class App implements OnInit, OnDestroy {
     return Boolean(farmId && this.analyticsAvailability.hasData(farmId));
   }
 
-  protected isFarmSectionRoute(section: string): boolean {
+  protected isFarmSectionRoute(section: FarmNavigationSection): boolean {
     const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
     return path.endsWith(`/${section}`);
   }
@@ -172,64 +177,6 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  private async initializeStoredSession(): Promise<void> {
-    const user = this.authState.user();
-    const token = this.authState.accessToken;
-    try {
-      await this.biometricAuth.refreshAvailability();
-    } catch (error) {
-      console.warn('Could not check fingerprint availability.', error);
-      if (this.biometricAuth.enabled()) {
-        await this.router.navigate(['/login'], { replaceUrl: true });
-        return;
-      }
-    }
-
-    if (this.biometricAuth.enabled() && this.biometricAuth.hasSavedSession()) {
-      await this.unlockBiometricSession();
-      return;
-    }
-
-    if (!user || !token) {
-      return;
-    }
-
-    if (isJwtExpired(token)) {
-      this.authState.clear();
-      return;
-    }
-
-    try {
-      const verifiedUser = await this.dashboardService.refreshCurrentUser();
-      if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
-        return;
-      }
-      if (
-        verifiedUser.id !== user.id ||
-        isJwtExpired(token)
-      ) {
-        throw new Error('The saved session is no longer valid. Please sign in again.');
-      }
-      this.authState.markAuthenticatedSessionReady();
-      if (this.router.url.startsWith('/login') || this.router.url === '/') {
-        await this.router.navigate(['/farms', 'my-farms'], {
-          queryParams: this.router.parseUrl(this.router.url).queryParams,
-        });
-      }
-    } catch (error) {
-      if (this.authState.accessToken !== token || this.authState.user()?.id !== user.id) {
-        return;
-      }
-      this.notifications.dismissAll();
-      this.authState.clear();
-      this.biometricAuth.clearBiometricPending();
-      console.warn('Could not verify the saved session; sign-in is required.', error);
-      if (!this.router.url.startsWith('/login')) {
-        await this.router.navigate(['/login']);
-      }
-    }
-  }
-
   private async refreshAnalyticsAvailability(farmId: string, force = false): Promise<void> {
     try {
       const hasData = await this.analyticsAvailability.refresh(farmId, force);
@@ -248,48 +195,6 @@ export class App implements OnInit, OnDestroy {
       }
     } catch (error) {
       console.error(`Could not check analytics activity for farm ${farmId}.`, error);
-    }
-  }
-
-  private async unlockBiometricSession(): Promise<void> {
-    this.biometricAuth.requireBiometricUnlock();
-    if (!this.router.url.startsWith('/login')) {
-      await this.router.navigate(['/login'], { replaceUrl: true });
-    }
-
-    try {
-      const session = await this.biometricAuth.unlockSession();
-      if (isJwtExpired(session.token)) {
-        throw new Error('The saved fingerprint session is no longer valid. Please sign in again.');
-      }
-
-      this.authState.setAccessToken(session.token);
-      this.authState.setUser(session.user);
-      const verifiedUser = await this.dashboardService.refreshCurrentUser();
-      if (
-        this.authState.accessToken !== session.token ||
-        this.authState.user()?.id !== session.user.id ||
-        verifiedUser.id !== session.user.id ||
-        isJwtExpired(session.token)
-      ) {
-        throw new Error('The saved fingerprint session could not be verified. Please sign in again.');
-      }
-
-      this.authState.setUser(verifiedUser);
-      const activeFarmId =
-        verifiedUser.ownedFarms[0]?.id ??
-        verifiedUser.managedFarms[0]?.id ??
-        verifiedUser.workerFarms[0]?.id ??
-        '';
-      this.authState.setActiveFarmId(activeFarmId);
-      this.authState.markAuthenticatedSessionReady();
-      await this.router.navigate(['/farms', 'managed'], { replaceUrl: true });
-    } catch (error) {
-      this.biometricAuth.clearBiometricPending();
-      console.info('Fingerprint unlock was not completed; showing the sign-in form.', error);
-      if (!this.router.url.startsWith('/login')) {
-        await this.router.navigate(['/login'], { replaceUrl: true });
-      }
     }
   }
 
