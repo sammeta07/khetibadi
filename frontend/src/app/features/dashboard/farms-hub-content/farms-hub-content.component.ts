@@ -7,10 +7,6 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loa
 import type { Farm } from '../../../shared/models/farm.models';
 import type { FarmInvitation } from '../../../shared/models/invitation.models';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
-import {
-  PullToRefreshDirective,
-  type PullToRefreshEvent,
-} from '../../../shared/directives/pull-to-refresh.directive';
 import { FarmsHubComponent } from '../farms-hub/farms-hub.component';
 import type { FarmDashboardCard } from '../farms-hub/farms-hub.models';
 import type { FarmsHubTab } from './farms-hub-content.models';
@@ -22,7 +18,6 @@ import { FarmsHubContentService } from './farms-hub-content.service';
   imports: [
     CommonModule,
     EmptyStateComponent,
-    PullToRefreshDirective,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
   ],
@@ -152,11 +147,4 @@ export class FarmsHubContentComponent implements OnInit {
     return this.hub.revokeSentInvitation(invitation);
   }
 
-  protected refreshActiveTab(event: PullToRefreshEvent): void {
-    const activeTab = this.activeTab();
-    const refresh = activeTab === 'invitations'
-      ? this.hub.loadInvitations(true, false)
-      : this.hub.loadDashboard(true, activeTab, false);
-    void refresh.finally(event.complete);
-  }
 }

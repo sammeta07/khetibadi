@@ -143,67 +143,6 @@ app-toast-notifications {
   background: transparent;
 }
 
-.ptr-scroll-host {
-  overscroll-behavior-y: contain;
-}
-
-.ptr-positioning-context {
-  position: relative;
-}
-
-.ptr-indicator {
-  position: absolute;
-  z-index: 20;
-  top: 0;
-  left: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  box-sizing: border-box;
-  min-height: 36px;
-  max-width: calc(100% - 24px);
-  border: 1px solid #dce5dc;
-  border-radius: 999px;
-  padding: 0 12px;
-  background: #ffffff;
-  color: #31523a;
-  box-shadow: 0 2px 8px rgba(23, 58, 42, 0.12);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-  transition: transform 160ms ease, opacity 140ms ease;
-}
-
-.ptr-spinner {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-  border: 2px solid #cfe0d1;
-  border-top-color: #1b5e20;
-  border-radius: 50%;
-}
-
-.ptr-indicator.is-refreshing .ptr-spinner {
-  animation: ptr-spin 700ms linear infinite;
-}
-
-@keyframes ptr-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ptr-indicator {
-    transition: none;
-  }
-
-  .ptr-indicator.is-refreshing .ptr-spinner {
-    animation: none;
-  }
-}
-
 @media (min-width: 768px) {
   main.dashboard {
     padding: 16px;

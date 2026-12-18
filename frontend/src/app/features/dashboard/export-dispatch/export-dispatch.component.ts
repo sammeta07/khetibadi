@@ -2,10 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import {
-  PullToRefreshDirective,
-  type PullToRefreshEvent,
-} from '../../../shared/directives/pull-to-refresh.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { getTodayDate } from '../../../shared/utils/local-date.util';
 import type {
@@ -46,7 +42,7 @@ const STOCK_UNIT_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-export-dispatch',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, PullToRefreshDirective, SmartTitleCasePipe],
+  imports: [CommonModule, ReactiveFormsModule, SmartTitleCasePipe],
   templateUrl: './export-dispatch.component.html',
   styleUrl: './export-dispatch.component.scss',
 })
@@ -247,10 +243,6 @@ export class ExportDispatchComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadData();
-  }
-
-  refreshData(event: PullToRefreshEvent): void {
-    void this.loadData().finally(event.complete);
   }
 
   protected get dispatchItems(): FormArray<DispatchItemForm> {

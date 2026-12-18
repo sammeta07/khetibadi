@@ -195,11 +195,11 @@ export const plantationResolvers = {
       const plantationId = await withTransaction(async (client) => {
         const chunk = await client.query(
           `SELECT id FROM plots
-           WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE
+           WHERE id = $1 AND farm_id = $2
            FOR UPDATE`,
           [values.chunkId, id],
         );
-        if (!chunk.rows[0]) throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
+        if (!chunk.rows[0]) throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
 
         await validatePlantationOutputLock(client, id, values);
 
@@ -295,7 +295,7 @@ export const plantationResolvers = {
         }
         const chunkIds = [...new Set([Number(current.rows[0].chunk_id), values.chunkId])].sort((a, b) => a - b);
         const chunks = await client.query(
-          `SELECT id, is_active, is_disabled FROM plots
+          `SELECT id FROM plots
            WHERE farm_id = $1 AND id = ANY($2::int[])
            ORDER BY id
            FOR UPDATE`,
@@ -304,11 +304,9 @@ export const plantationResolvers = {
         const targetChunk = chunks.rows.find((chunk) => Number(chunk.id) === values.chunkId);
         if (
           chunks.rows.length !== chunkIds.length ||
-          !targetChunk ||
-          !targetChunk.is_active ||
-          targetChunk.is_disabled
+          !targetChunk
         ) {
-          throw fail('Enabled chunk was not found for this farm.', 'NOT_FOUND');
+          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
         }
         const lockedPlantation = await client.query(
           `SELECT chunk_id FROM chunk_plantations

@@ -14,7 +14,7 @@ import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service';
 import { FarmWorkspaceService, parseChunkCodeInput } from '../../farm-workspace/shell/farm-workspace.service';
 import type { FarmDashboardSummary } from '../../farms/data-access/farms-data.service';
-import type { FarmCardChunk, FarmCardStats, FarmDashboardCard } from './farms-hub.models';
+import type { FarmCardStats, FarmDashboardCard } from './farms-hub.models';
 
 @Component({
   selector: 'app-farms-hub',
@@ -62,7 +62,6 @@ export class FarmsHubComponent {
   public readonly chunkCodesByFarm = signal<Record<string, string>>({});
   public readonly addingChunksFarmIds = signal<ReadonlySet<string>>(new Set());
   public readonly syncingChunkActionFarmIds = signal<ReadonlySet<string>>(new Set());
-  public readonly changingFarmCardChunkKeys = signal<ReadonlySet<string>>(new Set());
   private readonly loadedFarmListTabs = new Set<'owned' | 'supervised'>();
   private readonly farmListRequests = new Map<'owned' | 'supervised', Promise<void>>();
   private farmListSessionKey = '';
@@ -124,7 +123,6 @@ export class FarmsHubComponent {
   public async loadDashboard(
     force = false,
     tab: 'owned' | 'supervised' = this.activeFarmListTab,
-    showLoading = true,
   ): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
@@ -141,9 +139,7 @@ export class FarmsHubComponent {
         this.authState.user()?.id === requestedUserId &&
         this.authState.accessToken === requestedAccessToken,
       );
-    if (showLoading) {
-      this.loading.set(true);
-    }
+    this.loading.set(true);
     try {
       if (force) {
         await this.farmListRequests.get(tab)?.catch(() => undefined);
@@ -271,7 +267,7 @@ export class FarmsHubComponent {
     return request;
   }
 
-  public async loadInvitations(force = false, showLoading = true): Promise<void> {
+  public async loadInvitations(force = false): Promise<void> {
     const requestedUserId = this.authState.user()?.id;
     const requestedAccessToken = this.authState.accessToken;
     if (!requestedUserId || !requestedAccessToken) {
@@ -290,9 +286,7 @@ export class FarmsHubComponent {
     const isCurrentSession = (): boolean =>
       this.authState.user()?.id === requestedUserId &&
       this.authState.accessToken === requestedAccessToken;
-    if (showLoading) {
-      this.loading.set(true);
-    }
+    this.loading.set(true);
     const request = this.farmsDataService.getDashboardInvitations((fresh) => {
       if (isCurrentSession()) {
         this.applyInvitations(fresh);
@@ -345,67 +339,6 @@ export class FarmsHubComponent {
 
   public statsFor(farmId: string): FarmCardStats | null {
     return this.farmStats()[farmId] ?? null;
-  }
-
-  public isFarmCardChunkChanging(farmId: string, chunkId: string): boolean {
-    return this.changingFarmCardChunkKeys().has(`${farmId}:${chunkId}`);
-  }
-
-  public async toggleFarmCardChunk(farm: Farm, chunk: FarmCardChunk, event: Event): Promise<void> {
-    event.stopPropagation();
-    const farmId = normalizeFarmId(farm.id);
-    if (!farmId) {
-      this.notifications.error('Farm ID is invalid.');
-      return;
-    }
-
-    const key = `${farmId}:${chunk.id}`;
-    if (this.changingFarmCardChunkKeys().has(key)) {
-      return;
-    }
-    const existingChunk = this.farmStats()[farmId]?.chunks.find((item) => item.id === chunk.id);
-    if (!existingChunk) {
-      return;
-    }
-
-    const nextIsDisabled = !existingChunk.isDisabled;
-    if (nextIsDisabled && !existingChunk.canDisable) {
-      this.notifications.error('Active records exist — cannot disable');
-      return;
-    }
-    this.changingFarmCardChunkKeys.update((keys) => new Set(keys).add(key));
-    this.updateFarmCardChunkStatus(farmId, chunk.id, nextIsDisabled);
-    try {
-      const updatedChunk = await this.farmWorkspaceService.toggleChunkStatus(chunk.id, nextIsDisabled);
-      this.updateFarmCardChunkStatus(farmId, chunk.id, updatedChunk.isDisabled);
-    } catch (error) {
-      this.updateFarmCardChunkStatus(farmId, chunk.id, existingChunk.isDisabled);
-      this.notifications.error(error instanceof Error ? error.message : 'Could not update this chunk.');
-    } finally {
-      this.changingFarmCardChunkKeys.update((keys) => {
-        const remaining = new Set(keys);
-        remaining.delete(key);
-        return remaining;
-      });
-    }
-  }
-
-  private updateFarmCardChunkStatus(farmId: string, chunkId: string, isDisabled: boolean): void {
-    const stats = this.farmStats()[farmId];
-    if (!stats) {
-      return;
-    }
-    const chunks = stats.chunks.map((chunk) =>
-      chunk.id === chunkId ? { ...chunk, isDisabled } : chunk,
-    );
-    this.farmStats.update((currentStats) => ({
-      ...currentStats,
-      [farmId]: {
-        ...stats,
-        chunks,
-        chunksCount: chunks.length,
-      },
-    }));
   }
 
   public openAddFarm(): void {

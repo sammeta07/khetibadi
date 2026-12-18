@@ -1,7 +1,7 @@
 <section class="panel workspace-report">
   <div class="section-heading reports-heading">
     <div>
-      <p class="eyebrow">Farm Activity &amp; Costing</p>
+      <p class="eyebrow">Chunk Cycle Activity</p>
       <h2>Reports &amp; Ledger</h2>
     </div>
   </div>
@@ -14,210 +14,46 @@
     <div class="report-filter-fields">
       <label class="date-picker-field">
         <span>From</span>
-        <span class="date-picker-trigger" [class.disabled]="datePreset() !== 'custom'">
-          <span>{{ formatDisplayDate(filters.controls.fromDate.value) }}</span>
-          <span class="calendar-mark" aria-hidden="true">▦</span>
-          <input
-            #fromDateInput
-            formControlName="fromDate"
-            type="date"
-            aria-label="From date"
-            required
-          />
-        </span>
+        <input
+          class="report-date-input"
+          formControlName="fromDate"
+          type="date"
+          aria-label="From date"
+          [attr.min]="selectedCycle()?.startDate"
+          [attr.max]="selectedCycle()?.endDate"
+        />
       </label>
       <label class="date-picker-field">
         <span>To</span>
-        <span class="date-picker-trigger" [class.disabled]="datePreset() !== 'custom'">
-          <span>{{ formatDisplayDate(filters.controls.toDate.value) }}</span>
-          <span class="calendar-mark" aria-hidden="true">▦</span>
-          <input
-            formControlName="toDate"
-            type="date"
-            aria-label="To date"
-            required
-          />
-        </span>
+        <input
+          class="report-date-input"
+          formControlName="toDate"
+          type="date"
+          aria-label="To date"
+          [attr.min]="selectedCycle()?.startDate"
+          [attr.max]="selectedCycle()?.endDate"
+        />
       </label>
-      <div class="date-picker-field report-chunk-field">
-        <span>Chunk</span>
-        <div
-          class="report-chunk-dropdown"
-          [class.is-open]="chunkDropdownOpen()"
-          (keydown.escape)="closeChunkDropdown()"
-        >
-          <button
-            type="button"
-            class="report-chunk-trigger"
-            [attr.aria-expanded]="chunkDropdownOpen()"
-            aria-haspopup="true"
-            aria-label="Filter by chunk"
-            (click)="toggleChunkDropdown($event)"
+      @if (chunk()) {
+        <label class="date-picker-field">
+          <span>Cycle</span>
+          <select
+            [value]="selectedCycleId()"
+            (change)="selectCycle($event)"
+            aria-label="Select crop cycle"
+            [disabled]="!cycles().length"
           >
-            <span>{{ selectedChunkLabel() }}</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          @if (chunkDropdownOpen()) {
-            <button
-              type="button"
-              class="report-chunk-backdrop"
-              aria-label="Close chunk options"
-              (click)="closeChunkDropdown()"
-            ></button>
-            <div
-              class="report-chunk-options"
-              aria-label="Chunk options"
-              [style.top.px]="chunkDropdownPosition()?.top"
-              [style.left.px]="chunkDropdownPosition()?.left"
-              [style.width.px]="chunkDropdownPosition()?.width"
-              [style.max-height.px]="chunkDropdownPosition()?.maxHeight"
-            >
-              <button
-                type="button"
-                class="report-chunk-option"
-                [class.selected]="!filters.controls.chunkId.value"
-                [attr.aria-current]="!filters.controls.chunkId.value ? 'true' : null"
-                (click)="selectChunk('')"
-              >All chunks</button>
-              @for (chunk of plots(); track chunk.id) {
-                <button
-                  type="button"
-                  class="report-chunk-option"
-                  [class.selected]="filters.controls.chunkId.value === chunk.id"
-                  [attr.aria-current]="filters.controls.chunkId.value === chunk.id ? 'true' : null"
-                  (click)="selectChunk(chunk.id)"
-                >{{ chunk.plot_code | smartTitleCase:'uppercase' }}</button>
-              }
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-
-    <div class="report-toolbar">
-      <div class="quick-filters segmented-tabs">
-        <button
-          class="filter-pill segmented-tab"
-          type="button"
-          [class.active]="datePreset() === 'week'"
-          [attr.aria-pressed]="datePreset() === 'week'"
-          (click)="useThisWeek()"
-        >
-          Week
-        </button>
-        <button
-          class="filter-pill segmented-tab"
-          type="button"
-          [class.active]="datePreset() === 'month'"
-          [attr.aria-pressed]="datePreset() === 'month'"
-          (click)="useThisMonth()"
-        >
-          Month
-        </button>
-        <button
-          class="filter-pill segmented-tab"
-          type="button"
-          [class.active]="datePreset() === 'year'"
-          [attr.aria-pressed]="datePreset() === 'year'"
-          (click)="useThisYear()"
-        >
-          Year
-        </button>
-        <button
-          class="filter-pill segmented-tab"
-          type="button"
-          [class.active]="datePreset() === 'custom'"
-          [attr.aria-pressed]="datePreset() === 'custom'"
-          (click)="useCustomDates()"
-        >
-          Custom
-        </button>
-      </div>
+            @for (cycle of cycles(); track cycle.id) {
+              <option [value]="cycle.id">{{ cycleLabel(cycle) }}</option>
+            }
+          </select>
+        </label>
+      }
     </div>
 
     @if (loading()) {
       <app-skeleton-loader variant="report" />
     } @else {
-      <!-- Top Inventory & Input Cost KPIs (Matches Mockup Exactly) -->
-      <section class="report-inventory">
-        <div class="report-inventory-heading">
-          <h2>Inventory &amp; Input Costs</h2>
-          <a class="godown-jump-link" routerLink="../godown">Open Godown →</a>
-        </div>
-
-        <div class="report-inventory-kpis">
-          <article class="kpi-box">
-            <span>Total Input Cost</span>
-            <strong>{{ formatMoney(totalInputCost()) }}</strong>
-            <small>{{ chunkInputCostBreakdown().length }} chunk entries</small>
-          </article>
-          <article class="kpi-box">
-            <span>Godown Stock Value</span>
-            <strong>{{ formatMoney(godownStockValue()) }}</strong>
-            <small>Live valuation</small>
-          </article>
-          <article class="kpi-box kpi-span-full">
-            <div class="kpi-inline-split">
-              <div>
-                <span>Harvest / Dispatch Output</span>
-                <strong>{{ harvestDispatchOutput().boxes }} Boxes</strong>
-              </div>
-              <span class="dispatch-amount-pill">{{ formatMoney(harvestDispatchOutput().amount) }} dispatched</span>
-            </div>
-          </article>
-        </div>
-
-        <!-- Chunk-wise Input Cost Breakdown -->
-        <section class="report-breakdown">
-          <h3>Chunk-wise Input Cost</h3>
-          @for (row of chunkInputCostBreakdown(); track row.key) {
-            <article class="report-inventory-row">
-              <div>
-                <strong>{{ row.chunkName | smartTitleCase:'uppercase' }}</strong>
-                <span>{{ row.itemName }} · {{ formatQuantity(row.quantity) }} {{ row.unit }}</span>
-              </div>
-              <strong class="cost-highlight">{{ formatMoney(row.totalCost) }}</strong>
-            </article>
-          } @empty {
-            <p class="report-inventory-empty">No Godown input costs recorded for this date range and chunk.</p>
-          }
-        </section>
-
-        <!-- Godown Stock Movement Ledger (IN vs OUT) -->
-        <section class="report-breakdown">
-          <h3>Godown Stock Movement (IN vs OUT)</h3>
-          @for (movement of filteredGodownMovements(); track movement.id) {
-            <article class="report-inventory-row movement-row">
-              <div class="movement-left">
-                <span
-                  class="movement-dot"
-                  [class.dot-in]="movement.movementType === 'IN'"
-                  [class.dot-out]="movement.movementType === 'OUT'"
-                  aria-hidden="true"
-                ></span>
-                <div class="movement-details">
-                  <strong>{{ movement.movementDate | date:'dd MMM yyyy' }} · {{ movement.itemName }}</strong>
-                  <span>
-                    {{ movement.movementType }} · {{ movement.referenceType | titlecase }}@if (movement.chunkId) { · {{ chunkNameFor(movement.chunkId) | smartTitleCase:'uppercase' }} }
-                  </span>
-                </div>
-              </div>
-              <div class="movement-amount" [class.movement-out]="movement.movementType === 'OUT'">
-                <strong>{{ movement.movementType === 'OUT' ? '−' : '+' }}{{ formatQuantity(movement.quantity) }} {{ movement.unit }}</strong>
-                <span>{{ movement.movementType }}</span>
-              </div>
-            </article>
-          } @empty {
-            <div class="report-inventory-empty">
-              <p>No stock movement for this date range and chunk.</p>
-              <a routerLink="../godown">Record a purchase in Godown</a>
-            </div>
-          }
-        </section>
-      </section>
-
       <!-- Activity Log Cards (Plantation, Daily Usage, Export Logs) -->
       <div class="report-action-grid">
         <article class="report-action-card">

@@ -8,7 +8,12 @@ import { typeDefs } from '../index.js';
 test('Godown schema compiles into the executable GraphQL schema', () => {
   const schema = buildSchema(typeDefs);
   assert.ok(schema.getQueryType().getFields().godownStockSummary);
+  assert.ok(schema.getQueryType().getFields().godownStockValue);
+  assert.equal(schema.getQueryType().getFields().godownInputCostTotal, undefined);
+  assert.ok(schema.getQueryType().getFields().godownMovements);
   assert.ok(schema.getQueryType().getFields().godownChunkInputCosts);
+  assert.equal(schema.getQueryType().getFields().godownChunkInputCostDetails, undefined);
+  assert.equal(schema.getType('GodownChunkInputCostDetail'), undefined);
   assert.ok(schema.getMutationType().getFields().createGodownPurchase);
   assert.ok(schema.getMutationType().getFields().createGodownSupplier);
   assert.ok(schema.getMutationType().getFields().updateGodownSupplier);
@@ -23,6 +28,33 @@ test('Godown schema compiles into the executable GraphQL schema', () => {
   assert.equal(schema.getType('GodownItem').getFields().lowStockThreshold, undefined);
   assert.equal(schema.getType('GodownStockSummary').getFields().isLowStock, undefined);
   assert.equal(schema.getType('CreateGodownItemInput').getFields().lowStockThreshold, undefined);
+});
+
+test('farm dashboard stock value returns an aggregate without listing stock movements', async () => {
+  const farmId = 24;
+  const calls = [];
+  const originalQuery = pool.query;
+  pool.query = async (sql, values) => {
+    calls.push({ sql, values });
+    return { rows: [{ value: calls.length === 1 ? 250 : 125 }] };
+  };
+  const context = {
+    user: { id: 9 },
+    farmRoles: new Map([[farmId, new Set(['OWNER'])]]),
+  };
+  try {
+    const stockValue = await godownResolvers.Query.godownStockValue(
+      null,
+      { farmId: String(farmId) },
+      context,
+    );
+    assert.equal(stockValue, 250);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].values, [farmId]);
+    assert.doesNotMatch(calls[0].sql, /SELECT movement\.id/);
+  } finally {
+    pool.query = originalQuery;
+  }
 });
 
 test('deleteGodownItem deletes catalog items without stock or history', async () => {

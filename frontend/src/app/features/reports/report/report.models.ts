@@ -18,9 +18,7 @@ export interface PlantationReportRow {
 }
 
 export interface ReportPlotsResponse {
-  getFarmMasterData: {
-    chunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
-  };
+  getFarmChunks: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }>;
 }
 
 export interface FarmReportResponse {
@@ -28,6 +26,55 @@ export interface FarmReportResponse {
     plantations: PlantationReportRow[];
     dailyEntries: ReportRow[];
   };
+}
+
+export interface ChunkCycle {
+  id: string;
+  chunkId: string;
+  cycleNumber: number;
+  startDate: string;
+  endDate: string;
+  isOngoing: boolean;
+}
+
+export interface ChunkCycleInputItem {
+  itemId: string;
+  itemName: string;
+  category: string | null;
+  quantity: number;
+  unit: string;
+  totalCost: number;
+}
+
+export interface ChunkCycleInsights {
+  totalInputCost: number;
+  inputEntryCount: number;
+  dispatchBoxes: number;
+  dispatchValue: number;
+  inputItems: ChunkCycleInputItem[];
+}
+
+export interface FarmChunkCurrentCycleInsight {
+  chunkId: string;
+  chunkCode: string;
+  cycleStartDate: string;
+  totalInputCost: number;
+  inputEntryCount: number;
+  dispatchBoxes: number;
+  dispatchValue: number;
+}
+
+export interface FarmCurrentCycleInsights {
+  totalInputCost: number;
+  inputEntryCount: number;
+  dispatchBoxes: number;
+  dispatchValue: number;
+  chunks: FarmChunkCurrentCycleInsight[];
+}
+
+export interface FarmGlobalInsightsResponse {
+  getFarmCurrentCycleInsights: FarmCurrentCycleInsights;
+  godownStockValue: number;
 }
 
 export interface GroupedDailyReportRow {

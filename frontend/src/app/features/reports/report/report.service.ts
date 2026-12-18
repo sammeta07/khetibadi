@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { GraphqlService } from '../../../core/graphql/graphql.service';
 import { Plot } from '../../../shared/models/chunk.models';
-import { FarmReportResponse, ReportPlotsResponse } from './report.models';
+import {
+  ChunkCycle,
+  ChunkCycleInsights,
+  FarmCurrentCycleInsights,
+  FarmGlobalInsightsResponse,
+  FarmReportResponse,
+  ReportPlotsResponse,
+} from './report.models';
 
 @Injectable({ providedIn: 'root' })
 export class ReportService {
@@ -10,23 +17,23 @@ export class ReportService {
   async getFarmPlots(farmId: string, onRefresh?: (plots: Plot[]) => void): Promise<Plot[]> {
     const result = await this.graphql.request<ReportPlotsResponse>(
       `query ReportsGetFarmPlots($farmId: ID!) {
-        getFarmMasterData(farmId: $farmId) { chunks { id farm_id chunk_code is_active isDisabled } }
+        getFarmChunks(farmId: $farmId) { id farm_id chunk_code }
       }`,
       { farmId },
-      (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmMasterData.chunks)),
+      (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmChunks)),
     );
-    return this.mapPlots(result.getFarmMasterData.chunks);
+    return this.mapPlots(result.getFarmChunks);
   }
 
   async getFarmReport(
     farmId: string,
-    fromDate: string,
-    toDate: string,
+    fromDate: string | null,
+    toDate: string | null,
     chunkId: string | null,
     onRefresh?: (report: FarmReportResponse['getFarmReport']) => void,
   ): Promise<FarmReportResponse['getFarmReport']> {
     const result = await this.graphql.request<FarmReportResponse>(
-      `query ReportsGetFarmReport($farmId: ID!, $fromDate: String!, $toDate: String!, $chunkId: ID) {
+      `query ReportsGetFarmReport($farmId: ID!, $fromDate: String, $toDate: String, $chunkId: ID) {
         getFarmReport(farmId: $farmId, fromDate: $fromDate, toDate: $toDate, chunkId: $chunkId) {
           plantations {
             id chunk_id farm_id plant_name plant_category plant_count
@@ -41,13 +48,70 @@ export class ReportService {
     return result.getFarmReport;
   }
 
-  private mapPlots(chunks: ReportPlotsResponse['getFarmMasterData']['chunks']): Plot[] {
+  async getFarmCurrentCycleInsights(
+    farmId: string,
+    onRefresh?: (insights: FarmCurrentCycleInsights, stockValue: number) => void,
+  ): Promise<{ insights: FarmCurrentCycleInsights; stockValue: number }> {
+    const result = await this.graphql.request<FarmGlobalInsightsResponse>(`
+      query ReportsGetFarmCurrentCycleInsights($farmId: ID!) {
+        getFarmCurrentCycleInsights(farmId: $farmId) {
+          totalInputCost inputEntryCount dispatchBoxes dispatchValue
+          chunks {
+            chunkId chunkCode cycleStartDate totalInputCost inputEntryCount
+            dispatchBoxes dispatchValue
+          }
+        }
+        godownStockValue(farmId: $farmId)
+      }
+    `, { farmId }, (fresh) => {
+      onRefresh?.(fresh.getFarmCurrentCycleInsights, fresh.godownStockValue);
+    });
+    return {
+      insights: result.getFarmCurrentCycleInsights,
+      stockValue: result.godownStockValue,
+    };
+  }
+
+  async getChunkCycles(farmId: string, chunkId: string): Promise<ChunkCycle[]> {
+    const result = await this.graphql.request<{ getChunkCycles: ChunkCycle[] }>(`
+      query ReportsGetChunkCycles($farmId: ID!, $chunkId: ID!) {
+        getChunkCycles(farmId: $farmId, chunkId: $chunkId) {
+          id chunkId cycleNumber startDate endDate isOngoing
+        }
+      }
+    `, { farmId, chunkId });
+    return result.getChunkCycles;
+  }
+
+  async getChunkCycleInsights(
+    farmId: string,
+    chunkId: string,
+    fromDate: string,
+    toDate: string,
+    onRefresh?: (insights: ChunkCycleInsights) => void,
+  ): Promise<ChunkCycleInsights> {
+    const result = await this.graphql.request<{ getChunkCycleInsights: ChunkCycleInsights }>(`
+      query ReportsGetChunkCycleInsights(
+        $farmId: ID!, $chunkId: ID!, $fromDate: String!, $toDate: String!
+      ) {
+        getChunkCycleInsights(
+          farmId: $farmId, chunkId: $chunkId, fromDate: $fromDate, toDate: $toDate
+        ) {
+          totalInputCost inputEntryCount dispatchBoxes dispatchValue
+          inputItems { itemId itemName category quantity unit totalCost }
+        }
+      }
+    `, { farmId, chunkId, fromDate, toDate }, (fresh) => {
+      onRefresh?.(fresh.getChunkCycleInsights);
+    });
+    return result.getChunkCycleInsights;
+  }
+
+  private mapPlots(chunks: ReportPlotsResponse['getFarmChunks']): Plot[] {
     return chunks.map((chunk) => ({
       id: chunk.id,
       farm_id: chunk.farm_id,
       plot_code: chunk.chunk_code,
-      is_active: chunk.is_active,
-      isDisabled: chunk.isDisabled,
     }));
   }
 }

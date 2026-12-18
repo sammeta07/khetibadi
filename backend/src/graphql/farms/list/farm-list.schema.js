@@ -25,9 +25,17 @@ export const farmListTypeDefs = `
     members: [FarmMember!]!
   }
 
+  type FarmInsightsContext {
+    farm: Farm!
+    chunks: [Chunk!]!
+    members: [FarmMember!]!
+  }
+
   extend type Query {
     getOwnedFarms: [FarmDashboardSummary!]!
     getSupervisedFarms: [FarmDashboardSummary!]!
+    getFarmChunks(farmId: ID!): [Chunk!]!
     getFarmMasterData(farmId: ID!): FarmMasterData!
+    getFarmInsightsContext(farmId: ID!): FarmInsightsContext!
   }
 `;

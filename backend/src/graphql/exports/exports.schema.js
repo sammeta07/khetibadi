@@ -135,7 +135,12 @@ export const exportsTypeDefs = `
   extend type Query {
     harvestBatches(farmId: ID!, onlyAvailable: Boolean): [HarvestBatch!]!
     groupedAvailableStock(farmId: ID!): [GroupedStockItem!]!
-    exportDispatches(farmId: ID!): [ExportDispatch!]!
+    exportDispatches(
+      farmId: ID!
+      chunkId: ID
+      fromDate: String
+      toDate: String
+    ): [ExportDispatch!]!
     dispatchBuyers(farmId: ID!): [DispatchBuyer!]!
   }
 

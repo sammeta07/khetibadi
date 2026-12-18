@@ -43,6 +43,12 @@ export const chunkActionTypeDefs = `
     totalBoxes: Int
     weightKg: Float
     notes: String
+    items: [ChunkActionMaterialInput!]
+  }
+
+  input ChunkActionMaterialInput {
+    itemId: ID!
+    quantity: Float!
   }
 
   extend type Query {

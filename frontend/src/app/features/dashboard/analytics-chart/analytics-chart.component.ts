@@ -1,7 +1,51 @@
 import { Component, effect, ElementRef, inject, OnDestroy, viewChild, input } from '@angular/core';
-import type { Chart, ChartData, ChartOptions, ChartType } from 'chart.js';
+import type { Chart, ChartData, ChartOptions, ChartType, Plugin } from 'chart.js';
 import { AnalyticsChartService } from './analytics-chart.service';
 import type { AnalyticsChartModel } from './analytics-chart.models';
+
+const BAR_VALUE_LABELS_PLUGIN: Plugin = {
+  id: 'barValueLabels',
+  afterDatasetsDraw(chart) {
+    const context = chart.ctx;
+    context.save();
+    context.fillStyle = '#34493B';
+    context.font = '600 10px sans-serif';
+    context.textBaseline = 'middle';
+
+    chart.data.datasets.forEach((dataset, datasetIndex) => {
+      const meta = chart.getDatasetMeta(datasetIndex);
+      const values = dataset.data.map((value) => Number(value) || 0);
+      const total = values.reduce((sum, value) => sum + value, 0);
+      meta.data.forEach((element, index) => {
+        const value = values[index];
+        const amount = new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: 'INR',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(value);
+        const percentage = chart.data.datasets.length === 1 && total > 0
+          ? ` · ${Math.round((value / total) * 100)}%`
+          : '';
+        const label = `${amount}${percentage}`;
+        const { x, y } = element.tooltipPosition(true);
+        if (x === null || y === null) {
+          return;
+        }
+
+        if (chart.options.indexAxis === 'y') {
+          context.textAlign = 'left';
+          context.fillText(label, x + 7, y);
+        } else {
+          context.textAlign = 'center';
+          context.fillText(label, x, y - 10);
+        }
+      });
+    });
+
+    context.restore();
+  },
+};
 
 @Component({
   selector: 'app-analytics-chart',
@@ -14,6 +58,7 @@ export class AnalyticsChartComponent implements OnDestroy {
   readonly data = input.required<ChartData>();
   readonly options = input<ChartOptions>({});
   readonly height = input(195);
+  readonly showValueLabels = input(false);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private chart: Chart<ChartType> | null = null;
@@ -27,6 +72,7 @@ export class AnalyticsChartComponent implements OnDestroy {
         type: this.type(),
         data: this.data(),
         options: this.options(),
+        plugins: this.showValueLabels() ? [BAR_VALUE_LABELS_PLUGIN] : [],
       };
       if (canvas) {
         this.syncChart(canvas, model);

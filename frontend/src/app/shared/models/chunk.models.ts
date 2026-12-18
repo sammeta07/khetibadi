@@ -8,7 +8,10 @@ export type ChunkActionCode =
   | 'COVERING'
   | 'HARVESTING'
   | 'PACKING'
-  | 'CLEARING';
+  | 'CLEARING'
+  | 'REPORTS'
+  | 'INSIGHTS'
+  | 'USAGE';
 
 export interface ChunkAction {
   id: string;
@@ -28,8 +31,5 @@ export interface Plot {
   farm_id: string;
   plot_code: string;
   area_size?: number | null;
-  is_active: boolean;
-  isDisabled: boolean;
-  canDisable?: boolean;
   actions?: ChunkAction[];
 }

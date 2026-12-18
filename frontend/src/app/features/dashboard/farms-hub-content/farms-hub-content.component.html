@@ -1,11 +1,7 @@
 @if (loading()) {
   <app-skeleton-loader variant="dashboard" />
 } @else if (activeTab() !== 'invitations') {
-  <section
-    class="dashboard-section farm-tab-panel"
-    appPullToRefresh
-    (refresh)="refreshActiveTab($event)"
-  >
+  <section class="dashboard-section farm-tab-panel">
     @if (farmsForSelectedTab.length) {
       <div class="farm-grid">
         @for (farm of farmsForSelectedTab; track farm.id) {
@@ -119,11 +115,7 @@
     }
   </section>
 } @else {
-  <section
-    class="dashboard-section invitation-section"
-    appPullToRefresh
-    (refresh)="refreshActiveTab($event)"
-  >
+  <section class="dashboard-section invitation-section">
     <nav class="invitation-tabs segmented-tabs" aria-label="Invitation filters">
       <button
         class="segmented-tab"

@@ -1,21 +1,51 @@
-<section class="analytics-view" aria-label="Farm analytics dashboard">
+<section
+  class="analytics-view"
+  [class.chunk-insights-modal]="chunk()"
+  aria-label="Chunk cycle insights"
+>
   <header class="analytics-header">
     <div>
-      <p class="eyebrow">Financial &amp; Farm Insights</p>
-      <h2>Analytics - Financial Overview</h2>
-    </div>
-    <div class="range-filter segmented-tabs" role="group" aria-label="Analytics date range">
-      @for (option of rangeOptions; track option.value) {
-        <button
-          class="segmented-tab"
-          type="button"
-          [class.active]="selectedRange() === option.value"
-          [attr.aria-pressed]="selectedRange() === option.value"
-          (click)="selectRange(option.value)"
-        >{{ option.label }}</button>
-      }
+      <p class="eyebrow">Chunk Cycle</p>
+      <h2>Insights</h2>
     </div>
   </header>
+
+  @if (chunk() && selectedCycle(); as cycle) {
+    <div class="cycle-metadata cycle-metadata-fixed">
+      {{ formatDate(cycle.startDate) }} – {{ cycle.isOngoing ? 'Ongoing' : formatDate(cycle.endDate) }}
+    </div>
+  }
+
+  <div class="analytics-body">
+  @if (farmChunks().length) {
+    @if (!chunk()) {
+      <div class="cycle-selectors">
+        <label>
+          <span>Chunk</span>
+          <select [value]="selectedChunkId()" (change)="selectChunk($event)" aria-label="Select chunk">
+            @for (chunk of farmChunks(); track chunk.id) {
+              <option [value]="chunk.id">{{ chunk.plot_code | uppercase }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>Cycle</span>
+          <select
+            [value]="selectedCycleId()"
+            (change)="selectCycle($event)"
+            aria-label="Select crop cycle"
+            [disabled]="!cycles().length"
+          >
+            @for (cycle of cycles(); track cycle.id) {
+              <option [value]="cycle.id">{{ cycleLabel(cycle) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+  } @else {
+    <div class="chart-empty">No chunks are available for this farm.</div>
+  }
 
   @if (errorMessage()) {
     <div class="analytics-error" role="alert">
@@ -24,294 +54,129 @@
     </div>
   }
 
-  <div class="analytics-kpis" aria-label="Farm performance summary">
-    <article class="analytics-kpi kpi-primary">
-      <span>Total Revenue</span>
-      <strong>{{ totalRevenue() | currency:'INR':'symbol':'1.0-0' }}</strong>
-      <small>Dispatched value</small>
-    </article>
-    <article class="analytics-kpi kpi-primary">
-      <span>Collected</span>
-      <strong>{{ totalReceived() | currency:'INR':'symbol':'1.0-0' }}</strong>
-      <small>Payments received</small>
-    </article>
-    <article class="analytics-kpi">
-      <span>Labour Expense</span>
-      <strong>{{ labourExpense() | currency:'INR':'symbol':'1.0-0' }}</strong>
-      <small>From attendance</small>
-    </article>
-    <article class="analytics-kpi">
-      <span>Net Margin</span>
-      <strong [class.negative]="netMargin() < 0">{{ netMargin() | currency:'INR':'symbol':'1.0-0' }}</strong>
-      <small>Revenue less labour</small>
-    </article>
-    <article class="analytics-kpi">
-      <span>Total Harvested</span>
-      <strong>{{ harvestedBoxes() | number }} Boxes</strong>
-      <small>{{ harvestedWeightKg() | number:'1.0-1' }} kg packed</small>
-    </article>
-    <article class="analytics-kpi">
-      <span>Active Plantations</span>
-      <strong>{{ activePlantCount() | number }}</strong>
-      <small>{{ activeChunkCount() | number }} active chunks</small>
-    </article>
-  </div>
-
   @if (loading()) {
-    <div class="analytics-loading" role="status">Loading farm analytics…</div>
-  } @else {
-    <div class="analytics-chart-grid">
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Revenue vs Collections</h3>
-            <p>Dispatched value and received amount by date</p>
-          </div>
-        </header>
-        @if (hasRevenueData) {
-          <app-analytics-chart
-            type="line"
-            [data]="revenueChartData()"
-            [options]="revenueChartOptions()"
-            [height]="195"
-          />
-        } @else {
-          <div class="chart-empty">No dispatch data for this period.</div>
-        }
+    <div class="analytics-loading" role="status">Loading chunk cycle insights…</div>
+  } @else if (!chunk()) {
+    <div class="cycle-metadata">Current ongoing cycle for each chunk</div>
+    <div class="analytics-kpis" aria-label="Farm-wide current cycle summary">
+      <article class="analytics-kpi kpi-primary">
+        <span>Total Input Cost</span>
+        <strong>{{ formatMoney(globalInsights()?.totalInputCost ?? 0) }}</strong>
+        <small>
+          {{ globalInsights()?.inputEntryCount ?? 0 }}
+          {{ (globalInsights()?.inputEntryCount ?? 0) === 1 ? 'entry' : 'entries' }}
+        </small>
       </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Expense vs Harvest Revenue</h3>
-            <p>Dispatched revenue compared with recorded worker wages</p>
-          </div>
-        </header>
-        @if (dailyEntriesLoading()) {
-          <div class="chart-empty">Loading labour activity…</div>
-        } @else if (hasRevenueLabourData) {
-          <app-analytics-chart
-            type="bar"
-            [data]="revenueLabourChartData()"
-            [options]="revenueLabourChartOptions()"
-            [height]="195"
-          />
-        } @else {
-          <div class="chart-empty">No revenue or attendance cost for this period.</div>
-        }
-        <footer class="analytics-card-footer">
-          <span>Labour Cost Share</span>
-          <span class="margin-pill">{{ labourShare() === null ? '—' : (labourShare() | number:'1.0-1') + '% of Revenue' }}</span>
-        </footer>
+      <article class="analytics-kpi">
+        <span>Godown Stock Value</span>
+        <strong>{{ formatMoney(globalStockValue()) }}</strong>
+        <small>Live valuation</small>
       </article>
-
-      <article class="analytics-card grade-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Grade Quality Distribution</h3>
-            <p>Harvest boxes by grade</p>
-          </div>
-        </header>
-        @if (hasGradeData) {
-          <div class="grade-chart-layout">
-            <div class="grade-donut">
-              <app-analytics-chart type="doughnut" [data]="gradeChartData()" [options]="gradeChartOptions()" [height]="195">
-                <div class="donut-center">
-                  <strong>{{ totalGradeBoxes() | number }}</strong>
-                  <span>Boxes</span>
-                </div>
-              </app-analytics-chart>
-            </div>
-            <ul class="grade-legend">
-              @for (grade of gradeSummary(); track grade.name) {
-                <li>
-                  <span class="legend-title">
-                    <span class="legend-swatch" [style.background]="grade.color"></span>
-                    <span class="legend-name">{{ grade.name }}</span>
-                  </span>
-                  <span class="legend-values">
-                    <small>{{ grade.share | number:'1.0-1' }}%</small>
-                    <strong>{{ grade.boxes | number }}</strong>
-                  </span>
-                </li>
-              }
-            </ul>
-          </div>
-        } @else {
-          <div class="chart-empty">No graded harvest recorded for this period.</div>
-        }
+      <article class="analytics-kpi">
+        <span>Harvest / Dispatch Output</span>
+        <strong>{{ globalInsights()?.dispatchBoxes ?? 0 }} Boxes</strong>
+        <small>{{ formatMoney(globalInsights()?.dispatchValue ?? 0) }} dispatched</small>
       </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Chunk Productivity &amp; Grade Mix</h3>
-            <p>Packed boxes by chunk</p>
-          </div>
-        </header>
-        @if (hasChunkData) {
-          <app-analytics-chart type="bar" [data]="chunkChartData()" [options]="chunkChartOptions()" [height]="195" />
-        } @else {
-          <div class="chart-empty">No chunk harvest data for this period.</div>
-        }
-      </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Top Buyers &amp; Payment Health</h3>
-            <p>Collections vs pending due by buyer</p>
-          </div>
-        </header>
-        @if (hasBuyerData) {
-          <div class="buyer-summary-list">
-            @for (buyer of buyerSummary(); track buyer.name) {
-              <article class="buyer-summary-row">
-                <div class="buyer-summary-heading">
-                  <strong class="buyer-name">{{ buyer.name }}</strong>
-                  <div class="buyer-summary-payments">
-                    <span class="paid-chip">Paid: {{ buyer.collected | currency:'INR':'symbol':'1.0-0' }}</span>
-                    <span class="due-chip">Due: {{ buyer.due | currency:'INR':'symbol':'1.0-0' }}</span>
-                  </div>
-                </div>
-                <div
-                  class="buyer-payment-bar"
-                  role="img"
-                  [attr.aria-label]="buyer.name + ': Paid ' + (buyer.collected | currency:'INR':'symbol':'1.0-0') + ', Pending Due ' + (buyer.due | currency:'INR':'symbol':'1.0-0')"
-                >
-                  <span class="buyer-payment-paid" [style.width.%]="buyerPaidPercent(buyer)"></span>
-                  <span class="buyer-payment-due" [style.width.%]="buyerDuePercent(buyer)"></span>
-                </div>
-              </article>
-            }
-          </div>
-        } @else {
-          <div class="chart-empty">No buyer dispatches for this period.</div>
-        }
-      </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Expected vs Actual Harvest Yield</h3>
-            <p>Expected values converted to kg where comparable</p>
-          </div>
-        </header>
-        @if (hasExpectedOutput) {
-          <p class="yield-helper">Set Expected Output in Chunks &rarr; Plantations to compare targets</p>
-        }
-        @if (hasYieldData) {
-          <app-analytics-chart type="bar" [data]="yieldChartData()" [options]="yieldChartOptions()" [height]="195" />
-        } @else {
-          <div class="chart-empty">No comparable expected or actual crop yield data.</div>
-        }
-      </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Input Use &amp; Chunk Care</h3>
-            <p>Application frequency in recorded chunk entries</p>
-          </div>
-        </header>
-        @if (dailyEntriesLoading()) {
-          <div class="chart-empty">Loading entry activity…</div>
-        } @else if (hasFertilizerData) {
-          <app-analytics-chart type="bar" [data]="fertilizerChartData()" [options]="fertilizerChartOptions()" [height]="195" />
-        } @else {
-          <div class="chart-empty">No input application data for this period.</div>
-        }
-        <div class="chunk-care-summary">
-          <span><strong>{{ entryDayCount() | number }}</strong> entry days</span>
-          <span>•</span>
-          <span><strong>{{ activeChunkCount() | number }}</strong> active chunks</span>
-        </div>
-      </article>
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Input Consumption</h3>
-            <p>Quantity consumed across chunks in selected range</p>
-          </div>
-        </header>
-        @if (dailyEntriesLoading()) {
-          <div class="chart-empty">Loading usage…</div>
-        } @else if (fertilizerConsumption().length) {
-          <app-analytics-chart
-            type="bar"
-            [data]="fertilizerConsumptionChartData()"
-            [options]="fertilizerConsumptionChartOptions()"
-            [height]="fertilizerConsumptionChartHeight()"
-          />
-        } @else {
-          <div class="chart-empty compact-empty">No inputs applied in this period.</div>
-        }
-      </article>
-
-      @if (fertilizerInventory().length) {
-        <article class="analytics-card">
-          <header class="chart-heading">
-            <div>
-              <h3>Stock &amp; Remaining Inventory</h3>
-              <p>Recorded stock compared with chunk-wise consumption</p>
-            </div>
-          </header>
-          <div class="fertilizer-inventory-list">
-            @for (item of fertilizerInventory(); track item.id) {
-              <article
-                class="fertilizer-inventory-row"
-                [class.stock-low]="item.lowStock"
-              >
-                <header class="fertilizer-inventory-heading">
-                  <strong>{{ item.name }} • {{ item.unit }}</strong>
-                  <span>{{ item.remainingPercent }}% left</span>
-                </header>
-                <div
-                  class="fertilizer-inventory-bar"
-                  role="img"
-                  [attr.aria-label]="item.name + ': ' + item.usedPercent + '% used, ' + item.remainingPercent + '% remaining'"
-                >
-                  <span class="inventory-used" [style.width.%]="item.usedPercent"></span>
-                  <span
-                    class="inventory-remaining"
-                    [class.inventory-low]="item.lowStock"
-                    [style.width.%]="item.remainingPercent"
-                  ></span>
-                </div>
-                <div class="fertilizer-inventory-summary">
-                  <span>Remaining: <strong>{{ formatQuantity(item.remaining) }} {{ item.unit }}</strong></span>
-                  <span>Used: <strong>{{ formatQuantity(item.used) }} {{ item.unit }}</strong></span>
-                  <span>Total: <strong>{{ formatQuantity(item.total) }} {{ item.unit }}</strong></span>
-                </div>
-              </article>
-            }
-          </div>
-        </article>
-      }
-
-      <article class="analytics-card">
-        <header class="chart-heading">
-          <div>
-            <h3>Crop Selling Rates</h3>
-            <p>Average selling rate per kg across dispatches</p>
-          </div>
-        </header>
-        @if (cropSellingRates().length) {
-          <app-analytics-chart
-            type="bar"
-            [data]="cropSellingRateChartData()"
-            [options]="cropSellingRateChartOptions()"
-            [height]="cropSellingRateChartHeight()"
-          />
-        } @else {
-          <div class="chart-empty compact-empty">No crop sales for this period.</div>
-        }
+      <article class="analytics-kpi">
+        <span>Net Profit / Loss</span>
+        <strong [class.negative]="globalNetProfit() < 0">{{ formatMoney(globalNetProfit()) }}</strong>
+        <small>Dispatch value less input cost</small>
       </article>
     </div>
+
+    <article class="analytics-card">
+      <header class="chart-heading">
+        <div>
+          <h3>Current Cycles by Chunk</h3>
+          <p>Input cost vs dispatch/output value</p>
+        </div>
+      </header>
+      @if (globalInsights()?.chunks?.length) {
+        <app-analytics-chart
+          type="bar"
+          [data]="globalComparisonChartData()"
+          [options]="comparisonChartOptions"
+          [height]="190"
+        />
+      }
+      @if (globalInsights()?.chunks?.length) {
+        <div class="chunk-input-cost-list">
+          @for (row of globalInsights()!.chunks; track row.chunkId) {
+            <article class="chunk-input-cost-row">
+              <div>
+                <strong>{{ row.chunkCode | uppercase }}</strong>
+                <span>Started {{ formatDate(row.cycleStartDate) }} · {{ formatQuantity(row.dispatchBoxes) }} boxes</span>
+              </div>
+              <strong class="chunk-cost-highlight">
+                {{ formatMoney(row.totalInputCost) }} / {{ formatMoney(row.dispatchValue) }}
+              </strong>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="chart-empty compact-empty">No chunk cycle data available.</div>
+      }
+    </article>
+  } @else if (selectedChunk() && selectedCycle()) {
+    <div class="analytics-kpis" aria-label="Selected chunk cycle summary">
+      <article class="analytics-kpi kpi-primary">
+        <span>Total Input Cost</span>
+        <strong>{{ formatMoney(insights()?.totalInputCost ?? 0) }}</strong>
+        <small>
+          {{ insights()?.inputEntryCount ?? 0 }}
+          {{ (insights()?.inputEntryCount ?? 0) === 1 ? 'entry' : 'entries' }}
+        </small>
+      </article>
+      <article class="analytics-kpi">
+        <span>Harvest / Dispatch Output</span>
+        <strong>{{ insights()?.dispatchBoxes ?? 0 }} Boxes</strong>
+        <small>{{ formatMoney(insights()?.dispatchValue ?? 0) }} dispatched</small>
+      </article>
+      <article class="analytics-kpi">
+        <span>Net Profit / Loss</span>
+        <strong [class.negative]="netProfit() < 0">{{ formatMoney(netProfit()) }}</strong>
+        <small>Dispatch value less input cost</small>
+      </article>
+    </div>
+
+    <article class="analytics-card comparison-chart-card">
+      <header class="chart-heading">
+        <div>
+          <h3>Input Cost vs Dispatch Value</h3>
+          <p>{{ selectedChunk()?.plot_code | uppercase }} · selected cycle</p>
+        </div>
+      </header>
+      <app-analytics-chart
+        type="bar"
+        [data]="comparisonChartData()"
+        [options]="comparisonChartOptions"
+        [height]="190"
+        [showValueLabels]="true"
+      />
+    </article>
+
+    <article class="analytics-card input-breakdown-card">
+      <header class="chart-heading">
+        <div>
+          <h3>Input Cost Breakdown</h3>
+          <p>Largest categories first · share of cycle input cost</p>
+        </div>
+      </header>
+      @if (inputBreakdownItems().length) {
+        <app-analytics-chart
+          type="bar"
+          [data]="inputBreakdownChartData()"
+          [options]="inputBreakdownChartOptions"
+          [height]="inputBreakdownChartHeight()"
+          [showValueLabels]="true"
+        />
+      } @else {
+        <div class="chart-empty compact-empty">No input costs recorded for this chunk cycle.</div>
+      }
+    </article>
   }
 
-  @if (role() === 'OWNER') {
+  @if (role() === 'OWNER' && !chunk()) {
     <section class="analytics-card team-invitations-card" aria-label="Team and invitations">
       <header class="chart-heading">
         <div>
@@ -367,6 +232,7 @@
       </div>
     </section>
   }
+  </div>
 </section>
 
 @if (inviteOpen() && farm(); as activeFarm) {

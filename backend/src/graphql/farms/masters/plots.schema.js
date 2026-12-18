@@ -14,9 +14,6 @@ export const plotsTypeDefs = `
     area_size: Float
     notes: String
     created_by: ID
-    is_active: Boolean!
-    isDisabled: Boolean!
-    canDisable: Boolean!
     actions: [ChunkAction!]!
   }
 
@@ -39,7 +36,5 @@ export const plotsTypeDefs = `
       actionCodes: [String!]
     ): Chunk!
     syncFarmChunkActions(farmId: ID!, actionCodes: [String!]!): [ChunkAction!]!
-    toggleChunkStatus(chunkId: ID!, isDisabled: Boolean!): Chunk!
-    setChunkActive(farmId: ID!, chunkId: ID!, isActive: Boolean!): Boolean!
   }
 `;

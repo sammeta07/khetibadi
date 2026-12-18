@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, ElementRef, inject, signal, untracked, ViewChild } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -11,22 +10,18 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { Plot } from '../../../shared/models/chunk.models';
 import { ReportRow } from '../../../shared/models/report.models';
-import { formatDateForDisplay, formatLocalDate } from '../../../shared/utils/local-date.util';
+import { formatDateForDisplay } from '../../../shared/utils/local-date.util';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
-import { RouterLink } from '@angular/router';
 import { ExportDispatch, ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
-import { GodownMovement, GodownService, GodownStock } from '../../farm-workspace/godown/godown.service';
 import {
   fertilizerNamesForPdf,
   groupDailyReportRows,
-  PlantationReportRow,
 } from './report.models';
+import type { ChunkCycle, PlantationReportRow } from './report.models';
 import { ReportService } from './report.service';
 
 type ReportType = 'plantation' | 'fertilizer' | 'exports';
 type ReportAction = `${'download' | 'share'}-${ReportType}`;
-type ChunkDropdownPosition = { top: number; left: number; width: number; maxHeight: number };
-
 interface ExportCompanyGroup {
   key: string;
   companyName: string;
@@ -39,15 +34,6 @@ interface ExportCompanyGroup {
   dispatches: ExportDispatch[];
 }
 
-interface ChunkInputCostRow {
-  key: string;
-  chunkName: string;
-  itemName: string;
-  quantity: number;
-  unit: string;
-  totalCost: number;
-}
-
 @Component({
   selector: 'app-report',
   standalone: true,
@@ -57,7 +43,6 @@ interface ChunkInputCostRow {
     ReactiveFormsModule,
     SkeletonLoaderComponent,
     SmartTitleCasePipe,
-    RouterLink,
   ],
   templateUrl: './report.component.html',
   styleUrl: './report.component.scss',
@@ -65,101 +50,29 @@ interface ChunkInputCostRow {
 export class ReportComponent {
   private readonly reportService = inject(ReportService);
   private readonly exportDispatchService = inject(ExportDispatchService);
-  private readonly godownService = inject(GodownService);
-  private readonly route = inject(ActivatedRoute);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private readonly smartTitleCasePipe = new SmartTitleCasePipe();
-  protected readonly activeFarm = this.authState.activeFarm;
 
+  readonly chunk = input<Plot | null>(null);
   protected readonly filters = new FormGroup({
-    fromDate: new FormControl(
-      { value: '', disabled: true },
-      { nonNullable: true, validators: [Validators.required] },
-    ),
-    toDate: new FormControl(
-      { value: '', disabled: true },
-      { nonNullable: true, validators: [Validators.required] },
-    ),
+    fromDate: new FormControl('', { nonNullable: true }),
+    toDate: new FormControl('', { nonNullable: true }),
     chunkId: new FormControl('', { nonNullable: true }),
   });
-  protected readonly chunkDropdownOpen = signal(false);
-  protected readonly chunkDropdownPosition = signal<ChunkDropdownPosition | null>(null);
   protected readonly plots = signal<Plot[]>([]);
+  protected readonly cycles = signal<ChunkCycle[]>([]);
+  protected readonly selectedCycleId = signal('');
+  protected readonly selectedCycle = computed(() =>
+    this.cycles().find((cycle) => cycle.id === this.selectedCycleId()) ?? null,
+  );
   protected readonly rows = signal<ReportRow[]>([]);
   protected readonly groupedRows = computed(() => groupDailyReportRows(this.rows()));
   protected readonly plantations = signal<PlantationReportRow[]>([]);
   protected readonly plantationLogs = computed(() => this.plantations());
-  protected readonly fertilizerLogs = computed(() => this.rows());
   protected readonly dispatches = signal<ExportDispatch[]>([]);
-  protected readonly godownStocks = signal<GodownStock[]>([]);
-  protected readonly godownMovements = signal<GodownMovement[]>([]);
-  private readonly reversedInputMovementKeys = computed(() => new Set(
-    this.godownMovements()
-      .filter((movement) =>
-        movement.movementType === 'ADJUSTMENT' &&
-        movement.notes === 'Reversal: daily entry deleted',
-      )
-      .map((movement) => this.inputMovementKey(movement)),
-  ));
-  private readonly reportFilterRevision = signal(0);
-  protected readonly filteredGodownMovements = computed(() => {
-    this.reportFilterRevision();
-    const { fromDate, toDate, chunkId } = this.filters.getRawValue();
-    return this.godownMovements().filter((movement) =>
-      movement.movementDate >= fromDate &&
-      movement.movementDate <= toDate &&
-      (!chunkId || movement.chunkId === chunkId),
-    );
-  });
-  protected readonly godownStockValue = computed(() =>
-    this.godownStocks().reduce((total, item) => total + item.stockValue, 0),
-  );
-  protected readonly totalInputCost = computed(() =>
-    this.filteredGodownMovements()
-      .filter((movement) =>
-        movement.movementType === 'OUT' &&
-        ['DAILY_ENTRY', 'PLANTATION'].includes(movement.referenceType) &&
-        !this.reversedInputMovementKeys().has(this.inputMovementKey(movement)),
-      )
-      .reduce((total, movement) => total + movement.quantity * movement.unitCost, 0),
-  );
-  protected readonly harvestDispatchOutput = computed(() => {
-    const dispatches = this.exportLogs();
-    return {
-      boxes: dispatches.reduce((total, dispatch) => total + dispatch.total_boxes, 0),
-      amount: dispatches.reduce((total, dispatch) => total + dispatch.total_amount, 0),
-    };
-  });
-  protected readonly chunkInputCostBreakdown = computed<ChunkInputCostRow[]>(() => {
-    const grouped = new Map<string, ChunkInputCostRow>();
-    for (const movement of this.filteredGodownMovements()) {
-      if (movement.movementType !== 'OUT' ||
-          !['DAILY_ENTRY', 'PLANTATION'].includes(movement.referenceType) ||
-          this.reversedInputMovementKeys().has(this.inputMovementKey(movement))) continue;
-      const chunk = this.plots().find((plot) => plot.id === movement.chunkId);
-      const chunkName = chunk?.plot_code ?? 'Farm-wide';
-      const key = `${movement.chunkId ?? 'farm'}:${movement.itemId}`;
-      const row = grouped.get(key) ?? {
-        key,
-        chunkName,
-        itemName: movement.itemName,
-        quantity: 0,
-        unit: movement.unit,
-        totalCost: 0,
-      };
-      row.quantity += movement.quantity;
-      row.totalCost += movement.quantity * movement.unitCost;
-      grouped.set(key, row);
-    }
-    return [...grouped.values()].sort((left, right) =>
-      left.chunkName.localeCompare(right.chunkName) || left.itemName.localeCompare(right.itemName),
-    );
-  });
   protected readonly exportLogs = computed(() => {
-    const { fromDate, toDate } = this.filters.getRawValue();
-    return this.dispatches()
-      .filter((dispatch) => dispatch.dispatch_date >= fromDate && dispatch.dispatch_date <= toDate)
+    return [...this.dispatches()]
       .sort((a, b) => b.dispatch_date.localeCompare(a.dispatch_date));
   });
   protected readonly exportCompanyGroups = computed<ExportCompanyGroup[]>(() => {
@@ -199,42 +112,39 @@ export class ReportComponent {
   protected readonly loading = signal(false);
   protected readonly activeActions = signal<ReadonlySet<ReportAction>>(new Set());
   protected readonly errorMessage = signal('');
-  protected readonly datePreset = signal<'week' | 'month' | 'year' | 'custom'>('month');
   protected readonly activeReport = signal<ReportType | null>(null);
-  @ViewChild('fromDateInput') private fromDateInput?: ElementRef<HTMLInputElement>;
   private plotsFarmId = '';
   private reportRequestId = 0;
   private observedFarmId: string | null = null;
-  private routeChunkId = '';
+  private observedChunkId = '';
+  private appliedChunkId = '';
+  private appliedCycleId = '';
+  private readonly cyclesCache = new Map<string, ChunkCycle[]>();
 
   constructor() {
-    this.setPresetDateRange('month');
-    this.route.queryParamMap.subscribe((params) => {
-      this.routeChunkId = params.get('chunkId') ?? '';
-      if (this.filters.controls.chunkId.value !== this.routeChunkId) {
-        this.filters.controls.chunkId.setValue(this.routeChunkId);
-      }
-    });
     this.filters.valueChanges.subscribe(() => {
-      this.reportFilterRevision.update((revision) => revision + 1);
       void this.loadReport();
     });
     effect(() => {
       const farmId = this.authState.activeFarm()?.id ?? null;
-      if (farmId === this.observedFarmId) {
+      const chunkId = this.chunk()?.id ?? '';
+      if (farmId === this.observedFarmId && chunkId === this.observedChunkId) {
         return;
       }
       this.observedFarmId = farmId;
+      this.observedChunkId = chunkId;
       if (farmId) {
         untracked(() => {
           this.plots.set([]);
           this.plotsFarmId = '';
+          this.cycles.set([]);
+          this.cyclesCache.clear();
+          this.appliedChunkId = '';
+          this.appliedCycleId = '';
           this.rows.set([]);
           this.plantations.set([]);
           this.dispatches.set([]);
-          this.godownStocks.set([]);
-          this.godownMovements.set([]);
-          this.filters.controls.chunkId.reset(this.routeChunkId, { emitEvent: false });
+          this.filters.controls.chunkId.setValue(chunkId, { emitEvent: false });
           void this.loadReport();
         });
       }
@@ -245,96 +155,141 @@ export class ReportComponent {
     return this.authState.activeFarm()?.farm_name ?? '';
   }
 
-  protected selectedChunkLabel(): string {
-    const chunkId = this.filters.controls.chunkId.value;
-    if (!chunkId) {
-      return 'All chunks';
-    }
-    return this.plots().find((plot) => plot.id === chunkId)?.plot_code.toUpperCase() ?? 'All chunks';
-  }
-
-  protected toggleChunkDropdown(event: Event): void {
-    if (this.chunkDropdownOpen()) {
-      this.closeChunkDropdown();
+  protected selectCycle(event: Event): void {
+    const cycleId = (event.target as HTMLSelectElement).value;
+    if (!cycleId || cycleId === this.selectedCycleId()) {
       return;
     }
-
-    const trigger = event.currentTarget as HTMLElement;
-    const rect = trigger.getBoundingClientRect();
-    const viewportPadding = 12;
-    const desiredHeight = Math.min((this.plots().length + 1) * 56 + 8, window.innerHeight * 0.55, 360);
-    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
-    const spaceAbove = rect.top - viewportPadding;
-    const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
-    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
-    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
-    const left = Math.min(
-      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
-      window.innerWidth - width - viewportPadding,
-    );
-    const top = opensAbove
-      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
-      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
-
-    this.chunkDropdownPosition.set({ top, left, width, maxHeight });
-    this.chunkDropdownOpen.set(true);
+    this.selectedCycleId.set(cycleId);
+    this.appliedCycleId = '';
+    const cycle = this.cycles().find((item) => item.id === cycleId);
+    if (cycle) {
+      this.applyCycleDates(cycle);
+    }
+    void this.loadReport();
   }
 
-  protected closeChunkDropdown(): void {
-    this.chunkDropdownOpen.set(false);
-    this.chunkDropdownPosition.set(null);
-  }
-
-  protected selectChunk(chunkId: string): void {
-    const control = this.filters.controls.chunkId;
-    control.setValue(chunkId);
-    control.markAsDirty();
-    control.markAsTouched();
-    this.closeChunkDropdown();
-  }
-
-  private inputMovementKey(movement: GodownMovement): string {
-    return `${movement.referenceId ?? ''}:${movement.itemId}:${movement.chunkId ?? ''}:${movement.quantity}`;
+  protected cycleLabel(cycle: ChunkCycle): string {
+    const end = cycle.isOngoing ? 'Ongoing' : this.formatDisplayDate(cycle.endDate);
+    return `Cycle ${cycle.cycleNumber}: ${this.formatDisplayDate(cycle.startDate)} – ${end}`;
   }
 
   protected async loadReport(): Promise<void> {
-    const { fromDate, toDate, chunkId } = this.filters.getRawValue();
     const requestedFarmId = this.authState.activeFarm()?.id ?? '';
+    const scopedChunk = this.chunk();
     const requestId = ++this.reportRequestId;
     this.errorMessage.set('');
-    if (!requestedFarmId || !fromDate || !toDate || fromDate > toDate) {
+    if (!requestedFarmId) {
       this.rows.set([]);
       this.plantations.set([]);
       this.dispatches.set([]);
       this.loading.set(false);
-      this.errorMessage.set('Choose a valid date range.');
       return;
     }
     this.rows.set([]);
     this.plantations.set([]);
+    this.dispatches.set([]);
     this.loading.set(true);
     try {
-      if (this.plotsFarmId !== requestedFarmId) {
-        const plots = await this.reportService.getFarmPlots(
-          requestedFarmId,
-          (fresh) => {
-            if (requestId === this.reportRequestId) {
-              this.plots.set(fresh);
-            }
-          },
-        );
+      if (scopedChunk && scopedChunk.farm_id !== requestedFarmId) {
+        throw new Error('The selected chunk does not belong to this farm.');
+      }
+      const plotsKey = scopedChunk
+        ? `${requestedFarmId}:chunk:${scopedChunk.id}`
+        : `${requestedFarmId}:all`;
+      if (this.plotsFarmId !== plotsKey) {
+        if (scopedChunk) {
+          this.plots.set([scopedChunk]);
+        } else {
+          const plots = await this.reportService.getFarmPlots(
+            requestedFarmId,
+            (fresh) => {
+              if (requestId === this.reportRequestId) {
+                this.plots.set(fresh);
+              }
+            },
+          );
+          if (requestId !== this.reportRequestId) {
+            return;
+          }
+          this.plots.set(plots);
+        }
+        this.plotsFarmId = plotsKey;
+      }
+
+      const selectedChunkId = scopedChunk?.id ?? '';
+      if (scopedChunk && this.filters.controls.chunkId.value !== selectedChunkId) {
+        this.filters.controls.chunkId.setValue(selectedChunkId, { emitEvent: false });
+      } else if (!scopedChunk && this.filters.controls.chunkId.value) {
+        this.filters.controls.chunkId.setValue('', { emitEvent: false });
+      }
+
+      if (!scopedChunk) {
+        this.appliedChunkId = '';
+        this.appliedCycleId = '';
+        this.selectedCycleId.set('');
+        this.cycles.set([]);
+      } else if (this.appliedChunkId !== selectedChunkId) {
+        this.appliedChunkId = selectedChunkId;
+        this.selectedCycleId.set('');
+        this.appliedCycleId = '';
+        this.cycles.set([]);
+      }
+
+      let cycle: ChunkCycle | null = null;
+      if (scopedChunk && selectedChunkId) {
+        const cyclesKey = `${requestedFarmId}:${selectedChunkId}`;
+        let chunkCycles = this.cyclesCache.get(cyclesKey);
+        if (!chunkCycles) {
+          chunkCycles = await this.reportService.getChunkCycles(requestedFarmId, selectedChunkId);
+          this.cyclesCache.set(cyclesKey, chunkCycles);
+        }
         if (requestId !== this.reportRequestId) {
           return;
         }
-        this.plots.set(plots);
-        this.plotsFarmId = requestedFarmId;
+        this.cycles.set(chunkCycles);
+        cycle = chunkCycles.find((item) => item.id === this.selectedCycleId())
+          ?? chunkCycles.find((item) => item.isOngoing)
+          ?? chunkCycles[0]
+          ?? null;
+        if (!cycle) {
+          throw new Error('No crop cycles are available for this chunk.');
+        }
+        if (this.selectedCycleId() !== cycle.id) {
+          this.selectedCycleId.set(cycle.id);
+          this.appliedCycleId = '';
+        }
+        if (this.appliedCycleId !== cycle.id) {
+          this.applyCycleDates(cycle);
+        }
       }
-      const [rows, dispatches, inventory] = await Promise.all([
+
+      const filters = this.filters.getRawValue();
+      const fromDate = filters.fromDate || (cycle?.startDate ?? null);
+      const toDate = filters.toDate || (cycle?.endDate ?? null);
+      if (filters.fromDate !== (fromDate ?? '') || filters.toDate !== (toDate ?? '')) {
+        this.filters.patchValue(
+          { fromDate: fromDate ?? '', toDate: toDate ?? '' },
+          { emitEvent: false },
+        );
+      }
+      if (fromDate && toDate && fromDate > toDate) {
+        throw new Error('Choose a valid date range.');
+      }
+      if (
+        cycle &&
+        ((fromDate && (fromDate < cycle.startDate || fromDate > cycle.endDate)) ||
+         (toDate && (toDate < cycle.startDate || toDate > cycle.endDate)))
+      ) {
+        throw new Error('Choose a valid date range within the selected cycle.');
+      }
+
+      const [report, dispatches] = await Promise.all([
         this.reportService.getFarmReport(
           requestedFarmId,
           fromDate,
           toDate,
-          chunkId || null,
+          selectedChunkId || null,
           (fresh) => {
             if (requestId === this.reportRequestId) {
               this.rows.set(fresh.dailyEntries);
@@ -342,19 +297,24 @@ export class ReportComponent {
             }
           },
         ),
-        this.exportDispatchService.getExportDispatches(requestedFarmId),
-        this.godownService.getInventoryReport(requestedFarmId),
+        this.exportDispatchService.getExportDispatches(
+          requestedFarmId,
+          selectedChunkId || undefined,
+          fromDate ?? undefined,
+          toDate ?? undefined,
+        ),
       ]);
       if (requestId !== this.reportRequestId) {
         return;
       }
-      this.rows.set(rows.dailyEntries);
-      this.plantations.set(rows.plantations);
+      this.rows.set(report.dailyEntries);
+      this.plantations.set(report.plantations);
       this.dispatches.set(dispatches);
-      this.godownStocks.set(inventory.stocks);
-      this.godownMovements.set(inventory.movements);
     } catch (error) {
       if (requestId === this.reportRequestId) {
+        this.rows.set([]);
+        this.plantations.set([]);
+        this.dispatches.set([]);
         this.errorMessage.set(error instanceof Error ? error.message : 'Could not load the report.');
       }
     } finally {
@@ -364,31 +324,8 @@ export class ReportComponent {
     }
   }
 
-  protected async useThisWeek(): Promise<void> {
-    this.setPresetDateRange('week');
-    await this.loadReport();
-  }
-
-  protected async useThisMonth(): Promise<void> {
-    this.setPresetDateRange('month');
-    await this.loadReport();
-  }
-
-  protected async useThisYear(): Promise<void> {
-    this.setPresetDateRange('year');
-    await this.loadReport();
-  }
-
-  protected useCustomDates(): void {
-    this.setDatePreset('custom');
-    const input = this.fromDateInput?.nativeElement;
-    input?.closest('.report-filter-fields')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => input?.focus(), 0);
-    void this.loadReport();
-  }
-
   protected formatDisplayDate(value: string | null | undefined): string {
-    return formatDateForDisplay(value) ?? 'Select date';
+    return formatDateForDisplay(value) ?? '—';
   }
 
   protected formatQuantity(value: number): string {
@@ -401,10 +338,6 @@ export class ReportComponent {
       currency: 'INR',
       maximumFractionDigits: 2,
     }).format(value);
-  }
-
-  protected chunkNameFor(chunkId: string): string {
-    return this.plots().find((plot) => plot.id === chunkId)?.plot_code ?? 'Chunk';
   }
 
   protected openReportViewer(report: ReportType): void {
@@ -459,13 +392,10 @@ export class ReportComponent {
 
   protected chunkFilterLabel(): string {
     const chunkId = this.filters.controls.chunkId.value;
-    if (!chunkId) {
-      return 'All chunks';
-    }
     const chunk = this.plots().find((plot) => plot.id === chunkId);
     return chunk
       ? this.smartTitleCasePipe.transform(chunk.plot_code, 'uppercase')
-      : `Chunk ${chunkId}`;
+      : '';
   }
 
   protected isActionActive(action: ReportAction): boolean {
@@ -773,39 +703,12 @@ export class ReportComponent {
     return `${safeFarmName}_${reportName}_${fromDate}_to_${toDate}.pdf`;
   }
 
-  private setDatePreset(preset: 'week' | 'month' | 'year' | 'custom'): void {
-    this.datePreset.set(preset);
-    const options = { emitEvent: false };
-    if (preset === 'custom') {
-      this.filters.controls.fromDate.enable(options);
-      this.filters.controls.toDate.enable(options);
-      return;
-    }
-    this.filters.controls.fromDate.disable(options);
-    this.filters.controls.toDate.disable(options);
-  }
-
-  private setPresetDateRange(preset: 'week' | 'month' | 'year'): void {
-    const today = new Date();
-    const toDate = this.formatDate(today);
-    let fromDate: string;
-    if (preset === 'week') {
-      const monday = new Date(today);
-      const day = (today.getDay() + 6) % 7;
-      monday.setDate(today.getDate() - day);
-      fromDate = this.formatDate(monday);
-    } else if (preset === 'month') {
-      fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
-    } else {
-      fromDate = this.formatDate(new Date(today.getFullYear(), 0, 1));
-    }
-
-    this.setDatePreset(preset);
-    this.filters.setValue({
-      fromDate,
-      toDate,
-      chunkId: this.filters.controls.chunkId.value,
+  private applyCycleDates(cycle: ChunkCycle): void {
+    this.filters.patchValue({
+      fromDate: cycle.startDate,
+      toDate: cycle.endDate,
     }, { emitEvent: false });
+    this.appliedCycleId = cycle.id;
   }
 
   private toBase64(blob: Blob): Promise<string> {
@@ -822,10 +725,6 @@ export class ReportComponent {
       reader.onerror = () => reject(reader.error ?? new Error('Could not read the exported PDF.'));
       reader.readAsDataURL(blob);
     });
-  }
-
-  private formatDate(date: Date): string {
-    return formatLocalDate(date);
   }
 
 }

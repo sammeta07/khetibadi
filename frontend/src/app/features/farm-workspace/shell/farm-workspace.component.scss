@@ -421,6 +421,9 @@
 }
 
 .chunk-action-row .chunk-action-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -875,8 +878,7 @@
 
 }
 
-.plantation-add-icon,
-.chunk-enable-toggle input {
+.plantation-add-icon {
   box-sizing: border-box;
   width: 25px;
   height: 25px;
@@ -908,76 +910,9 @@
   cursor: not-allowed;
 }
 
-.chunk-enable-toggle {
-  flex: 0 0 auto;
-  width: 25px;
-  height: 25px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  input {
-    min-height: 0;
-    margin: 0;
-    appearance: none;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-
-    &:checked {
-      border-color: #16a34a;
-      background: #16a34a;
-    }
-
-    &:checked::after {
-      content: '✓';
-      color: #ffffff;
-      font-size: 15px;
-      font-weight: 800;
-      line-height: 1;
-    }
-
-    &:disabled {
-      border-color: #cbd5e1;
-      background: #f1f5f9;
-      cursor: not-allowed;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #1b5e20;
-      outline-offset: 2px;
-    }
-  }
-}
-
 .plantation-add-icon:focus-visible {
   outline: 2px solid #1b5e20;
   outline-offset: 2px;
-}
-
-.chunk-card.chunk-disabled {
-  border: 1px dashed #cbd5e1;
-  background: #f8fafc;
-  color: #64748b;
-  box-shadow: none;
-  opacity: 0.68;
-}
-
-.chunk-card.chunk-disabled .chunk-card-heading {
-  border-bottom-color: #e2e8f0;
-}
-
-.chunk-card.chunk-disabled .chunk-card-heading h3,
-.chunk-card.chunk-disabled .chunk-empty,
-.chunk-card.chunk-disabled .plantation-mini-heading strong,
-.chunk-card.chunk-disabled .plantation-metrics {
-  color: #64748b;
-}
-
-.chunk-card.chunk-disabled .plantation-mini-card {
-  border-color: #cbd5e1;
-  background: #eef2f6;
 }
 
 .plantation-mini-card {

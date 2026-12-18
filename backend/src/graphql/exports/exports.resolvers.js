@@ -1,5 +1,8 @@
 import { pool } from '../../config/db.js';
-import { requireFarmSupervisorOrOwner } from '../../authorization/guards.js';
+import {
+  requireFarmChunkAccess,
+  requireFarmSupervisorOrOwner,
+} from '../../authorization/guards.js';
 import { fail } from '../shared/errors.js';
 import { isValidDate, positiveId, requiredText } from '../shared/validation.js';
 import { withTransaction } from '../shared/transaction.js';
@@ -177,24 +180,31 @@ async function loadHarvestBatch(client, batchId) {
   return result.rows[0];
 }
 
-async function attachDispatchItems(client, dispatches) {
+async function attachDispatchItems(client, dispatches, chunkId = null, fromDate = null, toDate = null) {
   if (!dispatches.length) {
     return dispatches;
   }
   const dispatchIds = dispatches.map((dispatch) => dispatch.id);
   const result = await client.query(
-    `SELECT item.id, item.dispatch_id, item.harvest_batch_id, item.chunk_id,
+    `SELECT item.id, item.dispatch_id, item.harvest_batch_id,
+            COALESCE(item.chunk_id, batch.chunk_id) AS chunk_id,
             item.crop_name, item.grade_name,
             item.quantity::float8 AS quantity, item.unit,
             item.rate_per_unit::float8 AS rate_per_unit, item.boxes_sold,
             item.weight_kg::float8 AS weight_kg,
             item.rate_per_kg::float8 AS rate_per_kg,
-            item.line_amount::float8 AS line_amount, p.chunk_code
+            item.line_amount::float8 AS line_amount, plot.chunk_code
      FROM export_dispatch_items item
-     LEFT JOIN plots p ON p.id = item.chunk_id
+     JOIN export_dispatches dispatch ON dispatch.id = item.dispatch_id
+     LEFT JOIN harvest_batches batch
+       ON batch.id = item.harvest_batch_id AND batch.farm_id = dispatch.farm_id
+     LEFT JOIN plots plot ON plot.id = COALESCE(item.chunk_id, batch.chunk_id)
      WHERE item.dispatch_id = ANY($1::int[])
+       AND ($2::int IS NULL OR COALESCE(item.chunk_id, batch.chunk_id) = $2)
+       AND ($3::date IS NULL OR COALESCE(batch.harvest_date, dispatch.dispatch_date) >= $3::date)
+       AND ($4::date IS NULL OR COALESCE(batch.harvest_date, dispatch.dispatch_date) <= $4::date)
      ORDER BY item.dispatch_id, item.id`,
-    [dispatchIds],
+    [dispatchIds, chunkId, fromDate, toDate],
   );
   const itemsByDispatch = new Map();
   for (const item of result.rows) {
@@ -302,22 +312,81 @@ export const exportsResolvers = {
       return [...groups.values()].map(({ chunks, ...group }) => group);
     },
 
-    exportDispatches: async (_, { farmId }, context) => {
+    exportDispatches: async (_, { farmId, chunkId, fromDate, toDate }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);
+      const selectedChunkId = chunkId == null ? null : positiveId(chunkId, 'Chunk ID');
+      if (selectedChunkId !== null) {
+        requireFarmChunkAccess(context, id, [selectedChunkId]);
+        if (!isValidDate(fromDate) || !isValidDate(toDate) || fromDate > toDate) {
+          throw fail('Export date range is invalid.');
+        }
+        const chunkResult = await pool.query(
+          'SELECT id FROM plots WHERE id = $1 AND farm_id = $2',
+          [selectedChunkId, id],
+        );
+        if (!chunkResult.rows[0]) {
+          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
+        }
+      }
       const result = await pool.query(
-        `SELECT id, farm_id, buyer_id, TO_CHAR(dispatch_date, 'YYYY-MM-DD') AS dispatch_date,
-                company_name, location, contact_person, contact_mobile, total_boxes,
-                total_weight_kg::float8 AS total_weight_kg,
-                total_amount::float8 AS total_amount,
-                amount_received::float8 AS amount_received, payment_status, notes,
-                created_by, created_at::text AS created_at
-         FROM export_dispatches
-         WHERE farm_id = $1
-         ORDER BY dispatch_date DESC, id DESC`,
-        [id],
+        `SELECT dispatch.id, dispatch.farm_id, dispatch.buyer_id,
+                TO_CHAR(dispatch.dispatch_date, 'YYYY-MM-DD') AS dispatch_date,
+                dispatch.company_name, dispatch.location, dispatch.contact_person,
+                dispatch.contact_mobile,
+                dispatch.total_boxes, dispatch.total_weight_kg::float8 AS total_weight_kg,
+                dispatch.total_amount::float8 AS total_amount,
+                dispatch.amount_received::float8 AS amount_received,
+                dispatch.payment_status, dispatch.notes, dispatch.created_by,
+                dispatch.created_at::text AS created_at
+         FROM export_dispatches dispatch
+         WHERE dispatch.farm_id = $1
+           AND (
+             $2::int IS NULL
+             OR EXISTS (
+               SELECT 1
+               FROM export_dispatch_items item
+               LEFT JOIN harvest_batches batch
+                 ON batch.id = item.harvest_batch_id AND batch.farm_id = dispatch.farm_id
+               WHERE item.dispatch_id = dispatch.id
+                 AND COALESCE(item.chunk_id, batch.chunk_id) = $2
+                 AND COALESCE(batch.harvest_date, dispatch.dispatch_date) >= $3::date
+                 AND COALESCE(batch.harvest_date, dispatch.dispatch_date) <= $4::date
+             )
+           )
+         ORDER BY dispatch.dispatch_date DESC, dispatch.id DESC`,
+        [id, selectedChunkId, fromDate ?? null, toDate ?? null],
       );
-      const dispatches = await attachDispatchItems(pool, result.rows);
+      let dispatches = await attachDispatchItems(
+        pool,
+        result.rows,
+        selectedChunkId,
+        selectedChunkId === null ? null : fromDate,
+        selectedChunkId === null ? null : toDate,
+      );
+      if (selectedChunkId !== null) {
+        dispatches = dispatches.map((dispatch) => {
+          const totalBoxes = dispatch.items.reduce((total, item) => total + Number(item.boxes_sold ?? 0), 0);
+          const totalWeightKg = dispatch.items.reduce((total, item) => total + Number(item.weight_kg ?? 0), 0);
+          const totalAmount = dispatch.items.reduce((total, item) => total + Number(item.line_amount ?? 0), 0);
+          const fullAmountCents = Math.round(Number(dispatch.total_amount) * 100);
+          const scopedAmountCents = Math.round(totalAmount * 100);
+          const receivedCents = fullAmountCents > 0
+            ? Math.min(
+              scopedAmountCents,
+              Math.round(Number(dispatch.amount_received) * 100 * scopedAmountCents / fullAmountCents),
+            )
+            : 0;
+          return {
+            ...dispatch,
+            total_boxes: totalBoxes,
+            total_weight_kg: totalWeightKg,
+            total_amount: scopedAmountCents / 100,
+            amount_received: receivedCents / 100,
+            payment_status: paymentStatusFor(receivedCents, scopedAmountCents),
+          };
+        });
+      }
       return dispatches.map(formatBuyerFields);
     },
 
@@ -357,11 +426,11 @@ export const exportsResolvers = {
       return withTransaction(async (client) => {
         const chunkResult = await client.query(
           `SELECT id FROM plots
-           WHERE id = $1 AND farm_id = $2 AND is_active = TRUE AND is_disabled = FALSE`,
+           WHERE id = $1 AND farm_id = $2`,
           [chunkId, farmId],
         );
         if (!chunkResult.rows[0]) {
-          throw fail('An active chunk was not found for this farm.', 'NOT_FOUND');
+          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
         }
         if (plantationId !== null) {
           const plantationResult = await client.query(

@@ -8,10 +8,9 @@ import { formatDateForDisplay, getMonthStartDate, getTodayDate } from '../../../
 import { ReportService } from './report.service';
 import { ReportComponent } from './report.component';
 import { ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
-import { GodownService } from '../../farm-workspace/godown/godown.service';
 
 describe('ReportComponent', () => {
-  it('disables report actions and ignores action handlers when reports are empty', async () => {
+  function createFarmAndUser(): { farm: Farm; user: AppUser } {
     const farm: Farm = { id: '1', farm_name: 'North Farm', location: null, owner_id: '2' };
     const user: AppUser = {
       id: '2',
@@ -23,13 +22,29 @@ describe('ReportComponent', () => {
       workerFarms: [],
       farmMemberships: [{ farm, role: 'OWNER' }],
     };
+    return { farm, user };
+  }
+
+  it('keeps report actions disabled when the selected chunk cycle has no entries', async () => {
+    const { farm, user } = createFarmAndUser();
+    const fromDate = getMonthStartDate();
+    const toDate = getTodayDate();
+    const reportService = {
+      getFarmPlots: vi.fn().mockResolvedValue([{ id: 'chunk-1', farm_id: farm.id, plot_code: 'C1' }]),
+      getChunkCycles: vi.fn().mockResolvedValue([{
+        id: 'chunk-1-cycle-1',
+        chunkId: 'chunk-1',
+        cycleNumber: 1,
+        startDate: fromDate,
+        endDate: toDate,
+        isOngoing: true,
+      }]),
+      getFarmReport: vi.fn().mockResolvedValue({ dailyEntries: [], plantations: [] }),
+    };
+    const exportDispatchService = { getExportDispatches: vi.fn().mockResolvedValue([]) };
     const authState = new AuthStateService();
     authState.setUser(user);
     authState.setActiveFarmId(farm.id);
-    const reportService = {
-      getFarmPlots: vi.fn().mockResolvedValue([]),
-      getFarmReport: vi.fn().mockResolvedValue({ dailyEntries: [], plantations: [] }),
-    };
 
     await TestBed.configureTestingModule({
       imports: [ReportComponent],
@@ -37,8 +52,7 @@ describe('ReportComponent', () => {
         provideRouter([]),
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
-        { provide: ExportDispatchService, useValue: { getExportDispatches: vi.fn().mockResolvedValue([]) } },
-        { provide: GodownService, useValue: { getInventoryReport: vi.fn().mockResolvedValue({ stocks: [], movements: [] }) } },
+        { provide: ExportDispatchService, useValue: exportDispatchService },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -46,54 +60,54 @@ describe('ReportComponent', () => {
     const fixture = TestBed.createComponent(ReportComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    await vi.waitFor(() => expect(fixture.componentInstance['loading']()).toBe(false));
-    authState.setUser({ ...user });
-    fixture.detectChanges();
-    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component['loading']()).toBe(false));
     fixture.detectChanges();
 
-    expect(reportService.getFarmPlots).toHaveBeenCalledOnce();
-    expect(reportService.getFarmReport).toHaveBeenCalledOnce();
+    expect(reportService.getFarmReport).toHaveBeenCalledWith(
+      farm.id,
+      fromDate,
+      toDate,
+      'chunk-1',
+      expect.any(Function),
+    );
+    expect(exportDispatchService.getExportDispatches).toHaveBeenCalledWith(
+      farm.id,
+      'chunk-1',
+      fromDate,
+      toDate,
+    );
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.report-card-actions button'),
     );
     expect(buttons).toHaveLength(9);
     expect(buttons.every((button) => button.disabled)).toBe(true);
 
-    await fixture.componentInstance['downloadReport']('plantation');
-    await fixture.componentInstance['shareReport']('plantation');
-    fixture.componentInstance['openReportViewer']('plantation');
-    await fixture.componentInstance['downloadReport']('fertilizer');
-    await fixture.componentInstance['shareReport']('fertilizer');
-    fixture.componentInstance['openReportViewer']('fertilizer');
-
-    expect(fixture.componentInstance['activeReport']()).toBeNull();
-    expect(fixture.componentInstance['activeActions']().size).toBe(0);
-
-    fixture.componentInstance['loading'].set(true);
-    fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.report-skeleton-card'),
-    ).toHaveLength(2);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.report-action-grid')).toBeNull();
+    await component['downloadReport']('plantation');
+    await component['shareReport']('plantation');
+    component['openReportViewer']('plantation');
+    expect(component['activeReport']()).toBeNull();
+    expect(component['activeActions']().size).toBe(0);
+    fixture.destroy();
   });
 
-  it('loads the initial month range consistently in filters, counts, and the fertilizer viewer', async () => {
-    const farm: Farm = { id: '1', farm_name: 'North Farm', location: null, owner_id: '2' };
-    const user: AppUser = {
-      id: '2',
-      name: 'Owner',
-      mobile: '+919876543210',
-      email: null,
-      ownedFarms: [farm],
-      managedFarms: [],
-      workerFarms: [],
-      farmMemberships: [{ farm, role: 'OWNER' }],
-    };
+  it('defaults to the first chunk current cycle and scopes the report viewer data', async () => {
+    const { farm, user } = createFarmAndUser();
     const fromDate = getMonthStartDate();
     const toDate = getTodayDate();
     const reportService = {
-      getFarmPlots: vi.fn().mockResolvedValue([]),
+      getFarmPlots: vi.fn().mockResolvedValue([
+        { id: 'chunk-1', farm_id: farm.id, plot_code: 'C1' },
+        { id: 'chunk-2', farm_id: farm.id, plot_code: 'C2' },
+      ]),
+      getChunkCycles: vi.fn().mockResolvedValue([{
+        id: 'chunk-1-cycle-1',
+        chunkId: 'chunk-1',
+        cycleNumber: 1,
+        startDate: fromDate,
+        endDate: toDate,
+        isOngoing: true,
+      }]),
       getFarmReport: vi.fn().mockResolvedValue({
         dailyEntries: [{
           id: 'entry-1',
@@ -101,6 +115,7 @@ describe('ReportComponent', () => {
           chunk_code: 'C1',
           fertilizer_name: 'Magnesium',
           unit: 'kg',
+          quantity: 3,
           entered_by: 'John Doe',
         }],
         plantations: [{
@@ -140,7 +155,7 @@ describe('ReportComponent', () => {
         id: 'dispatch-item-1',
         dispatch_id: 'dispatch-1',
         harvest_batch_id: null,
-        chunk_id: null,
+        chunk_id: 'chunk-1',
         crop_name: 'Jaam',
         grade_name: 'Grade A',
         quantity: 50,
@@ -153,29 +168,7 @@ describe('ReportComponent', () => {
         chunk_code: 'C1',
       }],
     };
-    const exportDispatchService = {
-      getExportDispatches: vi.fn().mockResolvedValue([
-        dispatch,
-        {
-          ...dispatch,
-          id: 'dispatch-2',
-          created_at: `${toDate}T11:00:00Z`,
-          total_boxes: 5,
-          total_weight_kg: 25,
-          total_amount: 1250,
-          amount_received: 1000,
-          items: [{
-            ...dispatch.items[0],
-            id: 'dispatch-item-2',
-            dispatch_id: 'dispatch-2',
-            quantity: 25,
-            boxes_sold: 5,
-            weight_kg: 25,
-            line_amount: 1250,
-          }],
-        },
-      ]),
-    };
+    const exportDispatchService = { getExportDispatches: vi.fn().mockResolvedValue([dispatch]) };
     const authState = new AuthStateService();
     authState.setUser(user);
     authState.setActiveFarmId(farm.id);
@@ -187,7 +180,6 @@ describe('ReportComponent', () => {
         { provide: AuthStateService, useValue: authState },
         { provide: ReportService, useValue: reportService },
         { provide: ExportDispatchService, useValue: exportDispatchService },
-        { provide: GodownService, useValue: { getInventoryReport: vi.fn().mockResolvedValue({ stocks: [], movements: [] }) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -195,63 +187,53 @@ describe('ReportComponent', () => {
     const fixture = TestBed.createComponent(ReportComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-
     const component = fixture.componentInstance;
     await vi.waitFor(() => expect(component['rows']()).toHaveLength(1));
     fixture.detectChanges();
-    expect(component['datePreset']()).toBe('month');
-    expect(component['filters'].getRawValue()).toEqual({ fromDate, toDate, chunkId: '' });
+
+    expect(component['filters'].getRawValue()).toEqual({
+      fromDate,
+      toDate,
+      chunkId: 'chunk-1',
+    });
+    expect(component['selectedCycleId']()).toBe('chunk-1-cycle-1');
     expect(reportService.getFarmReport).toHaveBeenCalledWith(
       farm.id,
       fromDate,
       toDate,
-      null,
+      'chunk-1',
       expect.any(Function),
     );
-    const dateInputs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.report-filter-fields input[type="date"]'),
+    expect(exportDispatchService.getExportDispatches).toHaveBeenCalledWith(
+      farm.id,
+      'chunk-1',
+      fromDate,
+      toDate,
     );
-    expect(dateInputs.map((input) => input.value)).toEqual([fromDate, toDate]);
-    expect(dateInputs.every((input) => input.disabled)).toBe(true);
-    expect(Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.report-count-badge'),
-    ).map((badge) => badge.textContent?.trim())).toEqual(['1 entries', '1 entries', '2 entries']);
+    const templateText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(templateText).not.toContain('All chunks');
+    expect(templateText).not.toContain('Inventory & Input Costs');
 
     component['openReportViewer']('fertilizer');
     fixture.detectChanges();
     expect(component['reportViewerDateRange']()).toContain(formatDateForDisplay(toDate));
     expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer-metadata')?.textContent)
-      .toContain('North Farm • All chunks');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer-date-range')?.textContent)
-      .toContain(formatDateForDisplay(toDate));
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.fertilizer-log-pill')?.textContent?.trim(),
-    ).toBe('Magnesium');
+      .toContain('North Farm • C1');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.fertilizer-log-pill')?.textContent?.trim())
+      .toBe('Magnesium');
 
     const backdrop = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.report-viewer-backdrop');
-    const dialog = backdrop?.querySelector<HTMLElement>('[role="dialog"]');
-    expect(dialog).not.toBeNull();
-    dialog?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(component['activeReport']()).toBe('fertilizer');
     backdrop?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(component['activeReport']()).toBeNull();
-
     component['openReportViewer']('exports');
     fixture.detectChanges();
     expect(component['exportCompanyGroups']()).toHaveLength(1);
     expect(component['exportCompanyGroups']()[0]).toMatchObject({
       location: 'Durg',
-      totalBoxes: 15,
-      totalWeightKg: 75,
-      totalAmount: 3750,
-      totalReceived: 2500,
-      totalDue: 1250,
+      totalBoxes: 10,
+      totalAmount: 2500,
+      totalReceived: 1500,
+      totalDue: 1000,
     });
-    const exportCompanyCard = (fixture.nativeElement as HTMLElement).querySelector('.export-company-card');
-    expect(exportCompanyCard?.textContent).toContain('Lulu Mall And Fruits');
-    expect(exportCompanyCard?.textContent).toContain('Durg');
-    expect(exportCompanyCard?.querySelectorAll('.export-company-dispatch')).toHaveLength(2);
-    expect(exportDispatchService.getExportDispatches).toHaveBeenCalledWith(farm.id);
+    fixture.destroy();
   });
 });

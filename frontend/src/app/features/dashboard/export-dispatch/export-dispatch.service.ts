@@ -150,10 +150,15 @@ export class ExportDispatchService {
     return result.groupedAvailableStock;
   }
 
-  async getExportDispatches(farmId: string): Promise<ExportDispatch[]> {
+  async getExportDispatches(
+    farmId: string,
+    chunkId?: string,
+    fromDate?: string,
+    toDate?: string,
+  ): Promise<ExportDispatch[]> {
     const result = await this.graphql.request<{ exportDispatches: ExportDispatch[] }>(`
-      query GetExportDispatches($farmId: ID!) {
-        exportDispatches(farmId: $farmId) {
+      query GetExportDispatches($farmId: ID!, $chunkId: ID, $fromDate: String, $toDate: String) {
+        exportDispatches(farmId: $farmId, chunkId: $chunkId, fromDate: $fromDate, toDate: $toDate) {
           id farm_id buyer_id dispatch_date company_name location contact_person contact_mobile
           total_boxes total_weight_kg total_amount amount_received payment_status
           notes created_by created_at
@@ -163,7 +168,7 @@ export class ExportDispatchService {
           }
         }
       }
-    `, { farmId });
+    `, { farmId, chunkId: chunkId ?? null, fromDate: fromDate ?? null, toDate: toDate ?? null });
     return result.exportDispatches;
   }
 

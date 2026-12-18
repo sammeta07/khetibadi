@@ -13,10 +13,6 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
-import {
-  PullToRefreshDirective,
-  type PullToRefreshEvent,
-} from '../../../shared/directives/pull-to-refresh.directive';
 import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import type { ChunkAction, Plot } from '../../../shared/models/chunk.models';
 import type { Fertilizer } from '../../../shared/models/fertilizer.models';
@@ -50,7 +46,6 @@ import { FarmWorkspaceTabService } from './farm-workspace-tab.service';
     SkeletonLoaderComponent,
     ConfirmDialogComponent,
     NormalizeTextDirective,
-    PullToRefreshDirective,
     SmartTitleCasePipe,
   ],
   templateUrl: './farm-workspace-tab.component.html',
@@ -70,19 +65,14 @@ export class FarmWorkspaceTabComponent implements OnInit {
     ) ?? '',
   );
   readonly farm = this.workspace.farm;
+  readonly insightsContext = this.workspace.insightsContext;
   readonly role = this.workspace.role;
   readonly chunks = this.workspace.chunks;
   readonly fertilizers = this.workspace.fertilizers;
   readonly members = this.workspace.members;
   readonly plantations = this.workspace.plantations;
-  readonly farmChunkActions = this.workspace.farmChunkActions;
-  readonly selectedFarmActionCodes = this.workspace.selectedFarmActionCodes;
-  readonly chunkActionSettingsOpen = this.workspace.chunkActionSettingsOpen;
-  readonly chunkActionSettingsLoading = this.workspace.chunkActionSettingsLoading;
-  readonly syncingFarmActions = this.workspace.syncingFarmActions;
   readonly loading = this.workspace.loading;
   readonly busy = this.workspace.busy;
-  readonly chunkStatusChangingIds = this.workspace.chunkStatusChangingIds;
   readonly fertilizerStatusChangingIds = this.workspace.fertilizerStatusChangingIds;
   readonly errorMessage = this.workspace.errorMessage;
   readonly chunkCodes = this.workspace.chunkCodes;
@@ -125,7 +115,14 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly chunkActionMaterials = this.workspace.chunkActionMaterials;
   readonly chunkActionMaterialsLoading = this.workspace.chunkActionMaterialsLoading;
   readonly chunkActionMaterialsError = this.workspace.chunkActionMaterialsError;
-  readonly activeChunks = this.workspace.activeChunks;
+  readonly usageDialogChunk = this.workspace.usageDialogChunk;
+  readonly usageItems = this.workspace.usageItems;
+  readonly usageItemsLoading = this.workspace.usageItemsLoading;
+  readonly usageItemsError = this.workspace.usageItemsError;
+  readonly usageSaveError = this.workspace.usageSaveError;
+  readonly usageSearch = this.workspace.usageSearch;
+  readonly usageQuantities = this.workspace.usageQuantities;
+  readonly usageSaving = this.workspace.usageSaving;
   readonly harvestableChunks = this.workspace.harvestableChunks;
   readonly activeSupervisorCount = this.workspace.activeSupervisorCount;
   readonly totalPlants = this.workspace.totalPlants;
@@ -143,6 +140,8 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly chunkActionEntryToDelete = signal<ChunkActionEntry | null>(null);
   readonly viewingPlantationsChunk = signal<Plot | null>(null);
   readonly viewingChunkAction = signal<{ chunk: Plot; action: ChunkAction } | null>(null);
+  readonly viewingChunkReport = signal<Plot | null>(null);
+  readonly viewingChunkInsights = signal<Plot | null>(null);
 
   ngOnInit(): void {
     this.route.data
@@ -176,9 +175,6 @@ export class FarmWorkspaceTabComponent implements OnInit {
   }
 
   navigateToDashboard = (): void => this.workspace.navigateToDashboard();
-  refreshWorkspaceData = (event: PullToRefreshEvent): void => {
-    void this.workspace.refreshWorkspaceData().finally(event.complete);
-  };
   plantationsFor = (chunkId: string): ChunkPlantation[] => this.workspace.plantationsFor(chunkId);
   inputValue = (event: Event): string => this.workspace.inputValue(event);
   formatPlantedDate = (value: string): string => this.workspace.formatPlantedDate(value);
@@ -186,28 +182,32 @@ export class FarmWorkspaceTabComponent implements OnInit {
   formatMoney = (value: number): string => this.workspace.formatMoney(value);
   inputCostForChunk = (chunkId: string): number => this.workspace.inputCostForChunk(chunkId);
   addChunks = (event: SubmitEvent): Promise<void> => this.workspace.addChunks(event);
-  toggleChunkActionSettings = (): Promise<void> => this.workspace.toggleChunkActionSettings();
-  closeChunkActionSettings = (): void => {
-    if (this.chunkActionSettingsOpen()) {
-      void this.toggleChunkActionSettings();
+  chunkActionFor = (chunk: Plot, code: ChunkAction['code']): ChunkAction | null =>
+    chunk.actions?.find((action) => action.code === code) ?? null;
+  openFertilizersSpray = (chunk: Plot): void => {
+    const action = this.chunkActionFor(chunk, 'FERTILIZER');
+    if (action) {
+      this.openChunkActionForm(chunk, { ...action, label: 'Fertilizers/Spray' });
     }
   };
-  isFarmChunkActionLocked = (code: ChunkAction['code']): boolean =>
-    this.workspace.isFarmChunkActionLocked(code);
-  allFarmChunkActionsSelected = (): boolean => this.workspace.allFarmChunkActionsSelected();
-  someFarmChunkActionsSelected = (): boolean => this.workspace.someFarmChunkActionsSelected();
-  allFarmChunkActionsLocked = (): boolean => this.workspace.allFarmChunkActionsLocked();
-  setFarmChunkAction = (code: ChunkAction['code'], event: Event): Promise<void> =>
-    this.workspace.setFarmChunkAction(code, (event.target as HTMLInputElement).checked);
-  setAllFarmChunkActionsSelected = (event: Event): Promise<void> =>
-    this.workspace.setAllFarmChunkActions((event.target as HTMLInputElement).checked);
-  toggleChunkStatus = (chunk: Parameters<FarmWorkspaceComponent['toggleChunkStatus']>[0], isDisabled: boolean): Promise<void> =>
-    this.workspace.toggleChunkStatus(chunk, isDisabled);
-  toggleChunkFromCheckbox = (
-    chunk: Parameters<FarmWorkspaceComponent['toggleChunkStatus']>[0],
-    event: Event,
-  ): Promise<void> =>
-    this.toggleChunkStatus(chunk, !(event.target as HTMLInputElement).checked);
+  openHarvesting = (chunk: Plot): void => {
+    const action = this.chunkActionFor(chunk, 'HARVESTING');
+    if (action) {
+      this.handleChunkAction(chunk, action);
+    }
+  };
+  openUsageDialog = (chunk: Plot): void => this.workspace.openUsageDialog(chunk);
+  closeUsageDialog = (): void => this.workspace.closeUsageDialog();
+  visibleUsageItems = (): GodownItem[] => this.workspace.visibleUsageItems();
+  isUsageItemSelected = (itemId: string): boolean => this.workspace.isUsageItemSelected(itemId);
+  toggleUsageItem = (item: GodownItem, event: Event): void => this.workspace.toggleUsageItem(item, event);
+  usageQuantityInputId = (itemId: string): string => this.workspace.usageQuantityInputId(itemId);
+  setUsageSearch = (event: Event): void => this.workspace.usageSearch.set(this.inputValue(event));
+  setUsageQuantity = (itemId: string, event: Event): void => this.workspace.setUsageQuantity(itemId, event);
+  usageQuantityValid = (itemId: string): boolean => this.workspace.usageQuantityValid(itemId);
+  usageSelectedCount = (): number => this.workspace.usageSelectedCount();
+  usageCanSave = (): boolean => this.workspace.usageCanSave();
+  saveUsageDialog = (): Promise<void> => this.workspace.saveUsageDialog();
   openPlantationForm = (chunkId: string, plantation?: ChunkPlantation): void => {
     this.closeWorkspaceDropdown();
     this.workspace.openPlantationForm(chunkId, plantation);
@@ -220,7 +220,13 @@ export class FarmWorkspaceTabComponent implements OnInit {
   closePlantationDetails = (): void => this.viewingPlantationsChunk.set(null);
   openChunkActionDetails = (chunk: Plot, action: ChunkAction): void =>
     this.viewingChunkAction.set({ chunk, action });
+  openFertilizerActionDetails = (chunk: Plot, action: ChunkAction): void =>
+    this.viewingChunkAction.set({ chunk, action: { ...action, label: 'Fertilizers/Spray' } });
   closeChunkActionDetails = (): void => this.viewingChunkAction.set(null);
+  openChunkReport = (chunk: Plot): void => this.viewingChunkReport.set(chunk);
+  closeChunkReport = (): void => this.viewingChunkReport.set(null);
+  openChunkInsights = (chunk: Plot): void => this.viewingChunkInsights.set(chunk);
+  closeChunkInsights = (): void => this.viewingChunkInsights.set(null);
   chunkActionEntryTitle = (entry: ChunkActionEntry): string =>
     entry.cropName ?? entry.itemName ?? entry.actionLabel;
   chunkActionEntryMetric = (entry: ChunkActionEntry): string => {
@@ -282,6 +288,14 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.workspace.chunkActionQuantityExceedsStock();
   chunkActionEntriesFor = (chunkId: string, actionCode: ChunkAction['code']) =>
     this.workspace.chunkActionEntriesFor(chunkId, actionCode);
+  chunkFertilizerEntriesFor = (chunkId: string): ChunkActionEntry[] =>
+    [
+      ...this.workspace.chunkActionEntriesFor(chunkId, 'FERTILIZER'),
+      ...this.workspace.chunkActionEntriesFor(chunkId, 'SPRAY'),
+    ].sort((left, right) =>
+      right.entryDate.localeCompare(left.entryDate) ||
+      right.createdAt.localeCompare(left.createdAt),
+    );
   latestChunkActionEntry = (chunkId: string) => this.workspace.latestChunkActionEntry(chunkId);
   chunkActionEntrySummary = (entry: Parameters<FarmWorkspaceComponent['chunkActionEntrySummary']>[0]): string =>
     this.workspace.chunkActionEntrySummary(entry);

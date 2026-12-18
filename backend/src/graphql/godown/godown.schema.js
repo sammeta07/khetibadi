@@ -180,8 +180,9 @@ export const godownTypeDefs = `
   }
 
   extend type Query {
-    godownItems(farmId: ID!): [GodownItem!]!
+    godownItems(farmId: ID!, excludeCategories: [String!]): [GodownItem!]!
     godownStockSummary(farmId: ID!): [GodownStockSummary!]!
+    godownStockValue(farmId: ID!): Float!
     godownChunkInputCosts(farmId: ID!): [GodownChunkInputCost!]!
     godownPurchases(farmId: ID!): [GodownPurchase!]!
     godownSuppliers(farmId: ID!): [GodownSupplier!]!

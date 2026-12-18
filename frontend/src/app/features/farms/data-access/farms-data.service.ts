@@ -16,9 +16,6 @@ interface FarmCardStatsMasterData {
   chunks: Array<{
     id: string;
     chunk_code: string;
-    is_active: boolean;
-    isDisabled: boolean;
-    canDisable: boolean;
   }>;
   effectiveActions: ChunkAction[];
   actionUsageCounts: FarmActionUsageCount[];
@@ -33,9 +30,6 @@ export interface FarmCardStatsData {
   chunks: Array<{
     id: string;
     chunkCode: string;
-    is_active: boolean;
-    isDisabled: boolean;
-    canDisable: boolean;
   }>;
   effectiveActions: ChunkAction[];
   actionUsageCounts: FarmActionUsageCount[];
@@ -161,7 +155,7 @@ export class FarmsDataService {
     }>(`
       query DashboardGetFarmCardStats($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
-          chunks { id chunk_code is_active isDisabled canDisable }
+          chunks { id chunk_code }
           effectiveActions { id code label sortOrder isActive }
           actionUsageCounts { code recordedEntryCount }
           members { role is_active }
@@ -196,9 +190,6 @@ export class FarmsDataService {
       chunks: masterData.chunks.map((chunk) => ({
         id: chunk.id,
         chunkCode: chunk.chunk_code,
-        is_active: chunk.is_active,
-        isDisabled: chunk.isDisabled,
-        canDisable: chunk.canDisable,
       })),
       effectiveActions: masterData.effectiveActions ?? [],
       actionUsageCounts: masterData.actionUsageCounts ?? [],

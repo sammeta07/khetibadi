@@ -11,10 +11,10 @@
     }
     @if (loading()) {
       <app-skeleton-loader variant="daily" />
-    } @else if (!selectablePlots().length) {
+    } @else if (!plots().length) {
       <app-empty-state
-        title="No active chunks available"
-        subtitle="Enable a chunk in the Chunks tab before recording daily Godown usage."
+        title="No chunks available"
+        subtitle="Add a chunk in the Chunks tab before recording daily Godown usage."
       />
     } @else {
       <form class="form-stack entry-form" [formGroup]="entryForm" (ngSubmit)="save()">
@@ -71,7 +71,7 @@
                   type="checkbox"
                   [checked]="allChunksSelected()"
                   [indeterminate]="someChunksSelected()"
-                  [disabled]="!selectablePlots().length"
+                  [disabled]="!plots().length"
                   aria-label="Select all chunks"
                   (change)="toggleAllChunks()"
                 />

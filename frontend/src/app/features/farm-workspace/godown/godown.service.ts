@@ -133,15 +133,15 @@ export interface StockInCategory {
 export class GodownService {
   private readonly graphql = inject(GraphqlService);
 
-  async getItems(farmId: string): Promise<GodownItem[]> {
+  async getItems(farmId: string, excludeCategories: string[] = []): Promise<GodownItem[]> {
     const result = await this.graphql.request<{ godownItems: GodownItem[] }>(`
-      query GetGodownItems($farmId: ID!) {
-        godownItems(farmId: $farmId) {
+      query GetGodownItems($farmId: ID!, $excludeCategories: [String!]) {
+        godownItems(farmId: $farmId, excludeCategories: $excludeCategories) {
           id farmId name category variety unit isReturnable
           availableQuantity issuedQuantity isActive
         }
       }
-    `, { farmId });
+    `, { farmId, excludeCategories });
     return result.godownItems ?? [];
   }
 
@@ -166,31 +166,6 @@ export class GodownService {
       }
     `, { farmId });
     return result.godownChunkInputCosts ?? [];
-  }
-
-  async getInventoryReport(farmId: string): Promise<{
-    stocks: GodownStock[];
-    movements: GodownMovement[];
-  }> {
-    const result = await this.graphql.request<{
-      godownStockSummary: GodownStock[];
-      godownMovements: GodownMovement[];
-    }>(`
-      query GetGodownInventoryReport($farmId: ID!) {
-        godownStockSummary(farmId: $farmId) {
-          itemId name category variety unit isReturnable issuedQuantity
-          purchasedQty usedQty availableQty avgUnitCost stockValue
-        }
-        godownMovements(farmId: $farmId) {
-          id farmId itemId itemName variety unit movementType quantity unitCost
-          referenceType referenceId chunkId movementDate notes createdAt
-        }
-      }
-    `, { farmId });
-    return {
-      stocks: result.godownStockSummary ?? [],
-      movements: result.godownMovements ?? [],
-    };
   }
 
   async getStockInOverview(farmId: string): Promise<StockInCategory[]> {

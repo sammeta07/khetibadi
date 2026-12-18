@@ -20,6 +20,7 @@ const actionCodes = new Set([
   'HARVESTING',
   'PACKING',
   'CLEARING',
+  'USAGE',
 ]);
 const materialRequiredActions = new Set([
   'SETUP',
@@ -44,13 +45,20 @@ const waterUnits = new Set(['litre', 'ml']);
 const inventoryCategoriesByAction = {
   SETUP: ['SETUP', 'FIELD_SUPPLY', 'OTHER'],
   IRRIGATION: ['IRRIGATION'],
-  FERTILIZER: ['FERTILIZER', 'FERTILIZER_PESTICIDE', 'OTHER'],
+  FERTILIZER: ['FERTILIZER', 'SPRAY', 'FERTILIZER_PESTICIDE', 'OTHER'],
   SPRAY: ['SPRAY', 'FERTILIZER_PESTICIDE', 'OTHER'],
   PRUNING: ['PRUNING', 'FIELD_SUPPLY', 'OTHER'],
   COVERING: ['COVERING', 'FIELD_SUPPLY', 'OTHER'],
   PACKING: ['PACKING', 'PACKAGING', 'OTHER'],
   CLEARING: ['CLEARING', 'FIELD_SUPPLY', 'OTHER'],
+  USAGE: ['SETUP', 'IRRIGATION', 'PRUNING', 'COVERING', 'PACKING', 'CLEARING', 'FIELD_SUPPLY', 'PACKAGING', 'OTHER'],
 };
+const usageExcludedCategories = new Set([
+  'PLANTATION',
+  'FERTILIZER',
+  'SPRAY',
+  'FERTILIZER_PESTICIDE',
+]);
 
 function optionalQuantity(value, label) {
   if (value == null) return null;
@@ -81,6 +89,18 @@ function validateInput(input) {
   if (!isValidDate(input.entryDate)) throw fail('Enter a valid activity date.');
 
   const itemId = input.itemId == null ? null : positiveId(input.itemId, 'Godown item');
+  const items = input.items == null
+    ? null
+    : input.items.map((item, index) => {
+      const quantity = optionalQuantity(item.quantity, `Item ${index + 1} quantity`);
+      if (quantity === null) {
+        throw fail(`Item ${index + 1} quantity is required.`);
+      }
+      return {
+        itemId: positiveId(item.itemId, `Godown item ${index + 1}`),
+        quantity,
+      };
+    });
   let quantity = optionalQuantity(input.quantity, actionCode === 'HARVESTING' ? 'Harvest quantity' : 'Item quantity');
   let unit = input.unit == null || input.unit.trim() === ''
     ? null
@@ -96,6 +116,13 @@ function validateInput(input) {
   }
   if (materialRequiredActions.has(actionCode) && itemId === null) {
     throw fail('Select a Godown item and enter the quantity used.');
+  }
+  if (actionCode === 'USAGE') {
+    if (!items?.length || itemId !== null || quantity !== null) {
+      throw fail('Select one or more Godown items and enter a quantity for each.');
+    }
+  } else if (items !== null) {
+    throw fail('Multiple Godown items can only be recorded with the Usage action.');
   }
 
   const waterQuantity = optionalQuantity(input.waterQuantity, 'Water quantity');
@@ -158,6 +185,7 @@ function validateInput(input) {
     totalBoxes,
     weightKg,
     notes,
+    items,
   };
 }
 
@@ -271,13 +299,86 @@ export const chunkActionResolvers = {
            JOIN chunk_actions assigned ON assigned.chunk_id = plot.id
            JOIN chunk_actions_master action ON action.id = assigned.action_id
            WHERE plot.id = $1 AND plot.farm_id = $2
-             AND plot.is_active = TRUE AND plot.is_disabled = FALSE
              AND action.code = $3 AND action.is_active = TRUE
            FOR UPDATE OF plot`,
           [values.chunkId, values.farmId, values.actionCode],
         );
         if (!chunkResult.rows[0]) {
-          throw fail('This action is not enabled for the selected active chunk.', 'NOT_FOUND');
+          throw fail('This action is not enabled for the selected chunk.', 'NOT_FOUND');
+        }
+
+        if (values.actionCode === 'USAGE') {
+          let firstEntryId = null;
+          for (const usageItem of values.items) {
+            const itemResult = await client.query(
+              `SELECT id, name, category, unit, is_returnable AS "isReturnable"
+               FROM godown_items
+               WHERE id = $1 AND farm_id = $2 AND is_active = TRUE
+               FOR UPDATE`,
+              [usageItem.itemId, values.farmId],
+            );
+            const item = itemResult.rows[0];
+            if (!item || usageExcludedCategories.has(item.category)) {
+              throw fail('Select active Godown items outside Plantation and Fertilizers/Spray.');
+            }
+            const balanceResult = await client.query(
+              `SELECT
+                 COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0)
+                   - COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'OUT'), 0)
+                   + COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'ADJUSTMENT'), 0)
+                   AS available_quantity,
+                 COALESCE(
+                   SUM(quantity * unit_cost) FILTER (WHERE movement_type = 'IN')
+                     / NULLIF(SUM(quantity) FILTER (WHERE movement_type = 'IN'), 0),
+                   0
+                 ) AS average_unit_cost
+               FROM godown_stock_movements
+               WHERE farm_id = $1 AND item_id = $2`,
+              [values.farmId, item.id],
+            );
+            const balance = balanceResult.rows[0];
+            if (usageItem.quantity > Number(balance.available_quantity) + 1e-8) {
+              throw fail(
+                `${item.name} has ${balance.available_quantity} ${item.unit} available.`,
+                'INSUFFICIENT_GODOWN_STOCK',
+              );
+            }
+            const materialCost = item.isReturnable
+              ? 0
+              : Math.round(usageItem.quantity * Number(balance.average_unit_cost) * 100) / 100;
+            const inserted = await client.query(
+              `INSERT INTO chunk_action_entries
+                 (farm_id, chunk_id, action_code, entry_date, item_id, quantity, unit,
+                  material_cost, notes, created_by)
+               VALUES ($1, $2, 'USAGE', $3, $4, $5, $6, $7, $8, $9)
+               RETURNING id`,
+              [
+                values.farmId, values.chunkId, values.entryDate, item.id,
+                usageItem.quantity, item.unit, materialCost, values.notes, user.id,
+              ],
+            );
+            const createdEntryId = inserted.rows[0].id;
+            firstEntryId ??= createdEntryId;
+            if (item.isReturnable) {
+              await client.query(
+                `UPDATE godown_items
+                 SET issued_quantity = issued_quantity + $3
+                 WHERE farm_id = $1 AND id = $2`,
+                [values.farmId, item.id, usageItem.quantity],
+              );
+            }
+            await client.query(
+              `INSERT INTO godown_stock_movements
+                 (farm_id, item_id, movement_type, quantity, unit_cost, reference_type,
+                  reference_id, chunk_id, movement_date, notes)
+               VALUES ($1, $2, 'OUT', $3, $4, 'CHUNK_ACTION', $5, $6, $7, $8)`,
+              [
+                values.farmId, item.id, usageItem.quantity, Number(balance.average_unit_cost),
+                createdEntryId, values.chunkId, values.entryDate, `USAGE: ${item.name}`,
+              ],
+            );
+          }
+          return firstEntryId;
         }
 
         if (values.plantationId !== null) {
@@ -407,6 +508,9 @@ export const chunkActionResolvers = {
     updateChunkActionEntry: async (_, { entryId, input }, context) => {
       const user = requireFarmSupervisorOrOwner(context, input.farmId);
       const values = validateInput(input);
+      if (values.actionCode === 'USAGE') {
+        throw fail('Usage entries cannot be edited after they are saved.');
+      }
       const id = positiveId(entryId, 'Entry ID');
       requireFarmChunkAccess(context, values.farmId, [values.chunkId]);
 
@@ -435,13 +539,12 @@ export const chunkActionResolvers = {
            JOIN chunk_actions assigned ON assigned.chunk_id = plot.id
            JOIN chunk_actions_master action ON action.id = assigned.action_id
            WHERE plot.id = $1 AND plot.farm_id = $2
-             AND plot.is_active = TRUE AND plot.is_disabled = FALSE
              AND action.code = $3 AND action.is_active = TRUE
            FOR UPDATE OF plot`,
           [values.chunkId, values.farmId, values.actionCode],
         );
         if (!chunkResult.rows[0]) {
-          throw fail('This action is not enabled for the selected active chunk.', 'NOT_FOUND');
+          throw fail('This action is not enabled for the selected chunk.', 'NOT_FOUND');
         }
 
         if (current.harvestBatchId !== null) {

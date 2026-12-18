@@ -100,6 +100,21 @@ export const farmListResolvers = {
     getOwnedFarms: async (_, __, context) => getFarmDashboardSummaries('OWNER', context),
     getSupervisedFarms: async (_, __, context) => getFarmDashboardSummaries('SUPERVISOR', context),
 
+    getFarmChunks: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const accessibleChunks = getFarmChunkAccess(context, id);
+      const result = await pool.query(
+        `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size
+         FROM plots
+         WHERE farm_id = $1
+           AND ($2::int[] IS NULL OR id = ANY($2::int[]))
+         ORDER BY id`,
+        [id, accessibleChunks === null ? null : [...accessibleChunks]],
+      );
+      return result.rows;
+    },
+
     getFarmMasterData: async (_, { farmId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
@@ -118,16 +133,7 @@ export const farmListResolvers = {
       const [chunks, fertilizers, members, effectiveActions, actionUsageCounts] = await Promise.all([
         pool.query(
           `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size,
-                  notes, created_by, is_active, is_disabled AS "isDisabled",
-                  NOT EXISTS (
-                    SELECT 1
-                    FROM chunk_action_entries entry
-                    WHERE entry.chunk_id = plots.id
-                  ) AND NOT EXISTS (
-                    SELECT 1
-                    FROM chunk_plantations plantation
-                    WHERE plantation.chunk_id = plots.id
-                  ) AS "canDisable",
+                  notes, created_by,
                   COALESCE((
                     SELECT json_agg(
                       json_build_object(
@@ -196,6 +202,46 @@ export const farmListResolvers = {
         actionUsageCounts: Array.isArray(actionUsageCounts.rows) ? actionUsageCounts.rows : [],
         fertilizers: Array.isArray(fertilizers) ? fertilizers : [],
         members: Array.isArray(members.rows) ? members.rows : [],
+      };
+    },
+
+    getFarmInsightsContext: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const accessibleChunks = getFarmChunkAccess(context, id);
+      const [farmResult, chunks, members] = await Promise.all([
+        pool.query(
+          `SELECT id, owner_id, farm_name, location, total_area::float8 AS total_area
+           FROM farms WHERE id = $1`,
+          [id],
+        ),
+        pool.query(
+          `SELECT id, farm_id, chunk_code, area_size::float8 AS area_size
+           FROM plots
+           WHERE farm_id = $1
+             AND ($2::int[] IS NULL OR id = ANY($2::int[]))
+           ORDER BY id`,
+          [id, accessibleChunks === null ? null : [...accessibleChunks]],
+        ),
+        pool.query(
+          `SELECT person.id AS user_id, person.name, person.email, membership.role,
+                  membership.is_active, membership.joined_at::text AS joined_at
+           FROM farm_members membership
+           JOIN users person ON person.id = membership.user_id
+           WHERE membership.farm_id = $1
+           ORDER BY CASE membership.role WHEN 'OWNER' THEN 0 WHEN 'SUPERVISOR' THEN 1 ELSE 2 END,
+                    person.name, person.id`,
+          [id],
+        ),
+      ]);
+      const farm = farmResult.rows[0];
+      if (!farm) {
+        throw fail('Farm was not found.', 'NOT_FOUND');
+      }
+      return {
+        farm,
+        chunks: chunks.rows,
+        members: members.rows,
       };
     },
   },

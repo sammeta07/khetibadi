@@ -4,7 +4,6 @@ import { pool } from '../../../config/db.js';
 import { plotsResolvers } from './plots.resolvers.js';
 
 const farmId = 24;
-const chunkId = 31;
 
 const ownerContext = {
   user: { id: 8 },
@@ -18,7 +17,7 @@ const supervisorContext = {
   supervisorFarmIds: new Set([farmId]),
 };
 
-test('setupFarmMasters inserts new chunks disabled by default', async () => {
+test('setupFarmMasters inserts new chunks enabled by default', async () => {
   const originalConnect = pool.connect;
   const calls = [];
   pool.connect = async () => ({
@@ -47,8 +46,9 @@ test('setupFarmMasters inserts new chunks disabled by default', async () => {
       supervisorContext,
     );
     const insert = calls.find(({ sql }) => sql.startsWith('INSERT INTO plots'));
-    assert.match(insert.sql, /created_by, is_disabled/);
-    assert.match(insert.sql, /SELECT \$1, input\.chunk_code, \$3, TRUE/);
+    assert.match(insert.sql, /created_by\)/);
+    assert.doesNotMatch(insert.sql, /is_disabled|is_active/);
+    assert.match(insert.sql, /SELECT \$1, input\.chunk_code, \$3/);
     assert.deepEqual(insert.values, [farmId, ['c9'], supervisorContext.user.id]);
     const assignedActions = calls.find(({ sql }) => sql.startsWith('INSERT INTO chunk_actions'));
     assert.deepEqual(assignedActions.values, [[44], ['PLANTATION']]);
@@ -91,129 +91,6 @@ test('setupFarmMasters rejects a chunk code that already exists', async () => {
   }
 });
 
-test('toggleChunkStatus allows owners and supervisors and returns the updated state', async () => {
-  const originalConnect = pool.connect;
-  const calls = [];
-  pool.connect = async () => ({
-    query: async (sql, values) => {
-      calls.push({ sql, values });
-      if (sql.startsWith('SELECT plot.farm_id')) {
-        return { rows: [{ farm_id: farmId, canDisable: true }] };
-      }
-      if (sql.startsWith('UPDATE plots')) {
-        return {
-          rows: [{
-            id: chunkId,
-            farm_id: farmId,
-            chunk_code: 'C1',
-            is_active: true,
-            isDisabled: values[1],
-          }],
-        };
-      }
-      return { rows: [], rowCount: 1 };
-    },
-    release() {},
-  });
-
-  try {
-    for (const context of [ownerContext, supervisorContext]) {
-      const chunk = await plotsResolvers.Mutation.toggleChunkStatus(
-        null,
-        { chunkId: String(chunkId), isDisabled: true },
-        context,
-      );
-      assert.equal(chunk.isDisabled, true);
-      assert.equal(chunk.canDisable, true);
-    }
-    const updates = calls.filter(({ sql }) => sql.startsWith('UPDATE plots'));
-    assert.equal(updates.length, 2);
-    assert.deepEqual(updates[0].values, [chunkId, true]);
-    assert.match(updates[0].sql, /SET is_disabled = \$2/);
-    assert.match(updates[0].sql, /AS "isDisabled"/);
-  } finally {
-    pool.connect = originalConnect;
-  }
-});
-
-test('toggleChunkStatus rejects members without owner or supervisor access', async () => {
-  const originalConnect = pool.connect;
-  let updateCalled = false;
-  pool.connect = async () => ({
-    query: async (sql) => {
-      if (sql.startsWith('SELECT plot.farm_id')) {
-        return { rows: [{ farm_id: farmId, canDisable: true }] };
-      }
-      if (sql.startsWith('UPDATE plots')) {
-        updateCalled = true;
-      }
-      return { rows: [], rowCount: 1 };
-    },
-    release() {},
-  });
-
-  try {
-    await assert.rejects(
-      plotsResolvers.Mutation.toggleChunkStatus(
-        null,
-        { chunkId: String(chunkId), isDisabled: true },
-        {
-          user: { id: 10 },
-          ownedFarmIds: new Set(),
-          supervisorFarmIds: new Set(),
-        },
-      ),
-      (error) => error.extensions.code === 'FORBIDDEN',
-    );
-    assert.equal(updateCalled, false);
-  } finally {
-    pool.connect = originalConnect;
-  }
-});
-
-test('chunk status mutations reject disabling chunks with recorded actions', async () => {
-  const originalConnect = pool.connect;
-  let updateCalled = false;
-  pool.connect = async () => ({
-    query: async (sql) => {
-      if (sql.startsWith('SELECT plot.farm_id')) {
-        return { rows: [{ farm_id: farmId, canDisable: false }] };
-      }
-      if (sql.startsWith('UPDATE plots')) {
-        updateCalled = true;
-      }
-      return { rows: [], rowCount: 1 };
-    },
-    release() {},
-  });
-
-  try {
-    await assert.rejects(
-      plotsResolvers.Mutation.toggleChunkStatus(
-        null,
-        { chunkId: String(chunkId), isDisabled: true },
-        ownerContext,
-      ),
-      (error) =>
-        error.extensions.code === 'BAD_USER_INPUT' &&
-        error.message === 'Cannot disable chunk because actions have already been recorded on it.',
-    );
-    await assert.rejects(
-      plotsResolvers.Mutation.setChunkActive(
-        null,
-        { farmId: String(farmId), chunkId: String(chunkId), isActive: false },
-        supervisorContext,
-      ),
-      (error) =>
-        error.extensions.code === 'BAD_USER_INPUT' &&
-        error.message === 'Cannot disable chunk because actions have already been recorded on it.',
-    );
-    assert.equal(updateCalled, false);
-  } finally {
-    pool.connect = originalConnect;
-  }
-});
-
 test('syncFarmChunkActions removes only unselected actions without history', async () => {
   const originalConnect = pool.connect;
   const calls = [];
@@ -226,11 +103,11 @@ test('syncFarmChunkActions removes only unselected actions without history', asy
       if (sql.startsWith('SELECT id, code')) {
         return { rows: [{ id: 1, code: 'PLANTATION' }, { id: 2, code: 'IRRIGATION' }] };
       }
-      if (sql.startsWith('SELECT id, is_active')) {
+      if (sql.startsWith('SELECT id FROM plots')) {
         return {
           rows: [
-            { id: 31, is_active: true, is_disabled: false },
-            { id: 32, is_active: true, is_disabled: false },
+            { id: 31 },
+            { id: 32 },
           ],
         };
       }
@@ -278,8 +155,8 @@ test('syncFarmChunkActions rejects removing an action with recorded history', as
       if (sql.startsWith('SELECT code')) {
         return { rows: [{ code: 'PLANTATION' }, { code: 'IRRIGATION' }] };
       }
-      if (sql.startsWith('SELECT id, is_active')) {
-        return { rows: [{ id: 31, is_active: true, is_disabled: false }] };
+      if (sql.startsWith('SELECT id FROM plots')) {
+        return { rows: [{ id: 31 }] };
       }
       if (sql.startsWith('SELECT id, code')) {
         return {

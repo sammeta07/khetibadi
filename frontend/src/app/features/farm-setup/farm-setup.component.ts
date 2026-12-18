@@ -216,20 +216,6 @@ export class FarmSetupComponent implements OnInit {
     }
   }
 
-  protected async setPlotActive(plotId: string, isActive: boolean): Promise<void> {
-    if (!this.farm) {
-      return;
-    }
-    this.clearMessages();
-    try {
-      await this.setupService.setPlotActive(this.farm.id, plotId, isActive);
-      await this.loadMasterData();
-      this.successMessage = isActive ? 'Chunk activated.' : 'Chunk deactivated.';
-    } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not update plot access.';
-    }
-  }
-
   protected async setFertilizerActive(fertilizerId: string, isActive: boolean): Promise<void> {
     if (!this.farm) {
       return;

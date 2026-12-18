@@ -56,12 +56,11 @@ export const dailyEntryResolvers = {
       await withTransaction(async (client) => {
         const chunks = await client.query(
           `SELECT id FROM plots
-           WHERE farm_id = $1 AND is_active = TRUE AND is_disabled = FALSE
-             AND id = ANY($2::int[])`,
+           WHERE farm_id = $1 AND id = ANY($2::int[])`,
           [id, selectedChunkIds],
         );
         if (chunks.rowCount !== selectedChunkIds.length) {
-          throw fail('One or more selected chunks are unavailable or disabled for this farm.');
+          throw fail('One or more selected chunks were not found for this farm.');
         }
 
         if (selectedItems.length === 0) {

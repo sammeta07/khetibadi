@@ -10,6 +10,19 @@ import { positiveId, requiredText } from '../../shared/validation.js';
 import { normalizeLower, normalizeText } from '../../../utils/sanitize.js';
 import { insertFarmFertilizers } from './fertilizers.resolvers.js';
 
+const directChunkActionCodes = [
+  'PLANTATION',
+  'FERTILIZER',
+  'HARVESTING',
+  'REPORTS',
+  'INSIGHTS',
+  'USAGE',
+];
+
+function withDirectChunkActions(actionCodes) {
+  return [...new Set([...actionCodes, ...directChunkActionCodes])];
+}
+
 async function selectedActionCodes(client, actionCodes, { allowEmpty = false } = {}) {
   const activeActions = await client.query(
     `SELECT code
@@ -67,34 +80,6 @@ async function loadEffectiveFarmActions(client, farmId) {
   return result.rows;
 }
 
-async function lockChunkStatus(client, chunkId) {
-  const result = await client.query(
-    `SELECT plot.farm_id, NOT EXISTS (
-       SELECT 1
-       FROM chunk_action_entries entry
-       WHERE entry.chunk_id = plot.id
-     ) AND NOT EXISTS (
-       SELECT 1
-       FROM chunk_plantations plantation
-       WHERE plantation.chunk_id = plot.id
-     ) AS "canDisable"
-     FROM plots plot
-     WHERE plot.id = $1
-     FOR UPDATE`,
-    [chunkId],
-  );
-  if (!result.rows[0]) {
-    throw fail('Chunk was not found.', 'NOT_FOUND');
-  }
-  return result.rows[0];
-}
-
-function rejectRecordedActionsWhenDisabling(canDisable, isDisabled) {
-  if (isDisabled && !canDisable) {
-    throw fail('Cannot disable chunk because actions have already been recorded on it.');
-  }
-}
-
 export const plotsResolvers = {
   Chunk: {
     actions: async (chunk) => {
@@ -138,7 +123,9 @@ export const plotsResolvers = {
 
       await withTransaction(async (client) => {
         if (normalizedChunks.length > 0) {
-          const codes = await selectedActionCodes(client, actionCodes, { allowEmpty: true });
+          const codes = withDirectChunkActions(
+            await selectedActionCodes(client, actionCodes, { allowEmpty: true }),
+          );
           const existingChunks = await client.query(
             `SELECT chunk_code
              FROM plots
@@ -151,8 +138,8 @@ export const plotsResolvers = {
           }
 
           const insertedChunks = await client.query(
-            `INSERT INTO plots (farm_id, chunk_code, created_by, is_disabled)
-             SELECT $1, input.chunk_code, $3, TRUE
+            `INSERT INTO plots (farm_id, chunk_code, created_by)
+             SELECT $1, input.chunk_code, $3
              FROM unnest($2::text[]) AS input(chunk_code)
              ON CONFLICT (farm_id, chunk_code) DO NOTHING
              RETURNING id, chunk_code`,
@@ -190,16 +177,14 @@ export const plotsResolvers = {
         ? null
         : requiredText(normalizeText(notes), 'Notes', 1000);
       return withTransaction(async (client) => {
-        const codes = await selectedActionCodes(client, actionCodes);
+        const codes = withDirectChunkActions(await selectedActionCodes(client, actionCodes));
         const result = await client.query(
-          `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by, is_disabled)
-           VALUES ($1, $2, $3, $4, $5, TRUE)
+          `INSERT INTO plots (farm_id, chunk_code, area_size, notes, created_by)
+           VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (farm_id, chunk_code)
-           DO UPDATE SET is_active = TRUE, area_size = EXCLUDED.area_size,
-                         notes = EXCLUDED.notes
+           DO UPDATE SET area_size = EXCLUDED.area_size, notes = EXCLUDED.notes
            RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
-                      notes, created_by, is_active, is_disabled AS "isDisabled",
-                      TRUE AS "canDisable"`,
+                      notes, created_by`,
           [id, code, areaSize ?? null, normalizedNotes, user.id],
         );
         const chunk = result.rows[0];
@@ -222,11 +207,11 @@ export const plotsResolvers = {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmSupervisorOrOwner(context, id);
       return withTransaction(async (client) => {
-        const selectedCodes = await selectedActionCodes(client, actionCodes, {
-          allowEmpty: true,
-        });
+        const selectedCodes = withDirectChunkActions(
+          await selectedActionCodes(client, actionCodes, { allowEmpty: true }),
+        );
         const farmChunks = await client.query(
-          `SELECT id, is_active, is_disabled
+          `SELECT id
            FROM plots
            WHERE farm_id = $1
            ORDER BY id
@@ -290,55 +275,10 @@ export const plotsResolvers = {
 
         await assignChunkActions(
           client,
-          farmChunks.rows
-            .filter((chunk) => chunk.is_active && !chunk.is_disabled)
-            .map((chunk) => chunk.id),
+          farmChunks.rows.map((chunk) => chunk.id),
           selectedCodes,
         );
         return loadEffectiveFarmActions(client, id);
-      });
-    },
-
-    toggleChunkStatus: async (_, { chunkId, isDisabled }, context) => {
-      const id = positiveId(chunkId, 'Chunk ID');
-      requireAuth(context);
-      return withTransaction(async (client) => {
-        const chunk = await lockChunkStatus(client, id);
-        requireFarmSupervisorOrOwner(context, chunk.farm_id);
-        rejectRecordedActionsWhenDisabling(chunk.canDisable, isDisabled);
-        const updated = await client.query(
-          `UPDATE plots
-           SET is_disabled = $2
-           WHERE id = $1
-           RETURNING id, farm_id, chunk_code, area_size::float8 AS area_size,
-                     notes, created_by, is_active, is_disabled AS "isDisabled"`,
-          [id, isDisabled],
-        );
-        if (!updated.rows[0]) {
-          throw fail('Chunk was not found.', 'NOT_FOUND');
-        }
-        return { ...updated.rows[0], canDisable: chunk.canDisable };
-      });
-    },
-
-    setChunkActive: async (_, { farmId, chunkId, isActive }, context) => {
-      const id = positiveId(farmId, 'Farm ID');
-      const chunk = positiveId(chunkId, 'Chunk ID');
-      requireFarmSupervisor(context, id);
-      return withTransaction(async (client) => {
-        const lockedChunk = await lockChunkStatus(client, chunk);
-        if (lockedChunk.farm_id !== id) {
-          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
-        }
-        rejectRecordedActionsWhenDisabling(lockedChunk.canDisable, !isActive);
-        const result = await client.query(
-          'UPDATE plots SET is_active = $3 WHERE farm_id = $1 AND id = $2',
-          [id, chunk, isActive],
-        );
-        if (result.rowCount === 0) {
-          throw fail('Chunk was not found for this farm.', 'NOT_FOUND');
-        }
-        return true;
       });
     },
   },

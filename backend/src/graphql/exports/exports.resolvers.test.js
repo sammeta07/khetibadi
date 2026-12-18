@@ -38,6 +38,80 @@ test('exports schema is included in the executable GraphQL schema', () => {
   assert.ok(schema.getMutationType().getFields().deleteDispatchBuyer);
 });
 
+test('exportDispatches scopes items and allocated totals to the selected chunk cycle', async () => {
+  const originalQuery = pool.query;
+  const fromDate = '2026-12-01';
+  const toDate = '2026-12-31';
+  const dispatch = {
+    id: 12,
+    farm_id: farmId,
+    buyer_id: null,
+    dispatch_date: '2026-12-20',
+    company_name: 'Fresh Exports',
+    location: 'Mumbai',
+    contact_person: 'Ravi Sharma',
+    contact_mobile: null,
+    total_boxes: 10,
+    total_weight_kg: 100,
+    total_amount: 300,
+    amount_received: 150,
+    payment_status: 'PARTIAL',
+    notes: null,
+    created_by: 8,
+    created_at: '2026-12-20T12:00:00Z',
+  };
+  const item = {
+    id: 4,
+    dispatch_id: dispatch.id,
+    harvest_batch_id: null,
+    chunk_id: chunkId,
+    crop_name: 'Jaam',
+    grade_name: 'Grade A',
+    quantity: 3,
+    unit: 'box',
+    rate_per_unit: 100,
+    boxes_sold: 3,
+    weight_kg: 30,
+    rate_per_kg: null,
+    line_amount: 100,
+    chunk_code: 'C1',
+  };
+  const calls = [];
+  pool.query = async (sql, values) => {
+    calls.push({ sql, values });
+    if (calls.length === 1) {
+      return { rows: [{ id: chunkId }] };
+    }
+    if (calls.length === 2) {
+      return { rows: [dispatch] };
+    }
+    return { rows: [item] };
+  };
+  try {
+    const result = await exportsResolvers.Query.exportDispatches(
+      null,
+      { farmId: String(farmId), chunkId: String(chunkId), fromDate, toDate },
+      ownerContext,
+    );
+    assert.match(calls[1].sql, /COALESCE\(batch\.harvest_date, dispatch\.dispatch_date\)/);
+    assert.deepEqual(calls[1].values, [farmId, chunkId, fromDate, toDate]);
+    assert.deepEqual(calls[2].values, [[dispatch.id], chunkId, fromDate, toDate]);
+    assert.deepEqual(result[0], {
+      ...dispatch,
+      company_name: 'Fresh Exports',
+      contact_person: 'Ravi Sharma',
+      items: [item],
+      total_boxes: 3,
+      total_weight_kg: 30,
+      total_amount: 100,
+      amount_received: 50,
+      payment_status: 'PARTIAL',
+    });
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('dispatchBuyers is farm-authorized and returns the saved directory in recency order', async () => {
   const originalQuery = pool.query;
   const rows = [{

@@ -344,9 +344,12 @@ export const godownResolvers = {
       }));
     },
 
-    godownItems: async (_, { farmId }, context) => {
+    godownItems: async (_, { farmId, excludeCategories = [] }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
+      const excluded = Array.isArray(excludeCategories)
+        ? [...new Set(excludeCategories.map((category) => String(category).trim().toUpperCase()))]
+        : [];
       const result = await pool.query(
         `SELECT item.id, item.farm_id AS "farmId", item.name, item.category, item.variety,
                 item.unit, item.is_returnable AS "isReturnable",
@@ -367,8 +370,9 @@ export const godownResolvers = {
                 item.is_active AS "isActive", item.created_at AS "createdAt"
          FROM godown_items item
          WHERE item.farm_id = $1
+           AND NOT (item.category = ANY($2::text[]))
          ORDER BY item.is_active DESC, item.name, item.variety`,
-        [id],
+        [id, excluded],
       );
       return result.rows;
     },
@@ -415,6 +419,42 @@ export const godownResolvers = {
         [id],
       );
       return result.rows;
+    },
+
+    godownStockValue: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const result = await pool.query(
+        `SELECT COALESCE(SUM(stock_value), 0)::float8 AS value
+         FROM (
+           SELECT GREATEST(
+                    COALESCE(SUM(movement.quantity) FILTER (
+                      WHERE movement.movement_type = 'IN'
+                    ), 0)
+                    - COALESCE(SUM(movement.quantity) FILTER (
+                      WHERE movement.movement_type = 'OUT'
+                    ), 0)
+                    + COALESCE(SUM(movement.quantity) FILTER (
+                      WHERE movement.movement_type = 'ADJUSTMENT'
+                    ), 0),
+                    0
+                  ) * COALESCE(
+                    SUM(movement.quantity * movement.unit_cost) FILTER (
+                      WHERE movement.movement_type = 'IN'
+                    ) / NULLIF(SUM(movement.quantity) FILTER (
+                      WHERE movement.movement_type = 'IN'
+                    ), 0),
+                    0
+                  ) AS stock_value
+           FROM godown_items item
+           LEFT JOIN godown_stock_movements movement
+             ON movement.item_id = item.id AND movement.farm_id = item.farm_id
+           WHERE item.farm_id = $1 AND item.is_active = TRUE
+           GROUP BY item.id
+         ) stock_items`,
+        [id],
+      );
+      return result.rows[0]?.value ?? 0;
     },
 
     godownChunkInputCosts: async (_, { farmId }, context) => {

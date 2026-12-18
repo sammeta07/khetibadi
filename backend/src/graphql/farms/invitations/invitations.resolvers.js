@@ -151,12 +151,11 @@ export const invitationResolvers = {
         const chunks = await pool.query(
           `SELECT id
            FROM plots
-           WHERE farm_id = $1 AND is_active = TRUE AND is_disabled = FALSE
-             AND id = ANY($2::int[])`,
+           WHERE farm_id = $1 AND id = ANY($2::int[])`,
           [id, assignedChunkIds],
         );
         if (chunks.rowCount !== assignedChunkIds.length) {
-          throw fail('One or more selected chunks are unavailable for this farm.');
+          throw fail('One or more selected chunks were not found for this farm.');
         }
       }
 

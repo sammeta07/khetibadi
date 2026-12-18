@@ -55,8 +55,6 @@ export class FarmSetupService {
           id: string;
           farm_id: string;
           chunk_code: string;
-          is_active: boolean;
-          isDisabled: boolean;
         }>;
         fertilizers: Fertilizer[];
         members: Array<{
@@ -71,7 +69,7 @@ export class FarmSetupService {
       `query FarmSetupGetFarmMasterData($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
           farm { id owner_id farm_name location total_area }
-          chunks { id farm_id chunk_code is_active isDisabled }
+          chunks { id farm_id chunk_code }
           fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
           members { user_id name email role is_active }
         }
@@ -85,8 +83,6 @@ export class FarmSetupService {
         id: chunk.id,
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
-        is_active: chunk.is_active,
-        isDisabled: chunk.isDisabled,
       })),
       fertilizers: master.fertilizers,
       workers: master.members
@@ -145,15 +141,6 @@ export class FarmSetupService {
         { farmId, userId: workerId },
       );
     }
-  }
-
-  async setPlotActive(farmId: string, plotId: string, isActive: boolean): Promise<void> {
-    await this.graphql.request<{ setChunkActive: boolean }>(
-      `mutation FarmSetupSetChunkActive($farmId: ID!, $chunkId: ID!, $isActive: Boolean!) {
-        setChunkActive(farmId: $farmId, chunkId: $chunkId, isActive: $isActive)
-      }`,
-      { farmId, chunkId: plotId, isActive },
-    );
   }
 
   async setFertilizerActive(farmId: string, fertilizerId: string, isActive: boolean): Promise<void> {

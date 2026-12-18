@@ -49,6 +49,12 @@ export interface WorkspaceMasterData {
   }>;
 }
 
+export interface WorkspaceInsightsContext {
+  farm: Farm;
+  chunks: Plot[];
+  members: WorkspaceMasterData['members'];
+}
+
 interface FarmMasterDataResponse {
   getFarmMasterData?: {
     farm: Farm;
@@ -56,6 +62,14 @@ interface FarmMasterDataResponse {
     fertilizers?: Fertilizer[] | null;
     effectiveActions?: ChunkAction[] | null;
     actionUsageCounts?: FarmActionUsageCount[] | null;
+    members?: WorkspaceMasterData['members'] | null;
+  } | null;
+}
+
+interface FarmInsightsContextResponse {
+  getFarmInsightsContext?: {
+    farm: Farm;
+    chunks?: Array<Omit<Plot, 'plot_code'> & { chunk_code: string }> | null;
     members?: WorkspaceMasterData['members'] | null;
   } | null;
 }
@@ -104,8 +118,9 @@ export interface ChunkActionEntry {
 export interface SaveChunkActionEntryInput {
   farmId: string;
   chunkId: string;
-  actionCode: Exclude<ChunkActionCode, 'PLANTATION'>;
+  actionCode: Exclude<ChunkActionCode, 'PLANTATION' | 'REPORTS' | 'INSIGHTS'>;
   entryDate: string;
+  items?: Array<{ itemId: string; quantity: number }>;
   itemId?: string | null;
   quantity?: number | null;
   waterQuantity?: number | null;
@@ -167,7 +182,7 @@ export class FarmWorkspaceService {
           effectiveActions { id code label sortOrder isActive }
           actionUsageCounts { code recordedEntryCount }
           chunks {
-            id farm_id chunk_code area_size is_active isDisabled canDisable
+            id farm_id chunk_code area_size
             actions { id code label sortOrder isActive }
           }
           fertilizers { id farm_id name default_unit totalQuantity usedQuantity remainingQuantity is_active }
@@ -180,6 +195,32 @@ export class FarmWorkspaceService {
       }
     });
     return this.mapMasterData(result.getFarmMasterData);
+  }
+
+  async getInsightsContext(farmId: string): Promise<WorkspaceInsightsContext> {
+    const result = await this.graphql.request<FarmInsightsContextResponse>(`
+      query FarmWorkspaceGetInsightsContext($farmId: ID!) {
+        getFarmInsightsContext(farmId: $farmId) {
+          farm { id owner_id farm_name location total_area }
+          chunks { id farm_id chunk_code area_size }
+          members { user_id name role is_active }
+        }
+      }
+    `, { farmId });
+    const context = result.getFarmInsightsContext;
+    if (!context) {
+      throw new Error('Farm insights context was not returned.');
+    }
+    return {
+      farm: context.farm,
+      chunks: (context.chunks ?? []).map((chunk) => ({
+        id: chunk.id,
+        farm_id: chunk.farm_id,
+        plot_code: chunk.chunk_code,
+        area_size: chunk.area_size,
+      })),
+      members: context.members ?? [],
+    };
   }
 
   async getPlantations(
@@ -216,10 +257,7 @@ export class FarmWorkspaceService {
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
         area_size: chunk.area_size,
-        is_active: chunk.is_active,
-        isDisabled: chunk.isDisabled,
-        canDisable: chunk.canDisable,
-        actions: effectiveActions.length ? effectiveActions : chunk.actions ?? [],
+        actions: chunk.actions ?? effectiveActions,
       })),
       fertilizers: masterData?.fertilizers ?? [],
       members: masterData.members ?? [],
@@ -257,17 +295,6 @@ export class FarmWorkspaceService {
       }
     `, { farmId, actionCodes });
     return response.syncFarmChunkActions;
-  }
-
-  async toggleChunkStatus(chunkId: string, isDisabled: boolean): Promise<Pick<Plot, 'id' | 'isDisabled'>> {
-    const response = await this.graphql.request<{ toggleChunkStatus: Pick<Plot, 'id' | 'isDisabled'> }>(`
-      mutation FarmWorkspaceToggleChunkStatus($chunkId: ID!, $isDisabled: Boolean!) {
-        toggleChunkStatus(chunkId: $chunkId, isDisabled: $isDisabled) {
-          id isDisabled
-        }
-      }
-    `, { chunkId, isDisabled });
-    return response.toggleChunkStatus;
   }
 
   async addPlantation(farmId: string, input: PlantationInput): Promise<ChunkPlantation> {

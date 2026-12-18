@@ -85,7 +85,10 @@ VALUES
   ('COVERING', 'Covering', 7),
   ('HARVESTING', 'Harvesting', 8),
   ('PACKING', 'Packing', 9),
-  ('CLEARING', 'Clearing', 10)
+  ('CLEARING', 'Clearing', 10),
+  ('REPORTS', 'Reports', 11),
+  ('INSIGHTS', 'Insights', 12),
+  ('USAGE', 'Usage', 13)
 ON CONFLICT (code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS chunk_actions (

@@ -26,6 +26,7 @@ export class AnalyticsChartService {
       type: model.type,
       data: model.data,
       options: this.chartOptions(model.options),
+      plugins: model.plugins,
     };
   }
 

@@ -22,7 +22,4 @@ export interface FarmCardStats {
 export interface FarmCardChunk {
   id: string;
   chunkCode: string;
-  is_active: boolean;
-  isDisabled: boolean;
-  canDisable: boolean;
 }
