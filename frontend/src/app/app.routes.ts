@@ -1,14 +1,19 @@
+import { inject } from '@angular/core';
 import { RedirectFunction, Routes } from '@angular/router';
+import { AuthStateService } from './core/auth/auth-state.service';
 import {
   guestGuard,
   signedInGuard,
   validFarmIdGuard,
 } from './core/guards/app.guards';
+import { defaultMyFarmsTab } from './shared/utils/my-farms-tab.util';
 
 const defaultFarmWorkspaceRedirect: RedirectFunction = (route) => {
   const farmId = route.paramMap.get('farmId');
   return farmId ? `/farms/${farmId}/chunks` : '/farms/my-farms';
 };
+const defaultMyFarmsRedirect: RedirectFunction = () =>
+  defaultMyFarmsTab(inject(AuthStateService).user());
 
 export const appRoutes: Routes = [
   {
@@ -30,7 +35,7 @@ export const appRoutes: Routes = [
       {
         path: 'my-farms',
         children: [
-          { path: '', pathMatch: 'full', redirectTo: 'owned' },
+          { path: '', pathMatch: 'full', redirectTo: defaultMyFarmsRedirect },
           {
             path: 'owned',
             data: { hubTab: 'owned' },

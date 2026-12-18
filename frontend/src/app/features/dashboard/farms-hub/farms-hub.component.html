@@ -10,7 +10,7 @@
           + Add Farm
         </button>
       </header>
-      @if (ownedFarms.length || supervisedFarms.length) {
+      @if (showFarmListTabs) {
         <nav class="farm-owner-tabs segmented-tabs" aria-label="Farm ownership">
           <button
             class="segmented-tab"
@@ -21,17 +21,15 @@
           >
             Owned
           </button>
-          @if (supervisedFarms.length) {
-            <button
-              class="segmented-tab"
-              type="button"
-              [class.active]="activeFarmListTab === 'supervised'"
-              [attr.aria-pressed]="activeFarmListTab === 'supervised'"
-              (click)="selectFarmListTab('supervised')"
-            >
-              Supervised
-            </button>
-          }
+          <button
+            class="segmented-tab"
+            type="button"
+            [class.active]="activeFarmListTab === 'supervised'"
+            [attr.aria-pressed]="activeFarmListTab === 'supervised'"
+            (click)="selectFarmListTab('supervised')"
+          >
+            Supervised
+          </button>
         </nav>
       }
     </div>

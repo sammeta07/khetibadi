@@ -132,7 +132,7 @@ describe('LoginComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('Email/mobile or password is incorrect.');
   });
 
-  it('does not show a notification after a successful sign-in', async () => {
+  it('opens the owned farms tab after sign-in when there is no return URL', async () => {
     const notifications = { success: vi.fn(), error: vi.fn() };
     const fixture = await createFixture({
       login: vi.fn().mockResolvedValue({
@@ -143,7 +143,7 @@ describe('LoginComponent', () => {
             name: 'Test User',
             mobile: '1234567890',
             email: 'person@example.com',
-            ownedFarms: [],
+            ownedFarms: [{ id: 'farm-1', farm_name: 'Owned Farm', location: null }],
             managedFarms: [],
             workerFarms: [],
           },
@@ -151,6 +151,7 @@ describe('LoginComponent', () => {
       }),
       registerAccount: vi.fn(),
     }, notifications);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     fixture.componentInstance['form'].setValue({
       emailOrMobile: 'person@example.com',
       password: 'password',
@@ -159,8 +160,45 @@ describe('LoginComponent', () => {
 
     await fixture.componentInstance['onLogin']();
 
+    expect(navigate).toHaveBeenCalledWith(
+      ['/farms', 'my-farms', 'owned'],
+      { queryParams: undefined },
+    );
     expect(notifications.success).not.toHaveBeenCalled();
     expect(notifications.error).not.toHaveBeenCalled();
+  });
+
+  it('opens the supervised tab after sign-in when the user has no owned farms', async () => {
+    const fixture = await createFixture({
+      login: vi.fn().mockResolvedValue({
+        login: {
+          token: validTestToken(),
+          user: {
+            id: '1',
+            name: 'Test Supervisor',
+            mobile: '1234567890',
+            email: 'person@example.com',
+            ownedFarms: [],
+            managedFarms: [{ id: 'farm-2', farm_name: 'Supervised Farm', location: null }],
+            workerFarms: [],
+          },
+        },
+      }),
+      registerAccount: vi.fn(),
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    fixture.componentInstance['form'].setValue({
+      emailOrMobile: 'person@example.com',
+      password: 'password',
+      rememberMe: false,
+    });
+
+    await fixture.componentInstance['onLogin']();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/farms', 'my-farms', 'supervised'],
+      { queryParams: undefined },
+    );
   });
 
   it('resets the create-account button after an API error', async () => {

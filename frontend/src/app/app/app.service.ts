@@ -4,6 +4,7 @@ import { AuthStateService } from '../core/auth/auth-state.service';
 import { BiometricAuthService, isJwtExpired } from '../core/auth/biometric-auth.service';
 import { NotificationService } from '../core/notifications/notification.service';
 import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
+import { defaultMyFarmsTab } from '../shared/utils/my-farms-tab.util';
 
 function safeReturnUrl(value: unknown): string | null {
   return typeof value === 'string' &&
@@ -138,7 +139,10 @@ export class AppService {
     const queryParams = { ...currentTree.queryParams };
     delete queryParams['returnUrl'];
     return this.router.serializeUrl(
-      this.router.createUrlTree(['/farms', 'my-farms', 'owned'], { queryParams }),
+      this.router.createUrlTree(
+        ['/farms', 'my-farms', defaultMyFarmsTab(this.authState.user())],
+        { queryParams },
+      ),
     );
   }
 }

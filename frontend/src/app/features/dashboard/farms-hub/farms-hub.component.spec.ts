@@ -12,8 +12,65 @@ import { FarmWorkspaceService } from '../../farm-workspace/shell/farm-workspace.
 import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service';
 
 describe('FarmsHubComponent', () => {
+  it('shows farm list tabs only when the user has both owner and supervisor farms', async () => {
+    const ownedFarm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
+    const supervisedFarm: Farm = { id: '2', farm_name: 'Supervised Farm', location: null };
+    let user: AppUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      mobile: null,
+      email: null,
+      ownedFarms: [ownedFarm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    };
+
+    TestBed.configureTestingModule({
+      imports: [FarmsHubComponent],
+      providers: [
+        { provide: AuthStateService, useValue: { user: () => user, accessToken: 'signed-token' } },
+        { provide: FarmsDataService, useValue: {} },
+        { provide: FarmWorkspaceService, useValue: {} },
+        { provide: ChunkActionsService, useValue: {} },
+        { provide: Router, useValue: { url: '/farms/my-farms/owned', navigate: vi.fn() } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: { queryParamMap: convertToParamMap({}) },
+          },
+        },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    TestBed.overrideComponent(FarmsHubComponent, { set: { template: '' } });
+    await TestBed.compileComponents();
+
+    const fixture = TestBed.createComponent(FarmsHubComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.showFarmListTabs).toBe(false);
+    user = { ...user, managedFarms: [supervisedFarm] };
+    expect(component.showFarmListTabs).toBe(true);
+    user = { ...user, ownedFarms: [] };
+    expect(component.showFarmListTabs).toBe(false);
+
+    fixture.destroy();
+  });
+
   it('manages farm chunk actions while respecting recorded history', async () => {
     const farm: Farm = { id: '1', farm_name: 'Owned Farm', location: null };
+    const user: AppUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      mobile: null,
+      email: null,
+      ownedFarms: [farm],
+      managedFarms: [],
+      workerFarms: [],
+      farmMemberships: [],
+    };
     const chunk = {
       id: '10',
       chunkCode: 'C1',

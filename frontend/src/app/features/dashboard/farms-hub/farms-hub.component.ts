@@ -90,6 +90,10 @@ export class FarmsHubComponent {
       .sort((left, right) => Number(left.id) - Number(right.id));
   }
 
+  public get showFarmListTabs(): boolean {
+    return this.ownedFarms.length > 0 && this.supervisedFarms.length > 0;
+  }
+
   public get activeFarmListTab(): 'owned' | 'supervised' {
     return this.farmListTab();
   }

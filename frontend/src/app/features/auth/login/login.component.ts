@@ -9,6 +9,7 @@ import { NotificationService } from '../../../core/notifications/notification.se
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
 import { AppUser } from '../../../shared/models/user.models';
+import { defaultMyFarmsTab } from '../../../shared/utils/my-farms-tab.util';
 import { EnvironmentBadgeComponent } from '../../../shared/components/environment-badge/environment-badge.component';
 import type { LoginResponse } from './login.models';
 import { LoginService } from './login.service';
@@ -297,7 +298,7 @@ export class LoginComponent implements OnInit {
     if (returnUrl) {
       await this.router.navigateByUrl(returnUrl, { replaceUrl: true });
     } else {
-      await this.router.navigate(['/farms', 'managed'], {
+      await this.router.navigate(['/farms', 'my-farms', defaultMyFarmsTab(user)], {
         queryParams: this.invitationToken
           ? {
               email: this.invitationEmail,
