@@ -1,10 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthStateService } from '../core/auth/auth-state.service';
-import { BiometricAuthService, isJwtExpired } from '../core/auth/biometric-auth.service';
-import { NotificationService } from '../core/notifications/notification.service';
-import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
-import { defaultMyFarmsTab } from '../shared/utils/my-farms-tab.util';
+import { AuthStateService } from './core/auth/auth-state.service';
+import { BiometricAuthService, isJwtExpired } from './core/auth/biometric-auth.service';
+import { NotificationService } from './core/notifications/notification.service';
+import { FarmsDataService } from './features/farms/data-access/farms-data.service';
+import { defaultMyFarmsTab } from './shared/utils/my-farms-tab.util';
 
 function safeReturnUrl(value: unknown): string | null {
   return typeof value === 'string' &&

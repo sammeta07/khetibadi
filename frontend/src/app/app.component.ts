@@ -3,12 +3,12 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthStateService } from '../core/auth/auth-state.service';
-import { BiometricAuthService } from '../core/auth/biometric-auth.service';
-import { NotificationService } from '../core/notifications/notification.service';
-import { ToastNotificationsComponent } from '../shared/notifications/toast-notifications/toast-notifications.component';
-import { EnvironmentBadgeComponent } from '../shared/components/environment-badge/environment-badge.component';
-import { AccountDetailsModalComponent } from '../features/account/account-details-modal/account-details-modal.component';
+import { AuthStateService } from './core/auth/auth-state.service';
+import { BiometricAuthService } from './core/auth/biometric-auth.service';
+import { NotificationService } from './core/notifications/notification.service';
+import { ToastNotificationsComponent } from './shared/notifications/toast-notifications/toast-notifications.component';
+import { EnvironmentBadgeComponent } from './shared/components/environment-badge/environment-badge.component';
+import { AccountDetailsModalComponent } from './features/account/account-details-modal/account-details-modal.component';
 import { AppService } from './app.service';
 
 @Component({

@@ -2,15 +2,15 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
-import { appRoutes } from '../app.routes';
-import { AuthStateService } from '../core/auth/auth-state.service';
-import { BiometricAuthService } from '../core/auth/biometric-auth.service';
-import { NotificationService } from '../core/notifications/notification.service';
-import { apiErrorInterceptor } from '../core/interceptors/api-error.interceptor';
-import { authHeaderInterceptor } from '../core/interceptors/auth-header.interceptor';
-import { graphqlEndpointInterceptor } from '../core/interceptors/graphql-endpoint.interceptor';
-import { FarmsDataService } from '../features/farms/data-access/farms-data.service';
-import { AppUser } from '../shared/models/user.models';
+import { appRoutes } from './app.routes';
+import { AuthStateService } from './core/auth/auth-state.service';
+import { BiometricAuthService } from './core/auth/biometric-auth.service';
+import { NotificationService } from './core/notifications/notification.service';
+import { apiErrorInterceptor } from './core/interceptors/api-error.interceptor';
+import { authHeaderInterceptor } from './core/interceptors/auth-header.interceptor';
+import { graphqlEndpointInterceptor } from './core/interceptors/graphql-endpoint.interceptor';
+import { FarmsDataService } from './features/farms/data-access/farms-data.service';
+import { AppUser } from './shared/models/user.models';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
