@@ -933,11 +933,14 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
   border: 1px solid #dce5dc;
-  border-radius: 7px;
+  border-radius: 50%;
   background: #f5f7f4;
   color: #34493b;
   font-size: 18px;
+  line-height: 1;
+  text-align: center;
   cursor: pointer;
 
   /* Invisible 40x40 touch target */

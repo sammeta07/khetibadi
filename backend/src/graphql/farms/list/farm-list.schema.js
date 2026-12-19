@@ -13,7 +13,6 @@ export const farmListTypeDefs = `
     chunksCount: Int!
     supervisorsCount: Int!
     workersCount: Int!
-    godownStockValue: Float!
   }
 
   type FarmMasterData {

@@ -6,14 +6,12 @@ export interface FarmDashboardCard extends Farm {
   chunksCount: number;
   supervisorsCount: number;
   workersCount: number;
-  godownStockValue: number;
 }
 
 export interface FarmCardStats {
   chunksCount: number;
   activeSupervisorCount: number;
   workersCount: number;
-  godownStockValue: number;
   chunks: FarmCardChunk[];
   effectiveActions?: ChunkAction[];
   actionUsageCounts: FarmActionUsageCount[];

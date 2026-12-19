@@ -43,6 +43,8 @@ test('initializeDatabase creates the base schema before compatibility and index 
   }
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions_master/);
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_actions/);
+  assert.match(statements[1], /UPDATE chunk_actions_master\s+SET label = 'Others'\s+WHERE code = 'USAGE'/);
+  assert.match(statements[1], /category TEXT NOT NULL CHECK \(\s*category IN \([\s\S]*?'USAGE'/);
   assert.match(statements[1], /CREATE TABLE IF NOT EXISTS chunk_action_entries/);
   assert.match(statements[1], /chunk_action_entries_harvest_details_check/);
   assert.match(statements[1], /harvest_batches_quantity_positive_check/);

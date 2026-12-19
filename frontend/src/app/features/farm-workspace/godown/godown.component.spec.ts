@@ -7,12 +7,23 @@ import { GodownService } from './godown.service';
 
 describe('GodownComponent', () => {
   it('loads each menu on demand and caches it for the selected farm', async () => {
+    const purchaseItem = {
+      id: 'plantation-item-1',
+      farmId: '42',
+      name: 'Amrud / Guava Sapling',
+      category: 'PLANTATION' as const,
+      variety: null,
+      unit: 'plant',
+      isReturnable: false,
+      issuedQuantity: 0,
+      isActive: true,
+    };
     const godownService = {
       getStockInOverview: vi.fn().mockResolvedValue([]),
       getPurchases: vi.fn().mockResolvedValue([]),
       getSuppliers: vi.fn().mockResolvedValue([]),
       getPurchaseFormData: vi.fn().mockResolvedValue({
-        godownItems: [],
+        godownItems: [purchaseItem],
         godownSuppliers: [],
       }),
     };
@@ -36,6 +47,12 @@ describe('GodownComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
+    const menuItems = Array.from(
+      fixture.nativeElement.querySelectorAll('.godown-tabs .segmented-tab'),
+      (item: Element) => item.textContent?.trim() ?? '',
+    );
+    expect(menuItems).toEqual(['Buyer', 'Supplier', 'Godown', 'Bills']);
+
     expect(godownService.getStockInOverview).toHaveBeenCalledTimes(1);
     expect(godownService.getPurchases).not.toHaveBeenCalled();
     expect(godownService.getSuppliers).not.toHaveBeenCalled();
@@ -52,6 +69,27 @@ describe('GodownComponent', () => {
     expect(godownService.getPurchases).toHaveBeenCalledTimes(1);
     expect(godownService.getSuppliers).toHaveBeenCalledTimes(1);
     expect(dispatchService.getDispatchBuyers).toHaveBeenCalledTimes(1);
+
+    await component.buyMoreForItem(purchaseItem.id, purchaseItem.category);
+    fixture.detectChanges();
+
+    expect(component.purchaseLines).toHaveLength(1);
+    expect(component.purchaseLines[0].itemId).toBe(purchaseItem.id);
+    component.purchaseLines[0].quantity = 2;
+    component.purchaseLines[0].unitPrice = 15;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.add-row-dashed-btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.remove-line')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.purchase-item-fixed')?.textContent,
+    ).toContain('Amrud / Guava Sapling · plant');
+    expect(fixture.nativeElement.querySelector('.purchase-items-section')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.purchase-line-card')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.line-subtotal')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.grand-total-row')).toBeNull();
+    expect(component.purchaseTotal).toBe(30);
+    expect(fixture.nativeElement.querySelector('.purchase-items-section')?.textContent).toContain('Total Amount');
+    expect(fixture.nativeElement.querySelector('.purchase-total .total-amount')).not.toBeNull();
 
     fixture.destroy();
   });

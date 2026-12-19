@@ -88,7 +88,7 @@ VALUES
   ('CLEARING', 'Clearing', 10),
   ('REPORTS', 'Reports', 11),
   ('INSIGHTS', 'Insights', 12),
-  ('USAGE', 'Usage', 13)
+  ('USAGE', 'Others', 13)
 ON CONFLICT (code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS chunk_actions (

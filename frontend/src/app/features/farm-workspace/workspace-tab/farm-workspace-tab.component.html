@@ -60,7 +60,7 @@
 
         @if (chunks().length) {
           <div class="chunk-grid">
-            @for (chunk of chunks(); track chunk.id) {
+            @for (chunk of chunksWithEntryActionOrder(); track chunk.id) {
               @let chunkPlantations = plantationsFor(chunk.id);
               <fieldset class="entry-chunk-field">
                 <legend class="entry-chunk-legend">
@@ -102,21 +102,26 @@
                         class="chunk-action-row"
                         [class.has-records]="actionEntries.length > 0"
                         role="group"
-                        [attr.aria-label]="'Usage actions for ' + chunk.plot_code"
+                        [attr.aria-label]="'Others actions for ' + chunk.plot_code"
                       >
                         <button
                           class="workspace-button secondary-button chunk-action-main"
                           type="button"
                           [disabled]="busy()"
                           (click)="openUsageDialog(chunk)"
-                        >Usage</button>
+                        >
+                          <svg class="chunk-action-feature-icon others" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m12 3 8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"></path>
+                          </svg>
+                          <span>Others</span>
+                        </button>
                         @if (actionEntries.length) {
                           <div class="chunk-action-icons">
                             <button
                               class="chunk-action-view-icon"
                               type="button"
-                              [attr.aria-label]="'View Usage records for ' + chunk.plot_code"
-                              title="View Usage records"
+                              [attr.aria-label]="'View Others entries for ' + chunk.plot_code"
+                              title="View Others entries"
                               (click)="openChunkActionDetails(chunk, action)"
                             >
                               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -139,7 +144,12 @@
                           type="button"
                           [disabled]="busy()"
                           (click)="openPlantationForm(chunk.id)"
-                        >Plantation</button>
+                        >
+                          <svg class="chunk-action-feature-icon plantation" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 21V10M12 13c-5 0-7-3-7-8 5 0 7 3 7 8ZM12 16c0-5 3-8 8-8 0 5-3 8-8 8Z"></path>
+                          </svg>
+                          <span>Plantation</span>
+                        </button>
                         @if (chunkPlantations.length) {
                           <div class="chunk-action-icons">
                             <button
@@ -148,6 +158,78 @@
                               [attr.aria-label]="'View plantations in ' + chunk.plot_code"
                               title="View plantation details"
                               (click)="openPlantationDetails(chunk)"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                              </svg>
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    } @else if (action.code === 'FERTILIZER') {
+                      @let actionEntries = chunkActionEntriesFor(chunk.id, action.code);
+                      <div
+                        class="chunk-action-row"
+                        [class.has-records]="actionEntries.length > 0"
+                        role="group"
+                        [attr.aria-label]="'Fertilizer actions for ' + chunk.plot_code"
+                      >
+                        <button
+                          class="workspace-button secondary-button chunk-action-main"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="handleChunkAction(chunk, action)"
+                        >
+                          <svg class="chunk-action-feature-icon fertilizer" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M8 3h8v4h-2v3l3 3v8H7v-8l3-3V7H8zM9 15h6M10 18h4"></path>
+                          </svg>
+                          <span>{{ action.label }}</span>
+                        </button>
+                        @if (actionEntries.length) {
+                          <div class="chunk-action-icons">
+                            <button
+                              class="chunk-action-view-icon"
+                              type="button"
+                              [attr.aria-label]="'View ' + action.label + ' records for ' + chunk.plot_code"
+                              [title]="'View ' + action.label + ' records'"
+                              (click)="openChunkActionDetails(chunk, action)"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                              </svg>
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    } @else if (action.code === 'HARVESTING') {
+                      @let actionEntries = chunkActionEntriesFor(chunk.id, action.code);
+                      <div
+                        class="chunk-action-row"
+                        [class.has-records]="actionEntries.length > 0"
+                        role="group"
+                        [attr.aria-label]="'Harvesting actions for ' + chunk.plot_code"
+                      >
+                        <button
+                          class="workspace-button secondary-button chunk-action-main"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="handleChunkAction(chunk, action)"
+                        >
+                          <svg class="chunk-action-feature-icon harvesting" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 21V4M12 8c-3 0-5-2-5-5 3 0 5 2 5 5ZM12 13c3 0 5-2 5-5-3 0-5 2-5 5ZM12 18c-3 0-5-2-5-5 3 0 5 2 5 5Z"></path>
+                          </svg>
+                          <span>{{ action.label }}</span>
+                        </button>
+                        @if (actionEntries.length) {
+                          <div class="chunk-action-icons">
+                            <button
+                              class="chunk-action-view-icon"
+                              type="button"
+                              [attr.aria-label]="'View ' + action.label + ' records for ' + chunk.plot_code"
+                              [title]="'View ' + action.label + ' records'"
+                              (click)="openChunkActionDetails(chunk, action)"
                             >
                               <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
@@ -257,7 +339,7 @@
               <div class="chunk-card-action-zone" aria-label="Chunk actions">
                 <div class="chunk-card-action-group">
                   <button class="chunk-card-action is-plantation" type="button" [disabled]="busy()" (click)="openPlantationForm(chunk.id)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 12C6 12 4 8 4 4c5 0 8 2 8 8ZM12 15c0-5 3-8 8-8 0 5-2 8-8 8Z"></path></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10M12 13c-5 0-7-3-7-8 5 0 7 3 7 8ZM12 16c0-5 3-8 8-8 0 5-3 8-8 8Z"></path></svg>
                     <span>Plantation</span>
                   </button>
                   @if (chunkPlantations.length) {
@@ -268,7 +350,7 @@
                 </div>
                 <div class="chunk-card-action-group">
                   <button class="chunk-card-action is-fertilizer" type="button" [disabled]="busy() || !fertilizerAction" (click)="openFertilizersSpray(chunk)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v4H8zM10 7v4l-3 3v7h10v-7l-3-3V7M9 16h6"></path></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v4h-2v3l3 3v8H7v-8l3-3V7H8zM9 15h6M10 18h4"></path></svg>
                     <span>Fertilizers/Spray</span>
                   </button>
                   @if (fertilizerAction && chunkFertilizerEntriesFor(chunk.id).length) {
@@ -279,7 +361,7 @@
                 </div>
                 <div class="chunk-card-action-group">
                   <button class="chunk-card-action is-harvest" type="button" [disabled]="busy() || !harvestAction" (click)="openHarvesting(chunk)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V11M12 15c-5 0-8-3-8-8 5 0 8 2 8 8ZM12 13c0-5 3-8 8-8 0 5-2 8-8 8Z"></path></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M12 8c-3 0-5-2-5-5 3 0 5 2 5 5ZM12 13c3 0 5-2 5-5-3 0-5 2-5 5ZM12 18c-3 0-5-2-5-5 3 0 5 2 5 5Z"></path></svg>
                     <span>Harvesting</span>
                   </button>
                   @if (harvestAction && chunkActionEntriesFor(chunk.id, 'HARVESTING').length) {
@@ -290,11 +372,11 @@
                 </div>
                 <div class="chunk-card-action-group">
                   <button class="chunk-card-action is-usage" type="button" [disabled]="busy()" (click)="openUsageDialog(chunk)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M6 7l1 14h10l1-14M9 7V4h6v3M10 11v6M14 11v6"></path></svg>
-                    <span>Usage</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"></path></svg>
+                    <span>Others</span>
                   </button>
                   @if (usageAction && chunkActionEntriesFor(chunk.id, 'USAGE').length) {
-                    <button class="chunk-card-view-action" type="button" title="View usage records" [attr.aria-label]="'View usage records in ' + chunk.plot_code" (click)="openChunkActionDetails(chunk, usageAction)">
+                    <button class="chunk-card-view-action" type="button" title="View Others entries" [attr.aria-label]="'View Others entries in ' + chunk.plot_code" (click)="openChunkActionDetails(chunk, usageAction)">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
                     </button>
                   }
@@ -401,16 +483,16 @@
       class="plantation-dialog chunk-usage-dialog"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'Usage for ' + chunk.plot_code"
+      [attr.aria-label]="'Others for ' + chunk.plot_code"
       (click)="$event.stopPropagation()"
       (keydown.escape)="closeUsageDialog()"
     >
       <header class="chunk-usage-header">
         <div>
-          <span class="chunk-usage-eyebrow">CHUNK USAGE</span>
+          <span class="chunk-usage-eyebrow">CHUNK OTHERS</span>
           <h2>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</h2>
         </div>
-        <button class="workspace-button secondary-button plantation-close" type="button" aria-label="Close Usage" (click)="closeUsageDialog()">×</button>
+        <button class="workspace-button secondary-button plantation-close" type="button" aria-label="Close Others" (click)="closeUsageDialog()">×</button>
       </header>
       <label class="chunk-usage-search">
         <span>Search Godown items</span>
@@ -469,7 +551,7 @@
       <footer class="chunk-usage-footer">
         <span>{{ usageSelectedCount() }} {{ usageSelectedCount() === 1 ? 'item' : 'items' }} selected</span>
         <button class="workspace-button primary-button" type="button" [disabled]="!usageCanSave() || usageSaving()" (click)="saveUsageDialog()">
-          {{ usageSaving() ? 'Saving…' : 'Save Usage' }}
+          {{ usageSaving() ? 'Saving…' : 'Save Others' }}
         </button>
       </footer>
     </section>
@@ -499,19 +581,19 @@
         <div class="plantation-fields">
           @if (!editingPlantation()) {
             <section class="plantation-group-card">
-              <div class="plantation-material-status" aria-live="polite">
-                @if (plantationMaterialsLoading()) {
-                  <p class="plantation-material-note">Loading available planting stock…</p>
-                } @else if (plantationMaterialsError()) {
-                  <p class="plantation-material-note" role="alert">{{ plantationMaterialsError() }}</p>
-                } @else if (!plantationMaterials().length) {
-                  <p class="plantation-material-note">No planting stock available. Add seeds or saplings as a Plantation item and record their stock in Godown before planting.</p>
-                } @else {
-                  <span aria-hidden="true"></span>
-                }
-              </div>
+              @if (plantationMaterialsLoading() || plantationMaterialsError() || !plantationMaterials().length) {
+                <div class="plantation-material-status" aria-live="polite">
+                  @if (plantationMaterialsLoading()) {
+                    <p class="plantation-material-note">Loading available planting stock…</p>
+                  } @else if (plantationMaterialsError()) {
+                    <p class="plantation-material-note" role="alert">{{ plantationMaterialsError() }}</p>
+                  } @else {
+                    <p class="plantation-material-note">No planting stock available. Add seeds or saplings as a Plantation item and record their stock in Godown before planting.</p>
+                  }
+                </div>
+              }
               <div class="plantation-dropdown-field">
-                <span class="plantation-dropdown-label">Plant / Seed from Godown *</span>
+                <span class="plantation-dropdown-label">Plantation Stock *</span>
                 <div
                   class="workspace-farm-switcher workspace-mobile-select"
                   [class.is-open]="activeWorkspaceDropdown() === 'plantingMaterial'"
@@ -524,7 +606,7 @@
                     [attr.aria-expanded]="activeWorkspaceDropdown() === 'plantingMaterial'"
                     [attr.aria-invalid]="plantationForm.controls.materialItemId.invalid ? 'true' : null"
                     aria-haspopup="true"
-                    aria-label="Select planting material from Godown"
+                    aria-label="Select plantation stock"
                     [disabled]="plantationMaterialsLoading() || !plantationMaterials().length"
                     (click)="toggleWorkspaceDropdown('plantingMaterial', $event)"
                   >

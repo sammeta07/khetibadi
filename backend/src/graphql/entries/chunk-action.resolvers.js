@@ -122,7 +122,7 @@ function validateInput(input) {
       throw fail('Select one or more Godown items and enter a quantity for each.');
     }
   } else if (items !== null) {
-    throw fail('Multiple Godown items can only be recorded with the Usage action.');
+    throw fail('Multiple Godown items can only be recorded with the Others action.');
   }
 
   const waterQuantity = optionalQuantity(input.waterQuantity, 'Water quantity');
@@ -509,7 +509,7 @@ export const chunkActionResolvers = {
       const user = requireFarmSupervisorOrOwner(context, input.farmId);
       const values = validateInput(input);
       if (values.actionCode === 'USAGE') {
-        throw fail('Usage entries cannot be edited after they are saved.');
+        throw fail('Others entries cannot be edited after they are saved.');
       }
       const id = positiveId(entryId, 'Entry ID');
       requireFarmChunkAccess(context, values.farmId, [values.chunkId]);

@@ -80,7 +80,6 @@ describe('FarmsHubComponent', () => {
         chunksCount: 1,
         activeSupervisorCount: 0,
         workersCount: 0,
-        godownStockValue: 0,
         chunks: [chunk],
         effectiveActions: [],
         actionUsageCounts: [],
@@ -141,7 +140,6 @@ describe('FarmsHubComponent', () => {
         chunksCount: 1,
         activeSupervisorCount: 0,
         workersCount: 0,
-        godownStockValue: 0,
         chunks: [chunk],
         effectiveActions: [plantationAction, irrigationAction],
         actionUsageCounts: [{ code: 'PLANTATION', recordedEntryCount: 2 }],
@@ -177,7 +175,6 @@ describe('FarmsHubComponent', () => {
       chunksCount: 1,
       activeSupervisorCount: 1,
       workersCount: 0,
-      godownStockValue: 0,
       chunks: [existingChunk],
       effectiveActions: [plantationAction],
       actionUsageCounts: [],
@@ -201,7 +198,6 @@ describe('FarmsHubComponent', () => {
       chunksCount: 2,
       supervisorsCount: 1,
       workersCount: 0,
-      godownStockValue: 0,
     }]);
     const dashboardService = {
       getOwnedFarms,
@@ -444,7 +440,6 @@ describe('FarmsHubComponent', () => {
       chunksCount: 0,
       supervisorsCount: 0,
       workersCount: 0,
-      godownStockValue: 0,
     };
     const supervisedSummary = {
       ...ownedSummary,
@@ -540,7 +535,6 @@ describe('FarmsHubComponent', () => {
       chunksCount: number;
       supervisorsCount: number;
       workersCount: number;
-      godownStockValue: number;
     };
     let resolveOwnedFarms!: (value: FarmSummary[]) => void;
     const ownedFarmsResponse = new Promise<FarmSummary[]>((resolve) => {

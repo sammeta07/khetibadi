@@ -1016,6 +1016,13 @@
   }
 }
 
+.modal-close-button {
+  border-radius: 50%;
+  padding: 0;
+  line-height: 1;
+  text-align: center;
+}
+
 .worker-active-toggle {
   display: grid;
   width: 36px;

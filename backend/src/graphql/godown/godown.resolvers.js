@@ -9,6 +9,7 @@ const legacyCategories = new Set([
   'FIELD_SUPPLY',
   'PACKAGING',
 ]);
+const nonInventoryCategories = new Set(['REPORTS', 'INSIGHTS']);
 const units = new Set([
   'truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter', 'plant', 'packet',
   'bag', 'tray', 'bottle', 'litre', 'ml', 'gram', 'pair', 'crate', 'box', 'Other',
@@ -47,6 +48,9 @@ const uuidId = (value, label) => {
 
 async function validateItem(client, input, { allowInactiveAction = false } = {}) {
   const name = requiredText(input.name, 'Item name', 120);
+  if (nonInventoryCategories.has(input.category)) {
+    throw fail('Choose a valid Godown item category.');
+  }
   const variety = input.variety == null || input.variety.trim() === ''
     ? null
     : requiredText(input.variety, 'Variety', 100);
@@ -132,12 +136,14 @@ async function loadStockInOverview(farmId) {
        JOIN plots plot ON plot.id = assigned.chunk_id
        JOIN chunk_actions_master action ON action.id = assigned.action_id
        WHERE plot.farm_id = $1 AND action.is_active = TRUE
+         AND action.code NOT IN ('REPORTS', 'INSIGHTS')
 
        UNION
 
        SELECT item.category
        FROM godown_items item
        WHERE item.farm_id = $1
+         AND item.category NOT IN ('REPORTS', 'INSIGHTS')
      )
      SELECT category.category, COALESCE(action.label,
               INITCAP(REPLACE(category.category, '_', ' '))) AS label
@@ -163,10 +169,12 @@ async function loadStockInOverview(farmId) {
          JOIN plots plot ON plot.id = assigned.chunk_id
          JOIN chunk_actions_master action ON action.id = assigned.action_id
          WHERE plot.farm_id = $1 AND action.is_active = TRUE
+           AND action.code NOT IN ('REPORTS', 'INSIGHTS')
          UNION
          SELECT godown_item.category
          FROM godown_items godown_item
          WHERE godown_item.farm_id = $1
+           AND godown_item.category NOT IN ('REPORTS', 'INSIGHTS')
        ) visible ON visible.category = catalog.category
        LEFT JOIN LATERAL (
          SELECT selected.id, selected.is_active,
@@ -320,12 +328,14 @@ export const godownResolvers = {
            JOIN plots plot ON plot.id = assigned.chunk_id
            JOIN chunk_actions_master action ON action.id = assigned.action_id
            WHERE plot.farm_id = $1 AND action.is_active = TRUE
+             AND action.code NOT IN ('REPORTS', 'INSIGHTS')
 
            UNION ALL
 
            SELECT item.category AS value, NULL::text AS label
            FROM godown_items item
            WHERE item.farm_id = $1
+             AND item.category NOT IN ('REPORTS', 'INSIGHTS')
 
            UNION ALL
 
@@ -737,6 +747,9 @@ export const godownResolvers = {
         throw fail('Choose Consumable or Returnable item type.');
       }
       const category = requiredText(input.category, 'Category', 40).toUpperCase();
+      if (nonInventoryCategories.has(category)) {
+        throw fail('Choose an active farm category.');
+      }
       const action = await pool.query(
         `SELECT 1 FROM chunk_actions_master action
          WHERE action.code = $2 AND action.is_active = TRUE

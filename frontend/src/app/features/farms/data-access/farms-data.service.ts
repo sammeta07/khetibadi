@@ -26,7 +26,6 @@ export interface FarmCardStatsData {
   chunksCount: number;
   activeSupervisorCount: number;
   workersCount: number;
-  godownStockValue: number;
   chunks: Array<{
     id: string;
     chunkCode: string;
@@ -44,7 +43,6 @@ export interface FarmDashboardSummary {
   chunksCount: number;
   supervisorsCount: number;
   workersCount: number;
-  godownStockValue: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -59,7 +57,7 @@ export class FarmsDataService {
       query GetOwnedFarms {
         getOwnedFarms {
           id name location role acres
-          chunksCount supervisorsCount workersCount godownStockValue
+          chunksCount supervisorsCount workersCount
         }
       }
     `, {}, (fresh) => onRefresh?.(fresh.getOwnedFarms ?? []));
@@ -73,7 +71,7 @@ export class FarmsDataService {
       query GetSupervisedFarms {
         getSupervisedFarms {
           id name location role acres
-          chunksCount supervisorsCount workersCount godownStockValue
+          chunksCount supervisorsCount workersCount
         }
       }
     `, {}, (fresh) => onRefresh?.(fresh.getSupervisedFarms ?? []));
@@ -154,7 +152,6 @@ export class FarmsDataService {
     const result = await this.graphql.request<{
       getFarmMasterData: FarmCardStatsMasterData;
       farmWorkers: Array<{ id: string }>;
-      godownStockSummary: Array<{ stockValue: number }>;
     }>(`
       query DashboardGetFarmCardStats($farmId: ID!) {
         getFarmMasterData(farmId: $farmId) {
@@ -164,24 +161,20 @@ export class FarmsDataService {
           members { role is_active }
         }
         farmWorkers(farmId: $farmId) { id }
-        godownStockSummary(farmId: $farmId) { stockValue }
       }
     `, { farmId }, (fresh) => onRefresh?.(this.toFarmCardStats(
       fresh.getFarmMasterData,
       fresh.farmWorkers ?? [],
-      fresh.godownStockSummary ?? [],
     )));
     return this.toFarmCardStats(
       result.getFarmMasterData,
       result.farmWorkers ?? [],
-      result.godownStockSummary ?? [],
     );
   }
 
   private toFarmCardStats(
     masterData: FarmCardStatsMasterData,
     workers: Array<{ id: string }>,
-    stock: Array<{ stockValue: number }>,
   ): FarmCardStatsData {
     const chunks = masterData?.chunks ?? [];
     const members = masterData?.members ?? [];
@@ -191,7 +184,6 @@ export class FarmsDataService {
         (member) => member.role === 'SUPERVISOR' && member.is_active,
       ).length,
       workersCount: workers.length,
-      godownStockValue: stock.reduce((total, item) => total + (Number(item.stockValue) || 0), 0),
       chunks: chunks.map((chunk) => ({
         id: chunk.id,
         chunkCode: chunk.chunk_code,

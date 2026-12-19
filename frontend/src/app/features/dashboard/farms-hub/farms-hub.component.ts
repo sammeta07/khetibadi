@@ -242,7 +242,6 @@ export class FarmsHubComponent {
       chunksCount: summary.chunksCount,
       supervisorsCount: summary.supervisorsCount,
       workersCount: summary.workersCount,
-      godownStockValue: summary.godownStockValue,
     };
   }
 

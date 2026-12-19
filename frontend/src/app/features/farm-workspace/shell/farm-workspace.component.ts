@@ -711,7 +711,7 @@ export class FarmWorkspaceComponent implements OnInit {
         ...entries.filter((entry) => entry.id !== savedEntry.id),
       ]);
       this.closeUsageDialog();
-      this.notifications.success(`Usage recorded for ${chunk.plot_code}.`);
+      this.notifications.success(`Others recorded for ${chunk.plot_code}.`);
 
       try {
         const [entries, costs] = await Promise.all([
@@ -725,14 +725,14 @@ export class FarmWorkspaceComponent implements OnInit {
         }
       } catch (error) {
         this.notifications.error(
-          `Usage was saved, but workspace data could not be refreshed: ${
+          `Others entries were saved, but workspace data could not be refreshed: ${
             error instanceof Error ? error.message : 'Unknown refresh error.'
           }`,
         );
       }
     } catch (error) {
       this.usageSaveError.set(
-        error instanceof Error ? error.message : 'Usage could not be saved.',
+        error instanceof Error ? error.message : 'Others could not be saved.',
       );
     } finally {
       this.usageSaving.set(false);

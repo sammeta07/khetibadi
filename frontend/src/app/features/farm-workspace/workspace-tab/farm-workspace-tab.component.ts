@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, HostListener, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, HostListener, inject, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -68,6 +68,17 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly insightsContext = this.workspace.insightsContext;
   readonly role = this.workspace.role;
   readonly chunks = this.workspace.chunks;
+  readonly chunksWithEntryActionOrder = computed(() =>
+    this.chunks().map((chunk) => {
+      const actions = [...(chunk.actions ?? [])];
+      const reportsIndex = actions.findIndex((action) => action.code === 'REPORTS');
+      const usageIndex = actions.findIndex((action) => action.code === 'USAGE');
+      if (reportsIndex !== -1 && usageIndex !== -1) {
+        [actions[reportsIndex], actions[usageIndex]] = [actions[usageIndex], actions[reportsIndex]];
+      }
+      return { ...chunk, actions };
+    }),
+  );
   readonly fertilizers = this.workspace.fertilizers;
   readonly members = this.workspace.members;
   readonly plantations = this.workspace.plantations;

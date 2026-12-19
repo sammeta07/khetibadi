@@ -57,6 +57,78 @@ test('farm dashboard stock value returns an aggregate without listing stock move
   }
 });
 
+test('Godown category queries exclude Reports and Insights', async () => {
+  const farmId = 24;
+  const calls = [];
+  const originalQuery = pool.query;
+  pool.query = async (sql, values) => {
+    calls.push({ sql, values });
+    if (sql.includes('WITH visible_categories')) {
+      return {
+        rows: [{ category: 'PLANTATION', label: 'Plantation' }],
+        rowCount: 1,
+      };
+    }
+    return { rows: [], rowCount: 0 };
+  };
+  const context = {
+    user: { id: 9 },
+    farmRoles: new Map([[farmId, new Set(['OWNER'])]]),
+  };
+  try {
+    await godownResolvers.Query.stockInOverview(null, { farmId: String(farmId) }, context);
+    await godownResolvers.Query.godownCategories(null, { farmId: String(farmId) }, context);
+
+    assert.equal(calls.length, 4);
+    assert.ok(
+      [calls[0], calls[1], calls[3]].every(({ sql }) =>
+        sql.includes("NOT IN ('REPORTS', 'INSIGHTS')"),
+      ),
+    );
+    assert.deepEqual(calls.map(({ values }) => values), [[farmId], [farmId], [farmId], [farmId]]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('Godown item mutations reject Reports and Insights categories', async () => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (...args) => {
+    calls.push(args);
+    return { rows: [], rowCount: 0 };
+  };
+  try {
+    for (const category of ['REPORTS', 'INSIGHTS']) {
+      await assert.rejects(
+        godownResolvers.Mutation.createGodownItem(
+          null,
+          {
+            farmId: '24',
+            input: { name: 'Test item', category, unit: 'kg' },
+          },
+          { user: { id: 9 }, ownedFarmIds: new Set([24]) },
+        ),
+        /Choose a valid Godown item category/,
+      );
+      await assert.rejects(
+        godownResolvers.Mutation.addCustomStockItem(
+          null,
+          {
+            farmId: '24',
+            input: { name: 'Test item', category, unit: 'kg' },
+          },
+          { user: { id: 9 }, ownedFarmIds: new Set([24]) },
+        ),
+        /Choose an active farm category/,
+      );
+    }
+    assert.equal(calls.length, 0);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
 test('deleteGodownItem deletes catalog items without stock or history', async () => {
   const calls = [];
   const originalConnect = pool.connect;

@@ -193,7 +193,7 @@ const startupSql = `
       category IN (
         'SETUP', 'PLANTATION', 'IRRIGATION', 'FERTILIZER', 'SPRAY',
         'PRUNING', 'COVERING', 'HARVESTING', 'PACKING', 'CLEARING', 'OTHER',
-        'FERTILIZER_PESTICIDE', 'FIELD_SUPPLY', 'PACKAGING'
+        'FERTILIZER_PESTICIDE', 'FIELD_SUPPLY', 'PACKAGING', 'USAGE'
       )
     ),
     unit TEXT NOT NULL CHECK (unit IN (

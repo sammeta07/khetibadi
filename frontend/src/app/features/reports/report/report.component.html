@@ -54,7 +54,7 @@
     @if (loading()) {
       <app-skeleton-loader variant="report" />
     } @else {
-      <!-- Activity Log Cards (Plantation, Daily Usage, Export Logs) -->
+      <!-- Activity Log Cards (Plantation, Other Inputs, Export Logs) -->
       <div class="report-action-grid">
         <article class="report-action-card">
           <div class="report-action-card-heading">
@@ -91,7 +91,7 @@
 
         <article class="report-action-card">
           <div class="report-action-card-heading">
-            <h2>Input Usage Logs</h2>
+            <h2>Other Input Logs</h2>
             <span class="report-count-badge">{{ groupedRows().length }} entries</span>
           </div>
           <div class="report-card-actions">
@@ -255,8 +255,8 @@
             </div>
           } @else {
             <app-empty-state
-              title="No input usage logs found"
-              subtitle="No usage records match the selected date range and chunk."
+              title="No other input logs found"
+              subtitle="No records match the selected date range and chunk."
             />
           }
         } @else {

@@ -41,7 +41,7 @@ export interface GodownPurchaseCategoryGroup {
   hasPendingPurchase: boolean;
 }
 
-export type PurchaseDropdownField = 'item' | 'supplier';
+export type PurchaseDropdownField = 'supplier';
 
 export interface PurchaseDropdownState {
   lineIndex: number;

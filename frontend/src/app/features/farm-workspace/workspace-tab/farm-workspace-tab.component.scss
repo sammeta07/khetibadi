@@ -11,13 +11,30 @@
 .chunks-panel .entry-chunk-field {
   margin: 0;
   padding: 4px 8px 6px;
-  background: #ffffff;
+  border-color: #dce8dc;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #ffffff, #fbfdfb);
+  box-shadow: 0 2px 7px rgba(23, 58, 42, 0.06);
 }
 
 .entry-chunk-legend {
   display: inline-flex;
   align-items: center;
   line-height: 1;
+}
+
+.chunk-action-row .chunk-action-main {
+  border-color: #e1ebe2;
+  border-radius: 8px;
+  background: linear-gradient(140deg, #ffffff, #f4f8f4);
+  box-shadow: 0 1px 3px rgba(23, 58, 42, 0.06);
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+
+  &:hover:not(:disabled) {
+    border-color: #b8d2bb;
+    background: #f0f7f0;
+    box-shadow: 0 2px 5px rgba(23, 58, 42, 0.1);
+  }
 }
 
 .chunk-action-feature-icon {
@@ -30,6 +47,22 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.chunk-action-feature-icon.plantation {
+  color: #2e7d32;
+}
+
+.chunk-action-feature-icon.fertilizer {
+  color: #ef6c00;
+}
+
+.chunk-action-feature-icon.harvesting {
+  color: #40528c;
+}
+
+.chunk-action-feature-icon.others {
+  color: #54705d;
 }
 
 .chunk-data-backdrop {
@@ -75,15 +108,41 @@
   width: 32px;
   min-width: 32px;
   height: 32px;
+  display: grid;
+  place-items: center;
   padding: 0;
   border-radius: 50%;
+  font-size: 18px;
   line-height: 1;
+  text-align: center;
 
   /* Invisible 40x40 touch target */
   &::after {
     content: '';
     position: absolute;
     inset: -4px;
+  }
+}
+
+.plantation-close,
+.chunk-action-close {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
   }
 }
 
@@ -298,13 +357,13 @@
 .chunk-card-action.is-harvest {
   border-color: #d9def3;
   background: #e8eaf6;
-  color: #283593;
+  color: #40528c;
 }
 
 .chunk-card-action.is-usage {
   border-color: #cbd5e1;
   background: #ffffff;
-  color: #334155;
+  color: #54705d;
 }
 
 .chunk-card-view-action {

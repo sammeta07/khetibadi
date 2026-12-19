@@ -60,7 +60,6 @@
             {{ role() }}
           </span>
         </div>
-        <p>{{ activeFarm.location ? (activeFarm.location | smartTitleCase) : 'Location not set' }}</p>
       </div>
     </header>
 
@@ -99,19 +98,6 @@
   <nav class="bottom-nav farm-workspace-nav" aria-label="Farm workspace navigation">
     <a
       class="bottom-nav-item"
-      [routerLink]="['/farms', activeFarm.id, 'chunks']"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: false }"
-    >
-      <span class="bottom-nav-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
-        </svg>
-      </span>
-      <span>Chunks</span>
-    </a>
-    <a
-      class="bottom-nav-item"
       [routerLink]="['/farms', activeFarm.id, 'godown']"
       routerLinkActive="active"
       [routerLinkActiveOptions]="{ exact: true }"
@@ -121,7 +107,7 @@
           <path d="M3 8h18v12H3zM3 8l2-4h14l2 4M8 12h8M8 16h5" />
         </svg>
       </span>
-      <span>Godown</span>
+      <span>Store</span>
     </a>
     <a
       class="bottom-nav-item"
@@ -139,16 +125,16 @@
     </a>
     <a
       class="bottom-nav-item"
-      [routerLink]="['/farms', activeFarm.id, 'reports']"
+      [routerLink]="['/farms', activeFarm.id, 'chunks']"
       routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: true }"
+      [routerLinkActiveOptions]="{ exact: false }"
     >
       <span class="bottom-nav-icon">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" />
+          <path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
         </svg>
       </span>
-      <span>Reports</span>
+      <span>Workspace</span>
     </a>
     <a
       class="bottom-nav-item"
@@ -162,6 +148,19 @@
         </svg>
       </span>
       <span>Insights</span>
+    </a>
+    <a
+      class="bottom-nav-item"
+      [routerLink]="['/farms', activeFarm.id, 'reports']"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+    >
+      <span class="bottom-nav-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" />
+        </svg>
+      </span>
+      <span>Reports</span>
     </a>
   </nav>
 }

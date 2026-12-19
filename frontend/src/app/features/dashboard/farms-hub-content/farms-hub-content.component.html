@@ -14,13 +14,18 @@
             (keydown.space)="$event.preventDefault(); openFarm(farm)"
           >
             <legend class="farm-details-legend">
-              <span>{{ farm.farm_name | smartTitleCase }}</span>
-              <span class="farm-legend-location">
-                · {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}
-              </span>
+              <span class="farm-name">{{ farm.farm_name | smartTitleCase }}</span>
             </legend>
 
             <div class="farm-card-top">
+              <span class="farm-card-location">
+                <svg aria-hidden="true" viewBox="0 0 32 32">
+                  <path class="location-pin-stem" d="M16 17v13" />
+                  <circle class="location-pin-head" cx="16" cy="9.5" r="7.5" />
+                  <circle class="location-pin-shine" cx="13.5" cy="6.8" r="1.5" />
+                </svg>
+                {{ farm.location ? (farm.location | smartTitleCase) : 'Location not set' }}
+              </span>
               <span class="role-badge" [class.role-supervisor]="!isFarmOwner(farm)">
                 {{ isFarmOwner(farm) ? 'OWNER' : 'SUPERVISOR' }}
               </span>
@@ -61,18 +66,21 @@
             </div>
 
             <div class="farm-card-meta">
-              <span class="farm-meta-pill">{{ formatArea(farm.total_area) }}</span>
-              <span class="farm-meta-pill">{{ farm.chunksCount }} Chunks</span>
-              <span class="farm-meta-pill">
-                {{ farm.supervisorsCount }}
-                {{ farm.supervisorsCount === 1 ? 'Supervisor' : 'Supervisors' }}
+              <span class="farm-stat">
+                <strong>{{ formatArea(farm.total_area) }}</strong>
+                <span>Land area</span>
               </span>
-              <span class="farm-meta-pill">
-                {{ farm.workersCount }}
-                {{ farm.workersCount === 1 ? 'Worker' : 'Workers' }}
+              <span class="farm-stat">
+                <strong>{{ farm.chunksCount }}</strong>
+                <span>{{ farm.chunksCount === 1 ? 'Chunk' : 'Chunks' }}</span>
               </span>
-              <span class="farm-meta-pill godown-pill">
-                Godown Stock: ₹{{ farm.godownStockValue | number:'1.0-0' }}
+              <span class="farm-stat">
+                <strong>{{ farm.supervisorsCount }}</strong>
+                <span>{{ farm.supervisorsCount === 1 ? 'Supervisor' : 'Supervisors' }}</span>
+              </span>
+              <span class="farm-stat">
+                <strong>{{ farm.workersCount }}</strong>
+                <span>{{ farm.workersCount === 1 ? 'Worker' : 'Workers' }}</span>
               </span>
             </div>
 

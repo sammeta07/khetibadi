@@ -580,6 +580,10 @@ export class GodownComponent implements OnInit {
     );
   }
 
+  get activeItems(): GodownItem[] {
+    return this.items().filter((item) => item.isActive);
+  }
+
   get purchaseTotal(): number {
     return this.purchaseLines.reduce(
       (sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0),
@@ -587,31 +591,8 @@ export class GodownComponent implements OnInit {
     );
   }
 
-  get activeItems(): GodownItem[] {
-    return this.items().filter((item) => item.isActive);
-  }
-
-  purchaseItemsForCategory(category: GodownCategory | ''): GodownItem[] {
-    return category ? this.activeItems.filter((item) => item.category === category) : [];
-  }
-
   lastPurchasedRate(itemId: string): number | null {
     return this.lastPurchaseRates().get(itemId) ?? null;
-  }
-
-  purchaseItemsForLine(lineIndex: number): GodownItem[] {
-    const line = this.purchaseLines[lineIndex];
-    if (!line?.category) return [];
-
-    return this.purchaseItemsForCategory(line.category).filter((item) =>
-      item.id === line.itemId ||
-      !this.purchaseLines.some((other, otherIndex) => otherIndex !== lineIndex && other.itemId === item.id),
-    );
-  }
-
-  canAddPurchaseLine(): boolean {
-    const category = this.purchaseLines[0]?.category;
-    return !!category && this.purchaseLines.length < this.purchaseItemsForCategory(category).length;
   }
 
   isPurchaseDropdownOpen(lineIndex: number, field: PurchaseDropdownField): boolean {
@@ -627,11 +608,8 @@ export class GodownComponent implements OnInit {
   }
 
   selectedPurchaseItemLabel(lineIndex: number): string {
-    const line = this.purchaseLines[lineIndex];
-    if (!line?.category) {
-      return 'Choose category first';
-    }
-    const item = this.purchaseItemsForCategory(line.category).find((candidate) => candidate.id === line.itemId);
+    const itemId = this.purchaseLines[lineIndex]?.itemId;
+    const item = this.items().find((candidate) => candidate.id === itemId);
     return item ? `${this.itemLabel(item)} · ${item.unit}` : 'Choose an item';
   }
 
@@ -646,17 +624,10 @@ export class GodownComponent implements OnInit {
       return;
     }
 
-    const line = field === 'item' ? this.purchaseLines[lineIndex] : null;
-    if (field === 'item' && (!line || !line.category)) {
-      return;
-    }
-
     const trigger = event.currentTarget as HTMLElement;
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 12;
-    const optionCount = field === 'supplier'
-      ? this.suppliers().length + 1
-      : this.purchaseItemsForLine(lineIndex).length + 1;
+    const optionCount = this.suppliers().length + 1;
     const desiredHeight = Math.min(optionCount * 48 + 8, window.innerHeight * 0.55, 340);
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
@@ -678,21 +649,6 @@ export class GodownComponent implements OnInit {
   closePurchaseDropdown(): void {
     this.activePurchaseDropdown.set(null);
     this.purchaseDropdownPosition.set(null);
-  }
-
-  selectPurchaseItem(lineIndex: number, itemId: string): void {
-    const line = this.purchaseLines[lineIndex];
-    if (!line?.category) return;
-    if (
-      itemId &&
-      this.purchaseLines.some((other, otherIndex) => otherIndex !== lineIndex && other.itemId === itemId)
-    ) {
-      this.error.set('Each item can only appear once in a purchase bill.');
-      this.closePurchaseDropdown();
-      return;
-    }
-    line.itemId = itemId;
-    this.closePurchaseDropdown();
   }
 
   selectPurchaseSupplier(supplierId: string): void {
@@ -864,6 +820,21 @@ export class GodownComponent implements OnInit {
       this.collapsedPurchaseCategories.set(new Set(
         this.purchaseCategoryGroups.map((group) => group.category),
       ));
+    }
+  }
+
+  allPurchaseGroupsExpanded(): boolean {
+    if (this.purchaseGrouping() === 'supplier') {
+      return this.purchaseGroups.every((group) => !this.isPurchaseSupplierCollapsed(group.key));
+    }
+    return this.purchaseCategoryGroups.every((group) => !this.isPurchaseCategoryCollapsed(group.category));
+  }
+
+  toggleAllPurchaseGroups(): void {
+    if (this.allPurchaseGroupsExpanded()) {
+      this.collapseAllPurchaseGroups();
+    } else {
+      this.expandAllPurchaseGroups();
     }
   }
 
@@ -1186,12 +1157,15 @@ export class GodownComponent implements OnInit {
   }
 
   private applyStockInOverview(overview: StockInCategory[]): void {
-    const categories: GodownCategoryOption[] = overview.map((category) => ({
+    const visibleOverview = overview.filter(
+      (category) => category.category !== 'REPORTS' && category.category !== 'INSIGHTS',
+    );
+    const categories: GodownCategoryOption[] = visibleOverview.map((category) => ({
       value: category.category,
       label: category.label,
     }));
     this.categories.set(categories);
-    this.stockInCategories.set(overview);
+    this.stockInCategories.set(visibleOverview);
     if (!categories.some((category) => category.value === this.itemForm.category)) {
       const category = categories.find((option) => option.value !== 'OTHER')?.value ?? 'OTHER';
       this.itemForm.category = category;
@@ -1237,26 +1211,6 @@ export class GodownComponent implements OnInit {
     }
   }
 
-  addPurchaseLine(): void {
-    if (!this.canAddPurchaseLine()) return;
-    this.purchaseLines = [
-      ...this.purchaseLines,
-      {
-        category: this.purchaseLines[0]?.category ?? '',
-        itemId: '',
-        quantity: null,
-        unitPrice: null,
-      },
-    ];
-  }
-
-  removePurchaseLine(index: number): void {
-    if (this.purchaseLines.length > 1) {
-      this.closePurchaseDropdown();
-      this.purchaseLines = this.purchaseLines.filter((_, lineIndex) => lineIndex !== index);
-    }
-  }
-
   async savePurchase(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (this.saving()) return;
@@ -1265,12 +1219,6 @@ export class GodownComponent implements OnInit {
       this.error.set('Choose a saved supplier before saving the purchase bill.');
       return;
     }
-    const selectedItemIds = this.purchaseLines.map((line) => line.itemId).filter(Boolean);
-    if (new Set(selectedItemIds).size !== selectedItemIds.length) {
-      this.error.set('Each item can only appear once in a purchase bill.');
-      return;
-    }
-
     const lines = this.purchaseLines.map((line) => ({
       itemId: line.itemId,
       quantity: Number(line.quantity),

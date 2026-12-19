@@ -4,17 +4,17 @@
   }
 
   <nav class="godown-tabs segmented-tabs" aria-label="Godown sections">
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="selectTab('stock')">
-      Stock In
-    </button>
-    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="selectTab('purchases')">
-      Purchases
-    </button>
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'buyers'" (click)="selectTab('buyers')">
       Buyer
     </button>
     <button class="segmented-tab" type="button" [class.active]="activeTab() === 'suppliers'" (click)="selectTab('suppliers')">
       Supplier
+    </button>
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'stock'" (click)="selectTab('stock')">
+      Godown
+    </button>
+    <button class="segmented-tab" type="button" [class.active]="activeTab() === 'purchases'" (click)="selectTab('purchases')">
+      Bills
     </button>
   </nav>
 
@@ -29,22 +29,27 @@
       <div class="godown-content">
         <div class="stock-summary-controls">
           <article class="kpi-card stock-value-card">
-            <span>Stock Value</span>
-            <strong>₹{{ totalStockValue | number:'1.0-0' }}</strong>
-          </article>
-
-          @if (stockGroups.length) {
-            <div class="category-list-controls" role="group" aria-label="Stock In category controls">
-              <button type="button" class="category-control-button" (click)="toggleAllStockCategories()">
-                {{ allStockCategoriesExpanded() ? 'Collapse All' : 'Expand All' }}
-              </button>
+            <div class="stock-value-copy">
+              <span>Stock Value</span>
+              <strong>₹{{ totalStockValue | number:'1.0-0' }}</strong>
             </div>
-          }
+            @if (stockGroups.length) {
+              <div class="category-list-controls" role="group" aria-label="Inventory category controls">
+                <button type="button" class="category-control-button" (click)="toggleAllStockCategories()">
+                  {{ allStockCategoriesExpanded() ? 'Collapse All' : 'Expand All' }}
+                </button>
+              </div>
+            }
+          </article>
         </div>
 
         <div class="stock-list category-list">
           @for (group of stockGroups; track group.category) {
-            <section class="category-group" [class.catalog-open]="openCatalogCategory() === group.category">
+            <section
+              class="category-group"
+              [class.catalog-open]="openCatalogCategory() === group.category"
+              [class.category-expanded]="!isStockCategoryCollapsed(group.category)"
+            >
               <div class="stock-category-header">
                 <button
                   type="button"
@@ -61,6 +66,33 @@
                   >
                     <path d="m3 6 5 5 5-5"></path>
                   </svg>
+                  @switch (group.category) {
+                    @case ('PLANTATION') {
+                      <svg class="stock-category-icon plantation" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 21V10M12 13c-5 0-7-3-7-8 5 0 7 3 7 8ZM12 16c0-5 3-8 8-8 0 5-3 8-8 8Z"></path>
+                      </svg>
+                    }
+                    @case ('FERTILIZER') {
+                      <svg class="stock-category-icon fertilizer" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M8 3h8v4h-2v3l3 3v8H7v-8l3-3V7H8zM9 15h6M10 18h4"></path>
+                      </svg>
+                    }
+                    @case ('HARVESTING') {
+                      <svg class="stock-category-icon harvesting" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 21V4M12 8c-3 0-5-2-5-5 3 0 5 2 5 5ZM12 13c3 0 5-2 5-5-3 0-5 2-5 5ZM12 18c-3 0-5-2-5-5 3 0 5 2 5 5Z"></path>
+                      </svg>
+                    }
+                    @case ('USAGE') {
+                      <svg class="stock-category-icon others" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m12 3 8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"></path>
+                      </svg>
+                    }
+                    @case ('OTHER') {
+                      <svg class="stock-category-icon others" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m12 3 8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"></path>
+                      </svg>
+                    }
+                  }
                   <span>{{ group.label }}</span>
                   <small>{{ stockInCategory(group.category)?.selectedItems?.length ?? 0 }} items</small>
                 </button>
@@ -177,7 +209,7 @@
           } @empty {
             <div class="empty-state">
               <h3>No active categories for this farm</h3>
-              <p>Enable chunk actions in My Farms to see matching Stock In categories.</p>
+              <p>Enable chunk actions in My Farms to see matching inventory categories.</p>
             </div>
           }
         </div>
@@ -186,34 +218,109 @@
 
     @if (activeTab() === 'buyers') {
       <div class="godown-content contact-content">
-        <div class="contact-list-heading">
-          <h2>Buyers</h2>
-          <button type="button" class="primary-button" (click)="openBuyerForm()">+ Add Buyer</button>
+        <div class="stock-summary-controls">
+          <article class="kpi-card stock-value-card">
+            <div class="stock-value-copy">
+              <span>Total Buyers</span>
+              <strong>{{ buyers().length }}</strong>
+            </div>
+            <button type="button" class="primary-button summary-action-button" (click)="openBuyerForm()">+ Add Buyer</button>
+          </article>
         </div>
-        @if (buyerError()) {
-          <div class="error-banner" role="alert">{{ buyerError() }}</div>
-        }
-        @if (buyerLoading()) {
-          <div class="godown-skeleton" aria-label="Loading buyers"><div></div><div></div></div>
-        } @else {
+        <div class="contact-list-wrapper">
+          @if (buyerError()) {
+            <div class="error-banner" role="alert">{{ buyerError() }}</div>
+          }
+          @if (buyerLoading()) {
+            <div class="godown-skeleton" aria-label="Loading buyers"><div></div><div></div></div>
+          } @else {
+            <div class="contact-list">
+              @for (buyer of buyers(); track buyer.id) {
+                <article class="contact-card">
+                  <div>
+                    <h3>{{ buyer.company_name }}</h3>
+                    <p>{{ buyer.contact_person }} · {{ buyer.location }}</p>
+                    @if (buyer.contact_mobile) {
+                      <a [href]="'tel:' + buyer.contact_mobile">{{ buyer.contact_mobile }}</a>
+                    }
+                  </div>
+                  <div class="contact-card-actions">
+                    <button
+                      type="button"
+                      class="catalog-icon-button"
+                      [attr.aria-label]="'Edit ' + buyer.company_name"
+                      title="Edit buyer"
+                      [disabled]="saving()"
+                      (click)="openBuyerForm(buyer)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="catalog-icon-button delete"
+                      [attr.aria-label]="'Delete ' + buyer.company_name"
+                      title="Delete buyer"
+                      [disabled]="saving()"
+                      (click)="requestContactDelete({ type: 'buyer', buyer: buyer })"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="m19 6-1 14H6L5 6" />
+                        <path d="M10 11v5M14 11v5" />
+                      </svg>
+                    </button>
+                  </div>
+                </article>
+              } @empty {
+                <div class="empty-state">
+                  <h3>No buyers saved</h3>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (activeTab() === 'suppliers') {
+      <div class="godown-content contact-content">
+        <div class="stock-summary-controls">
+          <article class="kpi-card stock-value-card">
+            <div class="stock-value-copy">
+              <span>Total Suppliers</span>
+              <strong>{{ suppliers().length }}</strong>
+            </div>
+            <button type="button" class="primary-button summary-action-button" (click)="openSupplierForm()">+ Add Supplier</button>
+          </article>
+        </div>
+        <div class="contact-list-wrapper">
+          @if (supplierError()) {
+            <div class="error-banner" role="alert">{{ supplierError() }}</div>
+          }
           <div class="contact-list">
-            @for (buyer of buyers(); track buyer.id) {
+            @for (supplier of suppliers(); track supplier.id) {
               <article class="contact-card">
                 <div>
-                  <h3>{{ buyer.company_name }}</h3>
-                  <p>{{ buyer.contact_person }} · {{ buyer.location }}</p>
-                  @if (buyer.contact_mobile) {
-                    <a [href]="'tel:' + buyer.contact_mobile">{{ buyer.contact_mobile }}</a>
+                  <h3>{{ supplier.supplierName }}</h3>
+                  @if (supplier.contactPerson || supplier.location) {
+                    <p>{{ supplier.contactPerson }}{{ supplier.contactPerson && supplier.location ? ' · ' : '' }}{{ supplier.location }}</p>
+                  }
+                  @if (supplier.contactMobile) {
+                    <a [href]="'tel:' + supplier.contactMobile">{{ supplier.contactMobile }}</a>
                   }
                 </div>
                 <div class="contact-card-actions">
                   <button
                     type="button"
                     class="catalog-icon-button"
-                    [attr.aria-label]="'Edit ' + buyer.company_name"
-                    title="Edit buyer"
+                    [attr.aria-label]="'Edit ' + supplier.supplierName"
+                    title="Edit supplier"
                     [disabled]="saving()"
-                    (click)="openBuyerForm(buyer)"
+                    (click)="openSupplierForm(supplier)"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M12 20h9" />
@@ -223,10 +330,10 @@
                   <button
                     type="button"
                     class="catalog-icon-button delete"
-                    [attr.aria-label]="'Delete ' + buyer.company_name"
-                    title="Delete buyer"
+                    [attr.aria-label]="'Delete ' + supplier.supplierName"
+                    title="Delete supplier"
                     [disabled]="saving()"
-                    (click)="requestContactDelete({ type: 'buyer', buyer: buyer })"
+                    (click)="requestContactDelete({ type: 'supplier', supplier: supplier })"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M3 6h18" />
@@ -239,77 +346,50 @@
               </article>
             } @empty {
               <div class="empty-state">
-                <h3>No buyers saved</h3>
+                <h3>No suppliers saved</h3>
               </div>
             }
           </div>
-        }
-      </div>
-    }
-
-    @if (activeTab() === 'suppliers') {
-      <div class="godown-content contact-content">
-        <div class="contact-list-heading">
-          <h2>Suppliers</h2>
-          <button type="button" class="primary-button" (click)="openSupplierForm()">+ Add Supplier</button>
-        </div>
-        @if (supplierError()) {
-          <div class="error-banner" role="alert">{{ supplierError() }}</div>
-        }
-        <div class="contact-list">
-          @for (supplier of suppliers(); track supplier.id) {
-            <article class="contact-card">
-              <div>
-                <h3>{{ supplier.supplierName }}</h3>
-                @if (supplier.contactPerson || supplier.location) {
-                  <p>{{ supplier.contactPerson }}{{ supplier.contactPerson && supplier.location ? ' · ' : '' }}{{ supplier.location }}</p>
-                }
-                @if (supplier.contactMobile) {
-                  <a [href]="'tel:' + supplier.contactMobile">{{ supplier.contactMobile }}</a>
-                }
-              </div>
-              <div class="contact-card-actions">
-                <button
-                  type="button"
-                  class="catalog-icon-button"
-                  [attr.aria-label]="'Edit ' + supplier.supplierName"
-                  title="Edit supplier"
-                  [disabled]="saving()"
-                  (click)="openSupplierForm(supplier)"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="catalog-icon-button delete"
-                  [attr.aria-label]="'Delete ' + supplier.supplierName"
-                  title="Delete supplier"
-                  [disabled]="saving()"
-                  (click)="requestContactDelete({ type: 'supplier', supplier: supplier })"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4h8v2" />
-                    <path d="m19 6-1 14H6L5 6" />
-                    <path d="M10 11v5M14 11v5" />
-                  </svg>
-                </button>
-              </div>
-            </article>
-          } @empty {
-            <div class="empty-state">
-              <h3>No suppliers saved</h3>
-            </div>
-          }
         </div>
       </div>
     }
 
     @if (activeTab() === 'purchases') {
       <div class="godown-content purchase-content">
+        <div class="stock-summary-controls">
+          <article class="kpi-card stock-value-card">
+            <div class="purchase-grouping-controls" role="group" aria-label="Purchase grouping controls">
+              <div class="purchase-view-modes" role="group" aria-label="Group purchases">
+                <button
+                  type="button"
+                  class="category-control-button"
+                  [class.selected]="purchaseGrouping() === 'supplier'"
+                  [attr.aria-pressed]="purchaseGrouping() === 'supplier'"
+                  (click)="purchaseGrouping.set('supplier')"
+                >
+                  Supplier
+                </button>
+                <button
+                  type="button"
+                  class="category-control-button"
+                  [class.selected]="purchaseGrouping() === 'category'"
+                  [attr.aria-pressed]="purchaseGrouping() === 'category'"
+                  (click)="purchaseGrouping.set('category')"
+                >
+                  Category
+                </button>
+              </div>
+            </div>
+            @if (
+              (purchaseGrouping() === 'supplier' && purchaseGroups.length) ||
+              (purchaseGrouping() === 'category' && purchaseCategoryGroups.length)
+            ) {
+              <button type="button" class="category-control-button" (click)="toggleAllPurchaseGroups()">
+                {{ allPurchaseGroupsExpanded() ? 'Collapse All' : 'Expand All' }}
+              </button>
+            }
+          </article>
+        </div>
         @if (showPurchaseForm()) {
           <div class="purchase-backdrop" role="presentation" (click)="closePurchaseForm()">
             <form
@@ -325,8 +405,7 @@
               <button type="button" class="close-pill-btn" aria-label="Close" (click)="closePurchaseForm()">×</button>
             </div>
 
-            <section class="purchase-section purchase-details-section" aria-labelledby="purchase-details-title">
-              <h4 class="purchase-section-heading" id="purchase-details-title">Supplier &amp; Bill Details</h4>
+            <section class="purchase-section purchase-details-section" aria-label="Supplier and bill details">
               <div class="purchase-details-grid">
                 <div class="supplier-field">
                   <span>Supplier *</span>
@@ -384,7 +463,6 @@
                       </div>
                     }
                   </div>
-                  <button type="button" class="text-button supplier-add-link" (click)="openSupplierForm()">+ Add supplier</button>
                 </div>
                 <label>
                   Date *
@@ -422,147 +500,69 @@
               </div>
             </section>
 
-            <section class="purchase-section purchase-items-section" aria-labelledby="purchase-items-title">
-              <div class="bill-items-header">
-                <h4 class="purchase-section-heading" id="purchase-items-title">Items Purchased ({{ purchaseLines.length }})</h4>
-              </div>
-
+            <section class="purchase-section purchase-items-section" aria-label="Purchase details">
               @for (line of purchaseLines; track $index; let i = $index) {
-                <div class="purchase-line-card">
-                  <div class="purchase-line-top">
-                    <div class="purchase-dropdown-field purchase-category-field">
-                      <span>Category</span>
-                      <span class="purchase-category-pill">{{ selectedPurchaseCategoryLabel(i) }}</span>
-                    </div>
-                    @if (purchaseLines.length > 1) {
-                      <button
-                        type="button"
-                        class="remove-line"
-                        aria-label="Remove item row"
-                        (click)="removePurchaseLine(i)"
-                      >
-                        Remove
-                      </button>
-                    }
+                <div class="purchase-line-top">
+                  <div class="purchase-dropdown-field purchase-category-field">
+                    <span>Category</span>
+                    <span class="purchase-category-pill">{{ selectedPurchaseCategoryLabel(i) }}</span>
                   </div>
-                  <div class="purchase-dropdown-field">
-                    <span>Item *</span>
-                    <div
-                      class="purchase-dropdown"
-                      [class.is-open]="isPurchaseDropdownOpen(i, 'item')"
-                      (keydown.escape)="closePurchaseDropdown()"
-                    >
-                      <button
-                        type="button"
-                        class="purchase-dropdown-trigger"
-                        [attr.aria-expanded]="isPurchaseDropdownOpen(i, 'item')"
-                        aria-haspopup="true"
-                        aria-label="Select purchase item"
-                        [disabled]="!line.category"
-                        (click)="togglePurchaseDropdown(i, 'item', $event)"
-                      >
-                        <span>{{ selectedPurchaseItemLabel(i) }}</span>
-                        <svg aria-hidden="true" viewBox="0 0 24 24">
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
-                      </button>
-                      @if (isPurchaseDropdownOpen(i, 'item')) {
-                        <button
-                          type="button"
-                          class="purchase-dropdown-backdrop"
-                          aria-label="Close item options"
-                          (click)="closePurchaseDropdown()"
-                        ></button>
-                        <div
-                          class="purchase-dropdown-options"
-                          aria-label="Purchase item options"
-                          [style.top.px]="purchaseDropdownPosition()?.top"
-                          [style.left.px]="purchaseDropdownPosition()?.left"
-                          [style.width.px]="purchaseDropdownPosition()?.width"
-                          [style.max-height.px]="purchaseDropdownPosition()?.maxHeight"
-                        >
-                          <button
-                            type="button"
-                            class="purchase-dropdown-option"
-                            [class.selected]="!line.itemId"
-                            [attr.aria-current]="!line.itemId ? 'true' : null"
-                            (click)="selectPurchaseItem(i, '')"
-                          >Choose an item</button>
-                          @for (item of purchaseItemsForLine(i); track item.id) {
-                            <button
-                              type="button"
-                              class="purchase-dropdown-option"
-                              [class.selected]="line.itemId === item.id"
-                              [attr.aria-current]="line.itemId === item.id ? 'true' : null"
-                              (click)="selectPurchaseItem(i, item.id)"
-                            >{{ itemLabel(item) }} · {{ item.unit }}</button>
-                          }
-                        </div>
-                      }
-                    </div>
+                </div>
+                <div class="purchase-dropdown-field">
+                  <span>Item *</span>
+                  <div class="purchase-dropdown-trigger purchase-item-fixed">
+                    <span>{{ selectedPurchaseItemLabel(i) }}</span>
                   </div>
+                </div>
 
-                  <div class="purchase-line-numbers">
-                    <label>
-                      Quantity *
-                      <input
-                        type="number"
-                        [name]="'quantity-' + i"
-                        [(ngModel)]="line.quantity"
-                        placeholder="0"
-                        min="0.01"
-                        step="0.01"
-                        required
-                      />
-                    </label>
-                    <label>
-                      <span class="purchase-rate-label-row">
-                        <span>Rate per unit (₹) *</span>
-                        @if (line.itemId) {
-                          @if (lastPurchasedRate(line.itemId) !== null) {
-                            <small>Last: ₹{{ lastPurchasedRate(line.itemId) | number:'1.0-2' }}</small>
-                          } @else {
-                            <small>No prior rate</small>
-                          }
+                <div class="purchase-line-numbers">
+                  <label>
+                    Quantity *
+                    <input
+                      type="number"
+                      [name]="'quantity-' + i"
+                      [(ngModel)]="line.quantity"
+                      placeholder="0"
+                      min="0.01"
+                      step="0.01"
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span class="purchase-rate-label-row">
+                      <span>Rate per unit (₹) *</span>
+                      @if (line.itemId) {
+                        @if (lastPurchasedRate(line.itemId) !== null) {
+                          <small>Last Rate: ₹{{ lastPurchasedRate(line.itemId) | number:'1.0-2' }}</small>
+                        } @else {
+                          <small>No prior rate</small>
                         }
-                      </span>
-                      <input
-                        type="number"
-                        [name]="'rate-' + i"
-                        [(ngModel)]="line.unitPrice"
-                        placeholder="0"
-                        min="0"
-                        step="0.01"
-                        required
-                      />
-                    </label>
-                    <div class="line-subtotal">
-                      <span>Row Total</span>
-                      <strong>₹{{ ((line.quantity || 0) * (line.unitPrice || 0)) | number:'1.0-2' }}</strong>
-                    </div>
-                  </div>
+                      }
+                    </span>
+                    <input
+                      type="number"
+                      [name]="'rate-' + i"
+                      [(ngModel)]="line.unitPrice"
+                      placeholder="0"
+                      min="0"
+                      step="0.01"
+                      required
+                    />
+                  </label>
                 </div>
               }
 
-              <button
-                type="button"
-                class="add-row-dashed-btn"
-                [disabled]="!canAddPurchaseLine()"
-                (click)="addPurchaseLine()"
-              >
-                + Add Another Item
-              </button>
+              <div class="purchase-total">
+                <strong>Total Amount</strong>
+                <strong class="total-amount">₹{{ purchaseTotal | number:'1.0-2' }}</strong>
+              </div>
 
               @if (!activeItems.length) {
-                <p class="helper-text">Choose an item from Stock In or add a custom item before saving a purchase bill.</p>
+                <p class="helper-text">Choose an item from inventory or add a custom item before saving a purchase bill.</p>
               }
             </section>
 
             <div class="form-footer">
-              <div class="grand-total-row">
-                <span>Grand Total:</span>
-                <strong>₹{{ purchaseTotal | number:'1.0-2' }}</strong>
-              </div>
               <button
                 class="primary-button button-full"
                 type="submit"
@@ -572,35 +572,6 @@
               </button>
             </div>
             </form>
-          </div>
-        }
-
-        @if (purchaseGroups.length) {
-          <div class="category-list-controls purchase-grouping-controls" role="group" aria-label="Purchase grouping controls">
-            <div class="purchase-view-modes" role="group" aria-label="Group purchases">
-              <button
-                type="button"
-                class="category-control-button"
-                [class.selected]="purchaseGrouping() === 'supplier'"
-                [attr.aria-pressed]="purchaseGrouping() === 'supplier'"
-                (click)="purchaseGrouping.set('supplier')"
-              >
-                Supplier
-              </button>
-              <button
-                type="button"
-                class="category-control-button"
-                [class.selected]="purchaseGrouping() === 'category'"
-                [attr.aria-pressed]="purchaseGrouping() === 'category'"
-                (click)="purchaseGrouping.set('category')"
-              >
-                Category
-              </button>
-            </div>
-            <div class="purchase-expand-controls" role="group" aria-label="Expand or collapse purchase groups">
-              <button type="button" class="category-control-button" (click)="expandAllPurchaseGroups()">Expand all</button>
-              <button type="button" class="category-control-button" (click)="collapseAllPurchaseGroups()">Collapse all</button>
-            </div>
           </div>
         }
 

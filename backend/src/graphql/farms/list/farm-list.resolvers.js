@@ -50,38 +50,7 @@ function farmDashboardSummaryQuery(role) {
              SELECT COUNT(*)::int
              FROM farm_workers worker
              WHERE worker.farm_id = f.id
-           ) AS "workersCount",
-           COALESCE((
-             SELECT SUM(item_stock.stock_value)
-             FROM (
-               SELECT GREATEST(
-                        COALESCE(SUM(movement.quantity) FILTER (
-                          WHERE movement.movement_type = 'IN'
-                        ), 0)
-                        - COALESCE(SUM(movement.quantity) FILTER (
-                          WHERE movement.movement_type = 'OUT'
-                        ), 0)
-                        + COALESCE(SUM(movement.quantity) FILTER (
-                          WHERE movement.movement_type = 'ADJUSTMENT'
-                        ), 0),
-                        0
-                      ) * COALESCE(
-                        SUM(movement.quantity * movement.unit_cost) FILTER (
-                          WHERE movement.movement_type = 'IN'
-                        ) / NULLIF(SUM(movement.quantity) FILTER (
-                          WHERE movement.movement_type = 'IN'
-                        ), 0),
-                        0
-                      ) AS stock_value
-               FROM godown_items item
-               LEFT JOIN godown_stock_movements movement
-                 ON movement.item_id = item.id
-                AND movement.farm_id = item.farm_id
-               WHERE item.farm_id = f.id
-                 AND item.is_active = TRUE
-               GROUP BY item.id
-             ) item_stock
-           ), 0)::float8 AS "godownStockValue"
+           ) AS "workersCount"
     FROM farms f
     ${membershipJoin}
     WHERE ${isSupervisor ? 'membership.user_id = $1' : farmFilter}
