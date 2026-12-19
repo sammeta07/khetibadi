@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
 import type { Farm } from '../../../shared/models/farm.models';
@@ -43,20 +43,30 @@ export class AddFarmModalComponent implements OnInit {
     }
   }
 
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (!this.busy) {
+      this.close(false);
+    }
+  }
+
   protected close(created: boolean): void {
     this.closed.emit(created);
   }
 
   protected async submit(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
     const value = this.form.getRawValue();
-    const totalArea = value.totalArea;
-    if (this.form.invalid || totalArea === null) {
+    const parsedArea = value.totalArea === null ? NaN : Number(value.totalArea);
+    if (this.form.invalid || !Number.isFinite(parsedArea) || parsedArea < 0.01) {
       this.form.markAllAsTouched();
       return;
     }
     this.busy = true;
     try {
-      const input = this.addFarmModalService.toInput({ ...value, totalArea });
+      const input = this.addFarmModalService.toInput({ ...value, totalArea: parsedArea });
       await this.addFarmModalService.saveFarm(this.farm, input);
       this.close(true);
     } catch (error) {

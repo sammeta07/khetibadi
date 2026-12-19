@@ -79,13 +79,13 @@ export class FarmSetupService {
     const master = result.getFarmMasterData;
     return {
       farm: master.farm,
-      plots: master.chunks.map((chunk) => ({
+      plots: (master.chunks ?? []).map((chunk) => ({
         id: chunk.id,
         farm_id: chunk.farm_id,
         plot_code: chunk.chunk_code,
       })),
-      fertilizers: master.fertilizers,
-      workers: master.members
+      fertilizers: master.fertilizers ?? [],
+      workers: (master.members ?? [])
         .filter((member) => member.role !== 'OWNER')
         .map((member) => ({
           id: member.user_id,
@@ -122,7 +122,7 @@ export class FarmSetupService {
           id invitee_email role
         }
       }`,
-      { farmId: input.farmId, email: input.workerMobile, role: 'WORKER' },
+      { farmId: input.farmId, email: input.workerMobile, role: 'SUPERVISOR' },
     );
     return {
       id: result.inviteFarmMember.id,

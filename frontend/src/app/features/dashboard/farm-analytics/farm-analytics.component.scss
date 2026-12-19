@@ -13,12 +13,11 @@
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
   width: 100%;
   padding: 4px 2px 0;
-  overflow-x: hidden;
   overflow: hidden;
 }
 
@@ -27,12 +26,13 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -46,7 +46,7 @@
   .eyebrow {
     margin: 0 0 2px;
     color: #52796f;
-    font-size: 0.7rem;
+    font-size: 10.5px;
     font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -55,22 +55,23 @@
   h2 {
     margin: 0;
     color: #173a2a;
-    font-size: 1.15rem;
+    font-size: 15px;
     font-weight: 800;
+    line-height: 1.25;
   }
 }
 
 .cycle-selectors {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 6px;
 
   label {
     display: grid;
-    gap: 4px;
+    gap: 3px;
     min-width: 0;
     color: #34493b;
-    font-size: 0.74rem;
+    font-size: 12px;
     font-weight: 700;
   }
 
@@ -78,13 +79,13 @@
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    height: 38px;
     border: 1px solid #cfdacf;
-    border-radius: 9px;
-    padding: 8px 10px;
+    border-radius: 8px;
+    padding: 0 8px;
     background: #ffffff;
     color: #173a2a;
-    font-size: 16px;
+    font-size: 13.5px;
   }
 }
 
@@ -94,12 +95,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 7px 10px;
   border: 1px solid #fecaca;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fef2f2;
   color: #b91c1c;
-  font-size: 0.78rem;
+  font-size: 12.5px;
   font-weight: 600;
 
   button {
@@ -113,7 +114,7 @@
 
 .cycle-metadata {
   color: #5c7064;
-  font-size: 0.76rem;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -123,11 +124,11 @@
 }
 
 .analytics-view.chunk-insights-modal .analytics-header {
-  padding-right: 44px;
+  padding-right: 40px;
 }
 
 .analytics-view.chunk-insights-modal .analytics-body {
-  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
 }
 
@@ -136,7 +137,7 @@
   display: grid;
   flex: 0 0 auto;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   width: 100%;
 }
@@ -146,13 +147,13 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid #dce5dc;
-  border-radius: 13px;
+  border-radius: 10px;
   background: #ffffff;
-  box-shadow: 0 2px 6px rgba(23, 58, 42, 0.03);
+  box-shadow: 0 1px 4px rgba(23, 58, 42, 0.03);
 
   &.kpi-primary {
     background: #f5faf5;
@@ -160,13 +161,13 @@
 
   span {
     color: #5c7064;
-    font-size: 0.72rem;
+    font-size: 11px;
     font-weight: 650;
   }
 
   strong {
     color: #1b5e20;
-    font-size: 1.05rem;
+    font-size: 14.5px;
     font-weight: 800;
     overflow-wrap: anywhere;
 
@@ -177,24 +178,24 @@
 
   small {
     color: #6b7d72;
-    font-size: 0.68rem;
+    font-size: 10.5px;
   }
 }
 
 .analytics-loading,
 .chart-empty {
   display: grid;
-  min-height: 120px;
+  min-height: 100px;
   place-items: center;
   color: #5c7064;
-  font-size: 0.82rem;
+  font-size: 13px;
   text-align: center;
 }
 
 .analytics-loading {
   flex: 1 1 auto;
   border: 1px dashed #cfdacf;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #fbfdfb;
 }
 
@@ -206,12 +207,12 @@
   width: 100%;
   min-width: 0;
   min-height: fit-content;
-  padding: 14px;
+  padding: 10px;
   overflow: visible;
   border: 1px solid #dce5dc;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #ffffff;
-  box-shadow: 0 2px 8px rgba(23, 58, 42, 0.04);
+  box-shadow: 0 1px 4px rgba(23, 58, 42, 0.04);
 }
 
 .chart-heading {
@@ -220,20 +221,20 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 
   h3 {
     margin: 0;
     color: #173a2a;
-    font-size: 0.94rem;
+    font-size: 13.5px;
     font-weight: 800;
   }
 
   p {
-    margin: 3px 0 0;
+    margin: 2px 0 0;
     color: #5c7064;
-    font-size: 0.74rem;
-    line-height: 1.35;
+    font-size: 11.5px;
+    line-height: 1.3;
   }
 }
 
@@ -250,17 +251,17 @@
 .comparison-chart-card app-analytics-chart,
 .input-breakdown-card app-analytics-chart {
   flex: 0 0 auto;
-  min-height: 190px;
+  min-height: 180px;
   overflow: visible;
 }
 
 .input-breakdown-card app-analytics-chart {
-  min-height: 160px;
+  min-height: 156px;
 }
 
 .chunk-input-cost-list {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -268,30 +269,29 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   border: 1px solid #dce5dc;
-  border-radius: 12px;
-  padding: 11px 12px;
+  border-radius: 9px;
+  padding: 8px 10px;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgba(23, 58, 42, 0.03);
 
   > div:first-child {
     display: grid;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
 
     strong {
       color: #173a2a;
-      font-size: 0.9rem;
+      font-size: 13px;
       font-weight: 750;
       overflow-wrap: anywhere;
     }
 
     span {
       color: #5c7064;
-      font-size: 0.76rem;
-      line-height: 1.35;
+      font-size: 11.5px;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
   }
@@ -300,102 +300,116 @@
 .chunk-cost-highlight {
   flex: 0 0 auto;
   color: #1b5e20;
-  font-size: 0.96rem;
+  font-size: 13px;
   font-weight: 800;
 }
 
 .compact-empty {
-  min-height: 70px;
+  min-height: 64px;
 }
 
 .team-invitations-card {
   display: grid;
   flex: 0 0 auto;
-  gap: 12px;
+  gap: 8px;
 }
 
 .invite-team-button {
-  min-height: 36px;
+  min-height: 34px;
   border: 1px solid #cfdacf;
-  border-radius: 9px;
-  padding: 6px 10px;
+  border-radius: 8px;
+  padding: 4px 9px;
   background: #ffffff;
   color: #1b5e20;
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 750;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  &:active:not(:disabled) {
+    background: #eef6ef;
+    transform: scale(0.97);
+  }
 }
 
 .team-invitation-list {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .team-invitation-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   border: 1px solid #dce5dc;
-  border-radius: 11px;
-  padding: 10px 11px;
+  border-radius: 9px;
+  padding: 8px 10px;
   background: #fbfdfb;
 
   > div {
     display: grid;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
   }
 
   strong {
     color: #173a2a;
-    font-size: 0.86rem;
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
 
   span,
   small {
     color: #5c7064;
-    font-size: 0.72rem;
-    line-height: 1.35;
+    font-size: 11.5px;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
 }
 
 .revoke-invitation-button {
   flex: 0 0 auto;
-  min-height: 34px;
+  min-height: 32px;
   border: 1px solid #c5342b;
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 4px 9px;
   background: #ffffff;
   color: #b42318;
-  font-size: 0.74rem;
+  font-size: 12px;
   font-weight: 750;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  &:active:not(:disabled) {
+    background: #feeceb;
+    transform: scale(0.97);
+  }
 }
 
 .team-empty {
-  padding: 10px 0;
+  padding: 6px 0;
   color: #5c7064;
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .active-supervisors {
   display: grid;
-  gap: 7px;
+  gap: 4px;
   border-top: 1px solid #edf2ed;
-  padding-top: 10px;
+  padding-top: 8px;
 
   h4 {
     margin: 0;
     color: #173a2a;
-    font-size: 0.82rem;
+    font-size: 12.5px;
   }
 
   > span {
     display: block;
     color: #34493b;
-    font-size: 0.78rem;
+    font-size: 12px;
 
     b {
       color: #1b5e20;

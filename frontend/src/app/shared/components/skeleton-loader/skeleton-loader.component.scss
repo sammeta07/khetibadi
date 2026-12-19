@@ -15,11 +15,11 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  gap: 0.55rem;
+  gap: 8px;
 }
 
 .skeleton-block {
-  border-radius: 0.55rem;
+  border-radius: 8px;
   background: linear-gradient(90deg, #e8efe9 25%, #f4f7f4 50%, #e8efe9 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
@@ -31,7 +31,7 @@
 .loading-form {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .loading-heading,
@@ -41,65 +41,77 @@
 }
 
 .loading-title-group {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.3rem;
+  gap: 4px;
 }
 
 .loading-tabs,
 .loading-pill-row {
   flex: 0 0 auto;
   overflow: hidden;
-  padding-bottom: 0.35rem;
+  padding-bottom: 6px;
   border-bottom: 1px solid #e3e9e3;
 }
 
 .loading-card-grid {
   display: grid;
   flex: 1 1 0%;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   align-content: start;
   min-height: 0;
   overflow: hidden;
-  gap: 0.55rem;
+  gap: 8px;
 }
 
 .loading-card-grid.workspace-cards {
   border: 1px solid #e3e9e3;
-  border-radius: 0.85rem;
-  padding: 0.65rem;
+  border-radius: 10px;
+  padding: 8px;
 }
 
 .skeleton-block.title {
-  width: min(45%, 180px);
-  height: 20px;
+  width: min(45%, 170px);
+  height: 18px;
 }
 
 .skeleton-block.subtitle {
-  width: min(32%, 120px);
-  height: 13px;
+  width: min(32%, 116px);
+  height: 12px;
 }
 
 .skeleton-block.button {
-  width: 92px;
-  height: 34px;
+  width: 88px;
+  height: 36px;
+  flex: 0 0 auto;
 }
 
 .skeleton-block.input {
+  flex: 1 1 0%;
+  min-width: 0;
   height: 38px;
 }
 
 .skeleton-block.tab {
-  width: 78px;
+  width: 74px;
   height: 28px;
   flex: 0 0 auto;
 }
 
 .skeleton-block.card {
-  min-height: 86px;
+  min-height: 76px;
   border: 1px solid #e3e9e3;
-  border-radius: 0.7rem;
+  border-radius: 10px;
+}
+
+.skeleton-block.row {
+  width: 100%;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid #e3e9e3;
+  border-radius: 8px;
 }
 
 .daily-skeleton-form {
@@ -107,27 +119,27 @@
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow: hidden;
 }
 
 .daily-skeleton-date {
   flex: 0 0 auto;
   display: grid;
-  gap: 0.25rem;
+  gap: 4px;
 }
 
 .skeleton-block.daily-date-label {
-  width: 70px;
+  width: 68px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .skeleton-block.daily-date-input {
   width: 100%;
   height: 38px;
   border: 1px solid #d5dfd5;
-  border-radius: 0.55rem;
+  border-radius: 8px;
   background-color: #ffffff;
 }
 
@@ -138,7 +150,7 @@
   flex: 1 1 0%;
   min-height: 0;
   overflow: hidden;
-  gap: 10px;
+  gap: 8px;
 }
 
 .daily-skeleton-panel {
@@ -148,40 +160,40 @@
   flex-direction: column;
   overflow: hidden;
   margin: 0;
-  padding: 0.45rem;
+  padding: 8px;
   border: 1px solid #e6ede6;
-  border-radius: 0.7rem;
+  border-radius: 10px;
   background: #fbfdfb;
 }
 
 .daily-skeleton-heading {
   width: 100%;
   min-width: 0;
-  min-height: 22px;
+  min-height: 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem;
+  gap: 4px;
   border-top: 1px solid #e6ede8;
-  padding: 0.35rem 0 0;
-  margin-bottom: 0.4rem;
+  padding: 4px 0 0;
+  margin-bottom: 6px;
 }
 
 .skeleton-block.daily-chunks-title {
-  width: 60px;
-  height: 14px;
-  border-radius: 3px;
+  width: 58px;
+  height: 13px;
+  border-radius: 4px;
 }
 
 .skeleton-block.daily-fertilizer-title {
-  width: 110px;
-  height: 14px;
-  border-radius: 3px;
+  width: 104px;
+  height: 13px;
+  border-radius: 4px;
 }
 
 .skeleton-block.daily-all-pill {
   width: 36px;
-  height: 22px;
+  height: 20px;
   flex: 0 0 auto;
   border-radius: 999px;
 }
@@ -190,7 +202,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  gap: 5px;
+  gap: 6px;
   padding-right: 2px;
 }
 
@@ -206,8 +218,8 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 0%;
-  gap: 5px;
-  margin-top: 0.55rem;
+  gap: 6px;
+  margin-top: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
@@ -220,8 +232,8 @@
   gap: 6px;
   flex: 0 0 auto;
   border: 1px solid #dce5dc;
-  border-radius: 0.55rem;
-  padding: 6px;
+  border-radius: 8px;
+  padding: 6px 8px;
   background: #ffffff;
 }
 
@@ -229,27 +241,27 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .skeleton-block.daily-checkbox {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .skeleton-block.daily-name {
-  width: 95px;
-  height: 14px;
-  border-radius: 3px;
+  width: 96px;
+  height: 13px;
+  border-radius: 4px;
 }
 
 .skeleton-block.daily-save-button {
   width: 100%;
-  height: 38px;
+  height: 40px;
   flex: 0 0 auto;
-  border-radius: 0.6rem;
+  border-radius: 8px;
 }
 
 .loading-list {
@@ -258,7 +270,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  gap: 0.45rem;
+  gap: 6px;
 }
 
 .report-skeleton-list {
@@ -266,24 +278,24 @@
   align-content: start;
   flex: 1 1 0%;
   min-height: 0;
-  gap: 12px;
+  gap: 8px;
 }
 
 .report-skeleton-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border: 1.5px solid #d5e2d8;
-  border-radius: 14px;
+  gap: 8px;
+  border: 1px solid #d5e2d8;
+  border-radius: 10px;
   background: #f8fbf9;
-  padding: 14px;
+  padding: 10px;
 }
 
 .report-skeleton-heading,
 .report-skeleton-actions {
   display: grid;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .report-skeleton-heading {
@@ -295,20 +307,20 @@
 }
 
 .skeleton-block.report-title {
-  width: min(60%, 150px);
-  height: 16px;
+  width: min(60%, 144px);
+  height: 15px;
 }
 
 .skeleton-block.report-count {
-  width: 62px;
-  height: 21px;
+  width: 58px;
+  height: 20px;
   border-radius: 999px;
 }
 
 .skeleton-block.report-action {
   width: 100%;
-  height: 38px;
-  border-radius: 10px;
+  height: 36px;
+  border-radius: 8px;
 }
 
 @keyframes shimmer {
@@ -328,12 +340,12 @@
 
 @media (max-width: 767px) {
   .daily-skeleton-form {
-    gap: 16px;
+    gap: 10px;
   }
 
   .skeleton-block.daily-date-input {
-    height: 42px;
-    border-radius: 10px;
+    height: 40px;
+    border-radius: 8px;
   }
 
   .daily-skeleton-selection-grid {
@@ -349,30 +361,30 @@
   }
 
   .daily-skeleton-panel:last-child {
-    min-height: 150px;
+    min-height: 132px;
     flex: 1 0 auto;
   }
 
   .daily-skeleton-chip-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: 38px;
-    max-height: 108px;
-    gap: 8px;
+    grid-auto-rows: 34px;
+    max-height: 96px;
+    gap: 6px;
   }
 
   .skeleton-block.daily-chip {
-    height: 38px;
+    height: 34px;
   }
 
   .daily-skeleton-rows {
-    gap: 10px;
+    gap: 6px;
   }
 
   .daily-skeleton-row {
     gap: 6px;
     border-color: #e2e8f0;
-    border-radius: 10px;
-    padding: 12px;
+    border-radius: 8px;
+    padding: 8px 10px;
   }
 
   .daily-skeleton-row-details {
@@ -380,13 +392,13 @@
   }
 
   .skeleton-block.daily-checkbox {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   .skeleton-block.daily-save-button {
-    height: 46px;
-    border-radius: 12px;
+    height: 40px;
+    border-radius: 8px;
     margin-top: auto;
   }
 }

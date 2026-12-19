@@ -154,11 +154,7 @@ export class BiometricAuthService {
 
       const restored = { token: session['token'], user: session['user'] };
       if (isJwtExpired(restored.token)) {
-        try {
-          await this.clearSavedSession();
-        } catch (error) {
-          console.error('Could not clear the expired fingerprint session.', error);
-        }
+        await this.clearSavedSession();
         throw new Error(SESSION_EXPIRED_MESSAGE);
       }
       return restored;
@@ -194,9 +190,10 @@ export class BiometricAuthService {
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
         await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
       }
+    } catch (error) {
+      console.warn('Could not delete saved biometric credentials.', error);
     } finally {
       this.setEnabled(false);
-      this.enabledState.set(false);
       this.savedSessionState.set(false);
       this.biometricPendingState.set(false);
     }
@@ -209,7 +206,11 @@ export class BiometricAuthService {
     const wasLegacyEnabled = localStorage.getItem(LEGACY_BIOMETRIC_ENABLED_KEY) === 'true';
     localStorage.removeItem(LEGACY_BIOMETRIC_ENABLED_KEY);
     if (wasLegacyEnabled && !this.isEnabledInStorage()) {
-      await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
+      try {
+        await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
+      } catch (error) {
+        console.warn('Could not delete legacy biometric credentials.', error);
+      }
     }
 
     if (!result.isAvailable) {

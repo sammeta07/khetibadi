@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { Farm } from '../../../shared/models/farm.models';
 import { NormalizeTextDirective } from '../../../shared/directives/normalize-text.directive';
@@ -26,8 +26,14 @@ export class InviteSupervisorModalComponent {
     name: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
   });
 
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close();
+  }
+
   protected close(): void {
     if (!this.busy()) {
+      this.submitError.set('');
       this.closed.emit();
     }
   }
@@ -36,6 +42,7 @@ export class InviteSupervisorModalComponent {
     if (this.busy()) {
       return;
     }
+    this.submitError.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -47,7 +54,6 @@ export class InviteSupervisorModalComponent {
       this.submitError.set('Enter a valid email address or mobile number.');
       return;
     }
-    this.submitError.set('');
     this.busy.set(true);
     try {
       await this.inviteSupervisorModalService.sendInvite(

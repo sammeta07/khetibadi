@@ -61,7 +61,7 @@ export class LoginComponent implements OnInit {
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [],
+      validators: [Validators.required],
     }),
     rememberMe: new FormControl(Boolean(this.authState.rememberedLogin), { nonNullable: true }),
   });
@@ -80,11 +80,11 @@ export class LoginComponent implements OnInit {
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [],
+      validators: [Validators.required, Validators.minLength(6)],
     }),
     confirmPassword: new FormControl('', {
       nonNullable: true,
-      validators: [],
+      validators: [Validators.required],
     }),
   });
   protected isCreateAccountOpen = false;
@@ -107,17 +107,20 @@ export class LoginComponent implements OnInit {
   }
 
   protected async onLogin(): Promise<void> {
+    if (this.authInProgress) {
+      return;
+    }
     this.errorMessage = '';
     this.successMessage = '';
-    if (this.form.invalid) {
+    const value = this.form.getRawValue();
+    const loginIdentifier = value.emailOrMobile.trim();
+    if (this.form.invalid || !loginIdentifier) {
       this.form.markAllAsTouched();
       this.errorMessage = 'Enter your email/mobile and password.';
       return;
     }
 
     this.isSubmitting = true;
-    const value = this.form.getRawValue();
-    const loginIdentifier = value.emailOrMobile.trim();
     this.authState.setRememberedLogin(loginIdentifier, value.rememberMe);
 
     await firstValueFrom(
@@ -166,12 +169,19 @@ export class LoginComponent implements OnInit {
         console.error('Could not securely save remembered sign-in credentials.', error);
       }
     } else {
-      await this.credentialStorage.clear();
+      try {
+        await this.credentialStorage.clear();
+      } catch (error) {
+        console.warn('Could not clear remembered sign-in credentials.', error);
+      }
     }
     await this.applyAuthenticatedUser(login.token, login.user, rememberMe);
   }
 
   protected async registerAccount(): Promise<void> {
+    if (this.authInProgress) {
+      return;
+    }
     this.errorMessage = '';
     this.successMessage = '';
     if (this.registerForm.invalid) {
@@ -309,5 +319,4 @@ export class LoginComponent implements OnInit {
       });
     }
   }
-
 }

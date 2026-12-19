@@ -55,8 +55,8 @@ button:disabled {
 
 select {
   max-width: 100%;
-  min-height: 44px;
-  font-size: 16px;
+  min-height: 40px;
+  font-size: 14px;
   text-overflow: ellipsis;
 }
 
@@ -72,48 +72,49 @@ select {
   padding: 0;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(216, 235, 213, 0.5), transparent 34rem),
+    radial-gradient(ellipse at 12% 0%, rgba(216, 235, 213, 0.45), transparent 34rem),
     var(--page);
 }
 
-/* Topbar */
+/* Compact Topbar */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
   flex: 0 0 auto;
-  height: 48px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 max(0.75rem, calc((100% - 1120px) / 2));
+  gap: 8px;
+  padding: 0 max(10px, calc((100% - 1120px) / 2));
   border-bottom: 1px solid rgba(221, 229, 220, 0.95);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
 }
 
 .brand-small {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 6px;
   color: var(--green-950);
-  font-size: 0.96rem;
-  font-weight: 850;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .brand-logo-small {
   display: block;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  flex: 0 0 30px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex: 0 0 26px;
   object-fit: cover;
 }
 
-/* Clean Single-Row Right Controls */
+/* Clean Single-Row Right Controls with 40x40 Touch Hit-Boxes */
 .user-area {
   display: flex;
   align-items: center;
@@ -126,18 +127,32 @@ select {
 }
 
 .user-profile-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 1px solid #dce6dd;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--green-50);
-  color: inherit;
+  color: var(--green-950);
   cursor: pointer;
   font: inherit;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  /* Invisible 40x40 touch target */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  &:active {
+    transform: scale(0.94);
+    background: var(--green-100);
+  }
 
   &:focus-visible {
     outline: 2px solid var(--green-700);
@@ -146,35 +161,43 @@ select {
 }
 
 .profile-settings-icon {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .signout-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 30px;
-  width: 32px;
+  width: 30px;
   padding: 0;
   border: 1px solid #d5dfd5;
   border-radius: 8px;
   background: #ffffff;
   color: #48594e;
-  font-size: 0.74rem;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  transition: all 0.14s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+
+  /* Invisible 40x40 touch target */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
 
   svg {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -187,6 +210,10 @@ select {
     background: #fef4f3;
     color: #9e2d26;
   }
+
+  &:active {
+    transform: scale(0.94);
+  }
 }
 
 /* Main Workspace Container (Fits Exactly Between Topbar and Bottom Nav) */
@@ -198,13 +225,13 @@ select {
   max-width: 720px;
   min-height: 0;
   margin: 0 auto;
-  padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px calc(54px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 
 .dashboard:has(app-farms-hub) {
   margin-bottom: 0;
-  padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(54px + env(safe-area-inset-bottom, 0px));
 }
 
 .auth-screen {
@@ -227,48 +254,52 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .welcome-row h1 {
   margin: 0;
   color: var(--green-950);
-  font-size: clamp(1.1rem, 3vw, 1.45rem);
-  letter-spacing: -0.03em;
+  font-size: clamp(1rem, 2.8vw, 1.3rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
 
 .eyebrow {
-  margin: 0 0 0.15rem;
+  margin: 0 0 2px;
   color: var(--green-700);
-  font-size: 0.68rem;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
+/* Compact Underline Tabs */
 .tabs {
   flex: 0 0 auto;
   display: flex;
-  gap: 0.25rem;
+  gap: 4px;
   overflow-x: auto;
-  margin: 0 0 0.65rem;
+  margin: 0 0 8px;
   border-bottom: 1px solid var(--line);
 }
 
 .tabs button,
 .tabs a {
   flex: 0 0 auto;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 0.5rem 0.8rem;
+  padding: 6px 10px;
   background: transparent;
   color: #6f7a72;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .tabs button.active,
@@ -277,25 +308,26 @@ select {
   color: var(--green-800);
 }
 
+/* Compact Scrollable Filter / Context Chips */
 .context-chips {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   overflow-x: auto;
-  padding: 6px 0;
+  padding: 4px 0;
   scrollbar-width: none;
   white-space: nowrap;
 }
 
 select option {
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding: 8px 10px;
   background: #ffffff;
   color: #173a2a;
-  font-size: 16px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.3;
   white-space: normal;
 }
 
@@ -318,37 +350,38 @@ select option:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   border: 1px solid #d5e2d6;
   border-radius: 999px;
-  padding: 5px 13px;
+  padding: 4px 11px;
   background: #fff;
   color: #475569;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .context-chip.active {
   border-color: #86efac;
   background: #dcfce7;
   color: #1b5e20;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .context-chip-count {
-  min-width: 18px;
-  min-height: 18px;
+  min-width: 17px;
+  min-height: 17px;
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
-  padding: 0 5px;
+  padding: 0 4px;
   background: #e2e8f0;
   color: #475569;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -357,11 +390,12 @@ select option:disabled {
   color: #1b5e20;
 }
 
+/* Compact Segmented Pill Tabs */
 .segmented-tabs {
   box-sizing: border-box;
   display: flex;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
   overflow-x: auto;
@@ -378,31 +412,36 @@ select option:disabled {
 .segmented-tab {
   box-sizing: border-box;
   flex: 0 0 auto;
-  height: 36px;
-  min-height: 36px;
+  height: 34px;
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid #d5e2d6;
   border-radius: 9999px;
-  padding: 0 16px;
+  padding: 0 13px;
   background: #fff;
   color: #1b5e20;
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.15;
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+
+  &:active {
+    transform: scale(0.97);
+  }
 }
 
 .segmented-tab.active {
   border-color: #86efac;
   background: #dcfce7;
   color: #1b5e20;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .segmented-tab:focus-visible {
@@ -410,35 +449,43 @@ select option:disabled {
   outline-offset: 2px;
 }
 
+/* Compact Thumb-Zone Bottom Navigation */
 .bottom-nav {
   position: fixed;
   z-index: 40;
   right: 0;
   bottom: 0;
   left: 0;
-  height: calc(58px + env(safe-area-inset-bottom, 0px));
+  height: calc(54px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 4px max(2px, calc((100% - 720px) / 2)) env(safe-area-inset-bottom, 0px);
+  padding: 3px max(4px, calc((100% - 720px) / 2)) env(safe-area-inset-bottom, 0px);
   border-top: 1px solid #e2e8f0;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(8px);
 }
 
 .bottom-nav-item {
   flex: 1 1 0;
   min-width: 0;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   color: #64748b;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1.15;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
   text-decoration: none;
   white-space: nowrap;
+  transition: color 0.12s ease, transform 0.08s ease;
+
+  &:active {
+    transform: scale(0.95);
+  }
 }
 
 .bottom-nav-icon {
@@ -446,12 +493,13 @@ select option:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  min-height: 26px;
+  min-width: 36px;
+  min-height: 24px;
   border-radius: 999px;
-  padding: 3px 4px;
+  padding: 2px 6px;
   background: transparent;
   color: #64748b;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .bottom-nav-icon svg {
@@ -459,7 +507,7 @@ select option:disabled {
   height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -477,9 +525,9 @@ select option:disabled {
 .bottom-nav-count {
   position: absolute;
   top: -3px;
-  right: 4px;
-  min-width: 16px;
-  height: 16px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
   display: inline-grid;
   place-items: center;
   border: 1px solid #fff;
@@ -496,12 +544,13 @@ select option:disabled {
   background: #1b5e20;
 }
 
+/* Compact Panel & Buttons */
 .panel {
   border: 1px solid rgba(226, 233, 226, 0.92);
   border-radius: 10px;
   background: var(--surface);
   padding: 8px 10px;
-  box-shadow: 0 0.35rem 1rem rgba(32, 54, 38, 0.045);
+  box-shadow: 0 1px 3px rgba(32, 54, 38, 0.04);
 }
 
 .button {
@@ -509,16 +558,18 @@ select option:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   border: 1px solid transparent;
-  border-radius: 0.6rem;
-  padding: 0.4rem 0.8rem;
-  font-size: 0.8rem;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
   font-weight: 700;
-  transition: background 140ms ease, transform 140ms ease, border-color 140ms ease;
+  line-height: 1.2;
+  transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 
 .button-primary {
@@ -542,12 +593,12 @@ select option:disabled {
 }
 
 .notice {
-  margin: 0 0 0.55rem;
+  margin: 0 0 8px;
   border: 1px solid;
-  border-radius: 0.6rem;
-  padding: 0.5rem 0.7rem;
-  font-size: 0.78rem;
-  line-height: 1.4;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  line-height: 1.3;
   white-space: pre-line;
 }
 
@@ -565,26 +616,26 @@ select option:disabled {
 
 @media (max-width: 700px) {
   .topbar {
-    height: calc(48px + env(safe-area-inset-top, 12px));
+    height: calc(44px + env(safe-area-inset-top, 0px));
     gap: 6px;
-    padding: env(safe-area-inset-top, 12px) 0.5rem 0;
+    padding: env(safe-area-inset-top, 0px) 10px 0;
   }
 
   .dashboard {
-    padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 10px calc(54px + env(safe-area-inset-bottom, 0px));
   }
 
   .dashboard:has(app-farms-hub) {
-    padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(54px + env(safe-area-inset-bottom, 0px));
   }
 
   .brand-small {
-    gap: 0.35rem;
-    font-size: 0.88rem;
+    gap: 6px;
+    font-size: 14.5px;
   }
 
   .user-area {
-    gap: 6px;
+    gap: 8px;
   }
 
   .user-profile-pill {
@@ -593,8 +644,6 @@ select option:disabled {
     flex: 0 0 30px;
     justify-content: center;
     padding: 0;
-    border: 0;
-    background: transparent;
   }
 
   .user-chip-name {
@@ -602,10 +651,9 @@ select option:disabled {
   }
 
   .signout-btn {
-    height: 28px;
-    gap: 0.25rem;
-    padding: 0 7px;
-    font-size: 0.66rem;
+    height: 30px;
+    width: 30px;
+    padding: 0;
   }
 }
 
@@ -622,10 +670,10 @@ select option:disabled {
 
 @media (min-width: 768px) {
   .dashboard {
-    padding: 10px 10px calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px calc(54px + env(safe-area-inset-bottom, 0px));
   }
 
   .dashboard:has(app-farms-hub) {
-    padding: 0 0 calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(54px + env(safe-area-inset-bottom, 0px));
   }
 }

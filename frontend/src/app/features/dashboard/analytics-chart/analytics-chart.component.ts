@@ -3,6 +3,13 @@ import type { Chart, ChartData, ChartOptions, ChartType, Plugin } from 'chart.js
 import { AnalyticsChartService } from './analytics-chart.service';
 import type { AnalyticsChartModel } from './analytics-chart.models';
 
+const INR_CURRENCY_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const BAR_VALUE_LABELS_PLUGIN: Plugin = {
   id: 'barValueLabels',
   afterDatasetsDraw(chart) {
@@ -18,12 +25,7 @@ const BAR_VALUE_LABELS_PLUGIN: Plugin = {
       const total = values.reduce((sum, value) => sum + value, 0);
       meta.data.forEach((element, index) => {
         const value = values[index];
-        const amount = new Intl.NumberFormat('en-IN', {
-          style: 'currency',
-          currency: 'INR',
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }).format(value);
+        const amount = INR_CURRENCY_FORMATTER.format(value);
         const percentage = chart.data.datasets.length === 1 && total > 0
           ? ` · ${Math.round((value / total) * 100)}%`
           : '';

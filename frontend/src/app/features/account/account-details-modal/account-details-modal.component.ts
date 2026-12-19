@@ -57,10 +57,13 @@ export class AccountDetailsModalComponent implements OnInit {
   }
 
   protected userInitials(): string {
-    const parts = (this.user?.name || 'KB').trim().split(/\s+/);
+    const parts = (this.user?.name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) {
+      return 'KB';
+    }
     return parts
       .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
+      .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
   }
 
@@ -103,7 +106,10 @@ export class AccountDetailsModalComponent implements OnInit {
     if (this.profileBusy()) {
       return;
     }
-    if (this.profileForm.invalid) {
+    const { name, mobile } = this.profileForm.getRawValue();
+    const trimmedName = name.trim();
+    const trimmedMobile = mobile.trim();
+    if (this.profileForm.invalid || !trimmedName || !trimmedMobile) {
       this.profileForm.markAllAsTouched();
       this.profileError.set('Enter a valid name and mobile number.');
       return;
@@ -111,8 +117,7 @@ export class AccountDetailsModalComponent implements OnInit {
 
     this.profileBusy.set(true);
     try {
-      const { name, mobile } = this.profileForm.getRawValue();
-      const input: UpdateAccountProfileInput = { name: name.trim(), mobile: mobile.trim() };
+      const input: UpdateAccountProfileInput = { name: trimmedName, mobile: trimmedMobile };
       const updatedUser = await this.account.updateProfile(input);
       this.authState.setUser(updatedUser);
       this.notifications.success('Profile updated.');
@@ -145,6 +150,9 @@ export class AccountDetailsModalComponent implements OnInit {
       const input: ChangeAccountPasswordInput = { currentPassword, newPassword };
       await this.account.changePassword(input);
       this.passwordForm.reset();
+      this.showCurrentPassword.set(false);
+      this.showNewPassword.set(false);
+      this.showConfirmPassword.set(false);
       this.notifications.success('Password updated.');
     } catch (error) {
       this.passwordError.set(error instanceof Error ? error.message : 'Could not update your password.');
@@ -154,7 +162,8 @@ export class AccountDetailsModalComponent implements OnInit {
   }
 
   protected async setBiometricLogin(event: Event): Promise<void> {
-    const enabled = (event.target as HTMLInputElement).checked;
+    const input = event.target as HTMLInputElement;
+    const enabled = input.checked;
     this.biometricBusy.set(true);
     try {
       if (enabled) {
@@ -170,6 +179,7 @@ export class AccountDetailsModalComponent implements OnInit {
         this.notifications.success('Fingerprint Login disabled.');
       }
     } catch (error) {
+      input.checked = this.biometricAuth.enabled();
       this.notifications.error(
         error instanceof Error ? error.message : 'Could not update Fingerprint Login. Try again.',
       );

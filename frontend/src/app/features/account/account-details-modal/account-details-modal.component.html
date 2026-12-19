@@ -17,7 +17,7 @@
         <div class="account-avatar" aria-hidden="true">{{ userInitials() }}</div>
         <div class="account-identity-info">
           <strong>{{ user.name }}</strong>
-          <span>{{ user.mobile ? user.mobile + ' · ' : '' }}{{ user.email }}</span>
+          <span>{{ user.mobile ?? '' }}{{ user.mobile && user.email ? ' · ' : '' }}{{ user.email ?? '' }}</span>
           <span class="account-role-badge">{{ activeRole() }}</span>
         </div>
       </div>

@@ -14,6 +14,6 @@ export class ChunkActionsService {
         }
       }
     `);
-    return result.getChunkActions;
+    return result.getChunkActions ?? [];
   }
 }

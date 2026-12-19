@@ -81,7 +81,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId });
-    return response.farmWorkers;
+    return response.farmWorkers ?? [];
   }
 
   async getAttendance(farmId: string, date: string): Promise<WorkerAttendance[]> {
@@ -92,7 +92,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId, date });
-    return response.workerAttendance;
+    return response.workerAttendance ?? [];
   }
 
   async getAttendanceMonth(farmId: string, month: string): Promise<WorkerAttendanceRecord[]> {
@@ -103,7 +103,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId, month });
-    return response.workerAttendanceMonth;
+    return response.workerAttendanceMonth ?? [];
   }
 
   async getAttendanceRange(
@@ -118,7 +118,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId, fromDate, toDate });
-    return response.workerAttendanceRange;
+    return response.workerAttendanceRange ?? [];
   }
 
   async getLedger(farmId: string, cycleFilter: WorkerCycleFilter): Promise<WorkerLedgerEntry[]> {
@@ -129,7 +129,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId, cycleFilter });
-    return response.workerLedger;
+    return response.workerLedger ?? [];
   }
 
   async hasRecordedActivity(farmId: string): Promise<boolean> {
@@ -200,7 +200,7 @@ export class FarmWorkersService {
         }
       }
     `, { farmId, date });
-    return response.markAllWorkersPresent;
+    return response.markAllWorkersPresent ?? [];
   }
 
   async recordPayment(farmId: string, input: WorkerPaymentInput): Promise<void> {

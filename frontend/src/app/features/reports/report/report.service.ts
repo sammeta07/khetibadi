@@ -20,9 +20,9 @@ export class ReportService {
         getFarmChunks(farmId: $farmId) { id farm_id chunk_code }
       }`,
       { farmId },
-      (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmChunks)),
+      (fresh) => onRefresh?.(this.mapPlots(fresh.getFarmChunks ?? [])),
     );
-    return this.mapPlots(result.getFarmChunks);
+    return this.mapPlots(result.getFarmChunks ?? []);
   }
 
   async getFarmReport(
@@ -43,9 +43,15 @@ export class ReportService {
         }
       }`,
       { farmId, fromDate, toDate, chunkId },
-      (fresh) => onRefresh?.(fresh.getFarmReport),
+      (fresh) => onRefresh?.({
+        plantations: fresh.getFarmReport?.plantations ?? [],
+        dailyEntries: fresh.getFarmReport?.dailyEntries ?? [],
+      }),
     );
-    return result.getFarmReport;
+    return {
+      plantations: result.getFarmReport?.plantations ?? [],
+      dailyEntries: result.getFarmReport?.dailyEntries ?? [],
+    };
   }
 
   async getFarmCurrentCycleInsights(
@@ -64,11 +70,11 @@ export class ReportService {
         godownStockValue(farmId: $farmId)
       }
     `, { farmId }, (fresh) => {
-      onRefresh?.(fresh.getFarmCurrentCycleInsights, fresh.godownStockValue);
+      onRefresh?.(fresh.getFarmCurrentCycleInsights, fresh.godownStockValue ?? 0);
     });
     return {
       insights: result.getFarmCurrentCycleInsights,
-      stockValue: result.godownStockValue,
+      stockValue: result.godownStockValue ?? 0,
     };
   }
 
@@ -80,7 +86,7 @@ export class ReportService {
         }
       }
     `, { farmId, chunkId });
-    return result.getChunkCycles;
+    return result.getChunkCycles ?? [];
   }
 
   async getChunkCycleInsights(

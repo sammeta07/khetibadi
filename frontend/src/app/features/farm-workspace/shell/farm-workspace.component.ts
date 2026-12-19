@@ -128,7 +128,7 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly usageItemsError = signal('');
   public readonly usageSaveError = signal('');
   public readonly usageSearch = signal('');
-  public readonly usageQuantities = signal<Map<string, number | null>>(new Map());
+  public readonly usageQuantities = signal(new Map<string, number | null>());
   public readonly usageSaving = signal(false);
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
   public readonly harvestableChunks = computed(() =>
@@ -151,7 +151,9 @@ export class FarmWorkspaceComponent implements OnInit {
     if (totals.size === 0) {
       return 'Not set';
     }
-    return [...totals].map(([unit, amount]) => `${new Intl.NumberFormat().format(amount)} ${unit}`).join(' · ');
+    return [...totals]
+      .map(([unit, amount]) => `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(amount)} ${unit}`)
+      .join(' · ');
   });
   public readonly selectedChunkCode = computed(() =>
     this.chunks().find((chunk) => chunk.id === this.plantationChunkId())?.plot_code ?? '',
@@ -179,6 +181,7 @@ export class FarmWorkspaceComponent implements OnInit {
   private workspaceRequestId = 0;
   private workspaceDataLoadedFarmId = '';
   private workspaceLoadPromise?: Promise<void>;
+  private plantationMaterialsRequestId = 0;
   private chunkActionMaterialsRequestId = 0;
   private usageItemsRequestId = 0;
   private insightsContextLoadedFarmId = '';
@@ -199,6 +202,7 @@ export class FarmWorkspaceComponent implements OnInit {
         this.authState.setActiveFarmId(this.farmId);
         if (farmChanged) {
           this.workspaceRequestId += 1;
+          this.plantationMaterialsRequestId += 1;
           this.workspaceDataLoadedFarmId = '';
           this.workspaceLoadPromise = undefined;
           this.insightsContextLoadedFarmId = '';
@@ -346,6 +350,9 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public async addChunks(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.busy()) {
+      return;
+    }
     this.clearMessages();
     const chunkCodes = this.parseChunkCodes(this.chunkCodes());
     if (!chunkCodes) {
@@ -402,7 +409,6 @@ export class FarmWorkspaceComponent implements OnInit {
       this.busy.set(false);
     }
   }
-
 
   public handleChunkAction(chunk: Plot, action: ChunkAction): void {
     if (action.code === 'PLANTATION') {
@@ -1011,6 +1017,7 @@ export class FarmWorkspaceComponent implements OnInit {
       this.updatePlantationOutputLock(plantation.output_name);
     }
     if (!plantation) {
+      const requestId = ++this.plantationMaterialsRequestId;
       this.plantationMaterials.set([]);
       this.plantationMaterialsError.set('');
       this.plantationMaterialsLoading.set(true);
@@ -1018,6 +1025,9 @@ export class FarmWorkspaceComponent implements OnInit {
         this.godownService.getItems(this.requireValidFarmId()),
         this.godownService.getStockSummary(this.requireValidFarmId()),
       ]).then(([items, stocks]) => {
+        if (requestId !== this.plantationMaterialsRequestId || this.plantationChunkId() !== chunkId) {
+          return;
+        }
         const availableStockByItemId = new Map(
           stocks.map((stock) => [stock.itemId, stock.availableQty]),
         );
@@ -1032,10 +1042,16 @@ export class FarmWorkspaceComponent implements OnInit {
           }),
         );
       }).catch((error: unknown) => {
-        this.plantationMaterialsError.set(
-          error instanceof Error ? error.message : 'Planting materials could not be loaded.',
-        );
-      }).finally(() => this.plantationMaterialsLoading.set(false));
+        if (requestId === this.plantationMaterialsRequestId) {
+          this.plantationMaterialsError.set(
+            error instanceof Error ? error.message : 'Planting materials could not be loaded.',
+          );
+        }
+      }).finally(() => {
+        if (requestId === this.plantationMaterialsRequestId) {
+          this.plantationMaterialsLoading.set(false);
+        }
+      });
     }
   }
 
@@ -1058,11 +1074,13 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   public closePlantationForm(): void {
+    this.plantationMaterialsRequestId += 1;
     this.plantationChunkId.set('');
     this.editingPlantation.set(null);
     this.plantationForm.controls.expectedYieldType.enable({ emitEvent: false });
     this.plantationForm.controls.expectedYieldUnit.enable({ emitEvent: false });
     this.plantationOutputLock.set(null);
+    this.plantationMaterialsLoading.set(false);
     this.plantationMaterialsError.set('');
     this.setPlantingMaterialValidators(false);
     this.plantationForm.reset({
@@ -1121,6 +1139,9 @@ export class FarmWorkspaceComponent implements OnInit {
   }
 
   public async savePlantation(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
     this.clearMessages();
     if (!this.plantationChunkId() || this.plantationForm.invalid) {
       this.plantationForm.markAllAsTouched();
@@ -1242,6 +1263,9 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public async addFertilizer(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.busy()) {
+      return;
+    }
     this.clearMessages();
     const name = this.fertilizerName().trim();
     const totalQuantity = Number(this.fertilizerInitialQuantity());
@@ -1624,5 +1648,4 @@ export class FarmWorkspaceComponent implements OnInit {
       value <= 9999999999.99 &&
       Math.abs(value * 100 - Math.round(value * 100)) <= 1e-8;
   }
-
 }

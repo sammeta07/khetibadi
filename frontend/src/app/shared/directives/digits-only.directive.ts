@@ -12,6 +12,8 @@ const navigationKeys = new Set([
   'End',
   'Enter',
   'Escape',
+  'Unidentified',
+  'Process',
 ]);
 
 @Directive({
@@ -57,12 +59,14 @@ export class DigitsOnlyDirective {
     event.preventDefault();
     const input = this.element.nativeElement;
     const pastedText = event.clipboardData?.getData('text') ?? '';
+    const sanitizedPaste = this.sanitize(pastedText);
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
-    const nextValue = `${input.value.slice(0, start)}${this.sanitize(pastedText)}${input.value.slice(end)}`;
+    const nextValue = `${input.value.slice(0, start)}${sanitizedPaste}${input.value.slice(end)}`;
     this.setSanitizedValue(nextValue);
     if (input.type !== 'number') {
-      input.setSelectionRange(start + this.sanitize(pastedText).length, start + this.sanitize(pastedText).length);
+      const cursor = Math.min(start + sanitizedPaste.length, input.value.length);
+      input.setSelectionRange(cursor, cursor);
     }
   }
 

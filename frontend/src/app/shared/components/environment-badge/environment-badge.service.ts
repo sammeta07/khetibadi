@@ -3,11 +3,12 @@ import type { EnvironmentBadgeModel } from './environment-badge.models';
 
 @Injectable({ providedIn: 'root' })
 export class EnvironmentBadgeService {
-  getBadge(environmentName: string): EnvironmentBadgeModel | null {
-    if (environmentName === 'test') {
+  getBadge(environmentName: string | null | undefined): EnvironmentBadgeModel | null {
+    const normalized = environmentName?.trim().toLowerCase();
+    if (normalized === 'test') {
       return { label: 'TEST', variant: 'test' };
     }
-    if (environmentName === 'stage') {
+    if (normalized === 'stage') {
       return { label: 'STAGE', variant: 'stage' };
     }
     return null;

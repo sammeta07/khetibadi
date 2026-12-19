@@ -245,6 +245,7 @@ export class FarmAnalyticsComponent implements OnChanges {
       this.selectedCycleId.set('');
       this.farmInvitations.set([]);
       this.invitationError.set('');
+      this.revokingInvitationId.set('');
     }
 
     if (this.chunk()) {
@@ -306,7 +307,7 @@ export class FarmAnalyticsComponent implements OnChanges {
     const date = new Date(`${value.slice(0, 10)}T00:00:00`);
     return Number.isNaN(date.getTime())
       ? value
-      : new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+      : new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
   }
 
   protected formatMoney(value: number): string {
@@ -318,7 +319,7 @@ export class FarmAnalyticsComponent implements OnChanges {
   }
 
   protected formatQuantity(value: number): string {
-    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value);
   }
 
   protected wrapCategoryLabel(value: string): string[] {
@@ -389,16 +390,23 @@ export class FarmAnalyticsComponent implements OnChanges {
   }
 
   protected async loadTeam(): Promise<void> {
-    if (this.role() !== 'OWNER') {
+    const farmId = this.farmId();
+    if (this.role() !== 'OWNER' || !farmId) {
       return;
     }
+    const requestId = this.requestId;
     this.invitationError.set('');
     try {
-      this.farmInvitations.set(await this.farmsDataService.getFarmInvitations(this.farmId()));
+      const invitations = await this.farmsDataService.getFarmInvitations(farmId);
+      if (requestId === this.requestId && farmId === this.farmId()) {
+        this.farmInvitations.set(invitations);
+      }
     } catch (error) {
-      this.invitationError.set(
-        error instanceof Error ? error.message : 'Could not load team invitations.',
-      );
+      if (requestId === this.requestId && farmId === this.farmId()) {
+        this.invitationError.set(
+          error instanceof Error ? error.message : 'Could not load team invitations.',
+        );
+      }
     }
   }
 
@@ -406,17 +414,22 @@ export class FarmAnalyticsComponent implements OnChanges {
     if (this.revokingInvitationId() || invitation.status !== 'PENDING') {
       return;
     }
+    const farmId = this.farmId();
     this.revokingInvitationId.set(invitation.id);
     this.invitationError.set('');
     try {
       await this.farmsDataService.revokeInvitation(invitation.id);
-      this.farmInvitations.update((invitations) => invitations.map((item) =>
-        item.id === invitation.id ? { ...item, status: 'CANCELLED' } : item,
-      ));
+      if (farmId === this.farmId()) {
+        this.farmInvitations.update((invitations) => invitations.map((item) =>
+          item.id === invitation.id ? { ...item, status: 'CANCELLED' } : item,
+        ));
+      }
       this.notifications.success('Invitation cancelled.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not cancel the invitation.';
-      this.invitationError.set(message);
+      if (farmId === this.farmId()) {
+        this.invitationError.set(message);
+      }
       this.notifications.error(message);
     } finally {
       this.revokingInvitationId.set('');

@@ -83,10 +83,13 @@ export class FarmSetupComponent implements OnInit {
   }
 
   protected async registerFarm(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
     this.clearMessages();
     const value = this.farmForm.getRawValue();
-    const totalArea = value.totalArea;
-    if (this.farmForm.invalid || totalArea === null) {
+    const parsedArea = value.totalArea === null ? NaN : Number(value.totalArea);
+    if (this.farmForm.invalid || !Number.isFinite(parsedArea) || parsedArea < 0.01) {
       this.farmForm.markAllAsTouched();
       return;
     }
@@ -95,7 +98,7 @@ export class FarmSetupComponent implements OnInit {
       const result = await this.setupService.createFarm({
         farmName: value.farmName.trim(),
         location: value.location.trim(),
-        totalArea,
+        totalArea: parsedArea,
       });
       this.farm = result;
       this.farmForm.controls.farmName.reset('');
@@ -111,7 +114,7 @@ export class FarmSetupComponent implements OnInit {
       this.authState.setActiveFarmId(result.id);
       this.authState.setRegistrationMobile('');
       await this.loadMasterData();
-      this.successMessage = 'Farm registered. Add plots and fertilizers next.';
+      this.successMessage = 'Farm registered. Invite a supervisor or finish setup.';
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not register the farm.';
     } finally {
@@ -127,6 +130,10 @@ export class FarmSetupComponent implements OnInit {
     }
     const value = this.fertilizerForm.getRawValue();
     const name = value.name.trim();
+    if (!name) {
+      this.fertilizerForm.markAllAsTouched();
+      return;
+    }
     if (this.addedFertilizers.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
       this.errorMessage = 'That fertilizer is already in the list.';
       return;
@@ -143,7 +150,7 @@ export class FarmSetupComponent implements OnInit {
   }
 
   protected async saveMasters(): Promise<void> {
-    if (!this.farm) {
+    if (!this.farm || this.busy) {
       return;
     }
     this.clearMessages();
@@ -174,7 +181,7 @@ export class FarmSetupComponent implements OnInit {
   }
 
   protected async addWorker(): Promise<void> {
-    if (!this.farm) {
+    if (!this.farm || this.busy) {
       return;
     }
     this.clearMessages();
@@ -185,48 +192,55 @@ export class FarmSetupComponent implements OnInit {
     this.busy = true;
     try {
       const value = this.workerForm.getRawValue();
+      const email = value.email.trim();
       await this.setupService.addWorker({
         farmId: this.farm.id,
-        workerName: value.email.trim(),
-        workerMobile: value.email.trim(),
+        workerName: email,
+        workerMobile: email,
       });
       this.workerForm.reset({ email: '' });
       await this.loadMasterData();
-      this.successMessage = 'Worker added to this farm.';
+      this.successMessage = 'Supervisor invitation sent.';
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not add worker.';
+      this.errorMessage = error instanceof Error ? error.message : 'Could not send supervisor invitation.';
     } finally {
       this.busy = false;
     }
   }
 
   protected async setWorkerActive(worker: FarmWorkerSummary, isActive: boolean): Promise<void> {
-    if (!this.farm) {
+    if (!this.farm || this.busy) {
       return;
     }
     this.clearMessages();
+    this.busy = true;
     try {
       await this.setupService.setWorkerActive(this.farm.id, worker.id, isActive);
       await this.loadMasterData();
       if (!isActive) {
-        this.successMessage = 'Worker access removed.';
+        this.successMessage = 'Supervisor access removed.';
       }
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Could not update worker access.';
+      this.errorMessage = error instanceof Error ? error.message : 'Could not update supervisor access.';
+    } finally {
+      this.busy = false;
     }
   }
 
   protected async setFertilizerActive(fertilizerId: string, isActive: boolean): Promise<void> {
-    if (!this.farm) {
+    if (!this.farm || this.busy) {
       return;
     }
     this.clearMessages();
+    this.busy = true;
     try {
       await this.setupService.setFertilizerActive(this.farm.id, fertilizerId, isActive);
       await this.loadMasterData();
       this.successMessage = isActive ? 'Fertilizer activated.' : 'Fertilizer deactivated.';
     } catch (error) {
       this.errorMessage = error instanceof Error ? error.message : 'Could not update fertilizer access.';
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -247,7 +261,7 @@ export class FarmSetupComponent implements OnInit {
   }
 
   protected finishSetup(): void {
-    void this.router.navigate(['/farms', 'managed']);
+    void this.router.navigate(['/farms', 'my-farms']);
   }
 
   private async loadMasterData(): Promise<void> {

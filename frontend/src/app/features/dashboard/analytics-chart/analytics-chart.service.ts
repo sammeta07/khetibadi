@@ -14,11 +14,19 @@ export class AnalyticsChartService {
   updateChart(chart: Chart<ChartType>, model: AnalyticsChartModel): void {
     chart.data = model.data;
     chart.options = this.chartOptions(model.options);
+    (chart.config as ChartConfiguration<ChartType>).plugins = model.plugins ?? [];
     chart.update('none');
   }
 
   destroyChart(chart: Chart<ChartType> | null): void {
-    chart?.destroy();
+    if (!chart) {
+      return;
+    }
+    try {
+      chart.destroy();
+    } catch (error) {
+      console.warn('Could not destroy analytics chart instance.', error);
+    }
   }
 
   private configuration(model: AnalyticsChartModel): ChartConfiguration<ChartType> {
@@ -26,7 +34,7 @@ export class AnalyticsChartService {
       type: model.type,
       data: model.data,
       options: this.chartOptions(model.options),
-      plugins: model.plugins,
+      plugins: model.plugins ?? [],
     };
   }
 

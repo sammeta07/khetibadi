@@ -294,6 +294,7 @@ export class FarmWorkersComponent implements OnChanges {
     if (this.readOnly || this.paymentSaving()) {
       return;
     }
+    const farmId = this.farmId;
     const pending = this.ledger().filter((entry) =>
       entry.paymentCycle === 'MONTHLY' && entry.due > 0,
     );
@@ -306,7 +307,7 @@ export class FarmWorkersComponent implements OnChanges {
     let processed = 0;
     try {
       for (const entry of pending) {
-        await this.workersService.recordPayment(this.farmId, {
+        await this.workersService.recordPayment(farmId, {
           workerId: entry.workerId,
           date: this.todayDate,
           amount: entry.due,
@@ -314,17 +315,23 @@ export class FarmWorkersComponent implements OnChanges {
           paymentMode: 'CASH',
           note: `Monthly payment for ${this.attendanceMonthLabel()}`,
         });
-        this.applyPaidAmount(entry.workerId, entry.due);
+        if (this.farmId === farmId) {
+          this.applyPaidAmount(entry.workerId, entry.due);
+        }
         processed += 1;
       }
-      this.monthlyPaymentConfirmOpen.set(false);
-      await this.refreshLedgerSafely();
+      if (this.farmId === farmId) {
+        this.monthlyPaymentConfirmOpen.set(false);
+        await this.refreshLedgerSafely(farmId);
+      }
       this.notifications.success(`Monthly payments recorded for ${processed} workers.`);
     } catch (error) {
-      this.errorMessage.set(this.errorText(
-        error,
-        `Recorded payments for ${processed} of ${pending.length} workers. Retry the remaining balances.`,
-      ));
+      if (this.farmId === farmId) {
+        this.errorMessage.set(this.errorText(
+          error,
+          `Recorded payments for ${processed} of ${pending.length} workers. Retry the remaining balances.`,
+        ));
+      }
     } finally {
       this.paymentSaving.set(false);
     }
@@ -551,6 +558,7 @@ export class FarmWorkersComponent implements OnChanges {
     if (!date || date === this.selectedDate()) {
       return;
     }
+    const farmId = this.farmId;
     const previousDate = this.selectedDate();
     this.editingAttendanceRateIds.set(new Set());
     this.attendanceRateDrafts.update((drafts) => {
@@ -566,8 +574,8 @@ export class FarmWorkersComponent implements OnChanges {
     this.attendanceLoading.set(true);
     this.errorMessage.set('');
     try {
-      const rows = await this.workersService.getAttendance(this.farmId, date);
-      if (this.selectedDate() === date) {
+      const rows = await this.workersService.getAttendance(farmId, date);
+      if (this.farmId === farmId && this.selectedDate() === date) {
         this.attendance.update((current) => [
           ...current.filter((row) => row.date !== date),
           ...rows,
@@ -580,9 +588,13 @@ export class FarmWorkersComponent implements OnChanges {
         }
       }
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Could not load attendance for this date.'));
+      if (this.farmId === farmId && this.selectedDate() === date) {
+        this.errorMessage.set(this.errorText(error, 'Could not load attendance for this date.'));
+      }
     } finally {
-      this.attendanceLoading.set(false);
+      if (this.farmId === farmId && this.selectedDate() === date) {
+        this.attendanceLoading.set(false);
+      }
     }
   }
 
@@ -608,6 +620,7 @@ export class FarmWorkersComponent implements OnChanges {
     if (this.readOnly || this.attendanceSavingIds().has(worker.id)) {
       return false;
     }
+    const farmId = this.farmId;
     const previousRecord = fromRegister
       ? this.registerAttendanceFor(worker.id, date)
       : this.attendance().find((row) => row.workerId === worker.id && row.date === date);
@@ -617,7 +630,7 @@ export class FarmWorkersComponent implements OnChanges {
     const appliedDailyRate = dailyWage ?? previous?.appliedDailyRate ?? worker.dailyWage;
     const optimistic: WorkerAttendance = {
       id: previous?.id ?? `optimistic-${worker.id}-${date}`,
-      farmId: this.farmId,
+      farmId,
       workerId: worker.id,
       date,
       status,
@@ -636,19 +649,23 @@ export class FarmWorkersComponent implements OnChanges {
     this.errorMessage.set('');
     try {
       const saved = await this.workersService.markAttendance(
-        this.farmId,
+        farmId,
         worker.id,
         date,
         status,
         appliedDailyRate,
       );
-      this.updateAttendanceRecord(saved, worker.id, date);
-      await this.refreshLedgerSafely();
+      if (this.farmId === farmId) {
+        this.updateAttendanceRecord(saved, worker.id, date);
+        await this.refreshLedgerSafely(farmId);
+      }
       return true;
     } catch (error) {
-      this.updateAttendanceRecord(previous, worker.id, date);
-      this.restoreLedgerEntry(worker.id, previousLedgerEntry);
-      this.errorMessage.set(this.errorText(error, 'Could not save attendance.'));
+      if (this.farmId === farmId) {
+        this.updateAttendanceRecord(previous, worker.id, date);
+        this.restoreLedgerEntry(worker.id, previousLedgerEntry);
+        this.errorMessage.set(this.errorText(error, 'Could not save attendance.'));
+      }
       return false;
     } finally {
       this.removePending(this.attendanceSavingIds, worker.id);
@@ -659,12 +676,13 @@ export class FarmWorkersComponent implements OnChanges {
     if (this.readOnly || this.markAllSaving()) {
       return;
     }
+    const farmId = this.farmId;
     const date = this.selectedDate();
     const active = this.activeWorkers();
     const previous = this.attendance();
     const presentRows = active.map((worker): WorkerAttendance => ({
       id: this.attendanceFor(worker.id)?.id ?? `optimistic-${worker.id}-${date}`,
-      farmId: this.farmId,
+      farmId,
       workerId: worker.id,
       date,
       status: 'PRESENT',
@@ -679,18 +697,20 @@ export class FarmWorkersComponent implements OnChanges {
     this.markAllSaving.set(true);
     this.errorMessage.set('');
     try {
-      const savedRows = await this.workersService.markAllPresent(this.farmId, date);
-      if (this.selectedDate() === date) {
+      const savedRows = await this.workersService.markAllPresent(farmId, date);
+      if (this.farmId === farmId && this.selectedDate() === date) {
         const activeIds = new Set(active.map((worker) => worker.id));
         this.attendance.update((rows) => [
           ...rows.filter((row) => row.date !== date || !activeIds.has(row.workerId)),
           ...savedRows,
         ]);
+        await this.refreshLedgerSafely(farmId);
       }
-      await this.refreshLedgerSafely();
     } catch (error) {
-      this.attendance.set(previous);
-      this.errorMessage.set(this.errorText(error, 'Could not mark all workers present.'));
+      if (this.farmId === farmId) {
+        this.attendance.set(previous);
+        this.errorMessage.set(this.errorText(error, 'Could not mark all workers present.'));
+      }
     } finally {
       this.markAllSaving.set(false);
     }
@@ -750,9 +770,9 @@ export class FarmWorkersComponent implements OnChanges {
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 12;
     const desiredHeight = Math.min(
-      this.workerRoleTagOptions.length * 56 + 8,
+      this.workerRoleTagOptions.length * 48 + 8,
       window.innerHeight * 0.55,
-      360,
+      340,
     );
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
@@ -789,29 +809,34 @@ export class FarmWorkersComponent implements OnChanges {
       this.workerForm.markAllAsTouched();
       return;
     }
+    const farmId = this.farmId;
     const form = this.workerForm.getRawValue();
     const current = this.editingWorker();
     this.workerSaving.set(true);
     this.errorMessage.set('');
     try {
-      const saved = await this.workersService.upsertWorker(this.farmId, {
+      const saved = await this.workersService.upsertWorker(farmId, {
         ...(current ? { id: current.id } : {}),
-        name: form.name,
+        name: form.name.trim(),
         mobile: form.mobile.trim() || null,
         roleTag: form.roleTag,
         paymentCycle: form.paymentCycle,
         dailyWage: Number(form.dailyWage),
       });
-      this.workers.update((rows) => [
-        ...rows.filter((worker) => worker.id !== saved.id),
-        saved,
-      ].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name)));
-      this.workerFormOpen.set(false);
-      this.editingWorker.set(null);
-      await this.refreshLedger();
+      if (this.farmId === farmId) {
+        this.workers.update((rows) => [
+          ...rows.filter((worker) => worker.id !== saved.id),
+          saved,
+        ].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name)));
+        this.workerFormOpen.set(false);
+        this.editingWorker.set(null);
+        await this.refreshLedgerSafely(farmId);
+      }
       this.notifications.success(current ? 'Worker details updated.' : 'Worker added.');
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Could not save worker details.'));
+      if (this.farmId === farmId) {
+        this.errorMessage.set(this.errorText(error, 'Could not save worker details.'));
+      }
     } finally {
       this.workerSaving.set(false);
     }
@@ -821,6 +846,7 @@ export class FarmWorkersComponent implements OnChanges {
     if (this.readOnly || this.activeSavingIds().has(worker.id)) {
       return;
     }
+    const farmId = this.farmId;
     const isActive = (event.target as HTMLInputElement).checked;
     const previous = worker.isActive;
     this.workers.update((rows) => rows.map((row) =>
@@ -829,15 +855,19 @@ export class FarmWorkersComponent implements OnChanges {
     this.addPending(this.activeSavingIds, worker.id);
     this.errorMessage.set('');
     try {
-      const saved = await this.workersService.setWorkerActive(this.farmId, worker.id, isActive);
-      this.workers.update((rows) => rows.map((row) =>
-        row.id === worker.id ? saved : row,
-      ));
+      const saved = await this.workersService.setWorkerActive(farmId, worker.id, isActive);
+      if (this.farmId === farmId) {
+        this.workers.update((rows) => rows.map((row) =>
+          row.id === worker.id ? saved : row,
+        ));
+      }
     } catch (error) {
-      this.workers.update((rows) => rows.map((row) =>
-        row.id === worker.id ? { ...row, isActive: previous } : row,
-      ));
-      this.errorMessage.set(this.errorText(error, 'Could not update worker status.'));
+      if (this.farmId === farmId) {
+        this.workers.update((rows) => rows.map((row) =>
+          row.id === worker.id ? { ...row, isActive: previous } : row,
+        ));
+        this.errorMessage.set(this.errorText(error, 'Could not update worker status.'));
+      }
     } finally {
       this.removePending(this.activeSavingIds, worker.id);
     }
@@ -869,12 +899,13 @@ export class FarmWorkersComponent implements OnChanges {
       this.paymentForm.markAllAsTouched();
       return;
     }
+    const farmId = this.farmId;
     const form = this.paymentForm.getRawValue();
     const amount = Number(form.amount);
     this.paymentSaving.set(true);
     this.errorMessage.set('');
     try {
-      await this.workersService.recordPayment(this.farmId, {
+      await this.workersService.recordPayment(farmId, {
         workerId: form.workerId,
         date: form.date,
         amount,
@@ -882,11 +913,15 @@ export class FarmWorkersComponent implements OnChanges {
         paymentMode: form.paymentMode,
         note: form.note.trim() || null,
       });
-      this.applyPaidAmount(form.workerId, amount);
-      this.paymentFormOpen.set(false);
+      if (this.farmId === farmId) {
+        this.applyPaidAmount(form.workerId, amount);
+        this.paymentFormOpen.set(false);
+      }
       this.notifications.success(this.selectedPaymentType() === 'ADVANCE' ? 'Advance recorded.' : 'Settlement recorded.');
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Could not record worker payment.'));
+      if (this.farmId === farmId) {
+        this.errorMessage.set(this.errorText(error, 'Could not record worker payment.'));
+      }
     } finally {
       this.paymentSaving.set(false);
     }
@@ -896,21 +931,26 @@ export class FarmWorkersComponent implements OnChanges {
     if (this.readOnly || entry.due <= 0 || this.paymentSaving()) {
       return;
     }
+    const farmId = this.farmId;
     this.paymentSaving.set(true);
     this.errorMessage.set('');
     try {
-      await this.workersService.recordPayment(this.farmId, {
+      await this.workersService.recordPayment(farmId, {
         workerId: entry.workerId,
-        date: getTodayDate(),
+        date: this.todayDate,
         amount: entry.due,
         paymentType: 'SETTLEMENT',
         paymentMode: 'CASH',
         note: null,
       });
-      this.applyPaidAmount(entry.workerId, entry.due);
+      if (this.farmId === farmId) {
+        this.applyPaidAmount(entry.workerId, entry.due);
+      }
       this.notifications.success('Due settled in cash.');
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Could not settle worker due.'));
+      if (this.farmId === farmId) {
+        this.errorMessage.set(this.errorText(error, 'Could not settle worker due.'));
+      }
     } finally {
       this.paymentSaving.set(false);
     }
@@ -1025,16 +1065,20 @@ export class FarmWorkersComponent implements OnChanges {
     return `${workerId}:${date}`;
   }
 
-  private async refreshLedger(): Promise<void> {
-    const latest = await this.workersService.getLedger(this.farmId, 'ALL');
-    this.ledger.set(latest);
+  private async refreshLedger(farmId = this.farmId): Promise<void> {
+    const latest = await this.workersService.getLedger(farmId, 'ALL');
+    if (this.farmId === farmId) {
+      this.ledger.set(latest);
+    }
   }
 
-  private async refreshLedgerSafely(): Promise<void> {
+  private async refreshLedgerSafely(farmId = this.farmId): Promise<void> {
     try {
-      await this.refreshLedger();
+      await this.refreshLedger(farmId);
     } catch (error) {
-      this.errorMessage.set(this.errorText(error, 'Attendance saved, but the worker ledger could not be refreshed.'));
+      if (this.farmId === farmId) {
+        this.errorMessage.set(this.errorText(error, 'Attendance saved, but the worker ledger could not be refreshed.'));
+      }
     }
   }
 

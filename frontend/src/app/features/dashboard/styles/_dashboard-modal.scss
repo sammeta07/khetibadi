@@ -1,6 +1,6 @@
 .modal-backdrop {
   position: fixed;
-  z-index: 900;
+  z-index: 200;
   inset: 0;
   display: grid;
   align-items: end;
@@ -8,7 +8,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0;
-  background: rgba(23, 58, 42, 0.38);
+  background: rgba(23, 58, 42, 0.42);
 }
 
 .bottom-sheet {
@@ -18,16 +18,17 @@
   max-height: 88dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 22px 22px 0 0;
+  border-radius: 14px 14px 0 0;
   background: #ffffff;
-  padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -10px 30px rgba(19, 37, 27, 0.16);
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 24px rgba(19, 37, 27, 0.16);
+  -webkit-overflow-scrolling: touch;
 }
 
 .invite-sheet .eyebrow {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   color: #2d6a4f;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -35,44 +36,46 @@
 
 .invite-intro {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   margin-bottom: 2px;
 
   h3 {
     margin: 0;
     color: #173a2a;
-    font-size: 0.96rem;
+    font-size: 14px;
+    font-weight: 800;
   }
 
   p,
   .invite-hint {
     margin: 0;
     color: #5c7064;
-    font-size: 0.8rem;
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.35;
   }
 }
 
 .invite-hint {
   margin: 0;
   color: #5c7064;
-  font-size: 0.78rem;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .bottom-sheet header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .bottom-sheet header h2 {
   margin: 0;
   color: #13251b;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 800;
+  line-height: 1.25;
 }
 
 .bottom-sheet h3 {
@@ -81,36 +84,49 @@
 }
 
 .modal-close {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 8px;
   background: #f1f6f2;
   color: #68756c;
-  font-size: 1.35rem;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  &:active {
+    background: #e2ece4;
+    transform: scale(0.94);
+  }
 }
 
 .modal-form {
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 8px;
 }
 
 .modal-form label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
   color: #293e32;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 650;
 }
 
 .required-marker,
@@ -119,7 +135,7 @@
 }
 
 .required-marker {
-  font-size: 0.78em;
+  font-size: 0.85em;
 }
 
 .field-error {
@@ -132,10 +148,10 @@
 .bottom-sheet select {
   display: block;
   width: 100%;
-  height: 42px;
+  height: 38px;
   border: 1.5px solid #cbd8cf;
-  border-radius: 10px;
-  padding: 0 12px;
+  border-radius: 8px;
+  padding: 0 10px;
   background: #f9fbf9;
   color: #13251b;
   font-size: 14px;
@@ -143,18 +159,18 @@
 }
 
 .bottom-sheet select {
-  height: 44px;
-  min-height: 44px;
-  padding: 8px 36px 8px 12px;
-  font-size: 16px;
-  line-height: 1.4;
+  height: 40px;
+  min-height: 40px;
+  padding: 6px 32px 6px 10px;
+  font-size: 14.5px;
+  line-height: 1.35;
 }
 
 .bottom-sheet input:focus,
 .bottom-sheet select:focus {
   outline: none;
   border-color: #2d6a4f;
-  box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.12);
+  box-shadow: 0 0 0 2px rgba(45, 106, 79, 0.14);
   background: #ffffff;
 }
 
@@ -166,16 +182,22 @@
 
 .modal-form .button {
   width: 100%;
-  height: 44px;
+  height: 40px;
   margin-top: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 9px;
   background: #2d6a4f;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }

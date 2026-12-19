@@ -12,6 +12,6 @@ export class SkeletonLoaderService {
       fertilizers: 'Loading fertilizers',
       report: 'Loading report',
     };
-    return labels[variant];
+    return labels[variant] ?? 'Loading';
   }
 }

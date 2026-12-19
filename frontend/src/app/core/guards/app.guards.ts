@@ -36,7 +36,7 @@ export const signedInGuard: CanActivateFn = (_route, state) => {
 export const ownerGuard: CanActivateFn = () => {
   const auth = inject(AuthStateService);
   const router = inject(Router);
-  return auth.isOwner() ? true : router.createUrlTree(['/farms', 'managed']);
+  return auth.isOwner() ? true : router.createUrlTree(['/farms', 'my-farms']);
 };
 
 export const managedFarmGuard: CanActivateFn = () => {
@@ -44,7 +44,7 @@ export const managedFarmGuard: CanActivateFn = () => {
   const router = inject(Router);
   return auth.activeFarm()?.role === 'Owner' || auth.activeFarm()?.role === 'Supervisor'
     ? true
-    : router.createUrlTree(['/farms', 'managed']);
+    : router.createUrlTree(['/farms', 'my-farms']);
 };
 
 export const ownerWorkspaceSectionGuard: CanActivateFn = (route) => {
@@ -71,9 +71,13 @@ export const guestGuard: CanActivateFn = (route) => {
   }
   const returnUrl = safeReturnUrl(route.queryParams['returnUrl']);
   if (returnUrl) {
-    return router.parseUrl(returnUrl);
+    try {
+      return router.parseUrl(returnUrl);
+    } catch {
+      // Fall back to default route if returnUrl is malformed
+    }
   }
   const queryParams = { ...route.queryParams };
   delete queryParams['returnUrl'];
-  return router.createUrlTree(['/farms', 'managed'], { queryParams });
+  return router.createUrlTree(['/farms', 'my-farms'], { queryParams });
 };

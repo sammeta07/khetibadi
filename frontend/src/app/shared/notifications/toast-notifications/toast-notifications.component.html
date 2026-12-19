@@ -4,7 +4,7 @@
       class="toast"
       [class.toast-success]="notification.type === 'success'"
       [class.toast-error]="notification.type === 'error'"
-      role="status"
+      [attr.role]="notification.type === 'error' ? 'alert' : 'status'"
     >
       <span class="toast-icon" aria-hidden="true">{{ notification.icon }}</span>
       <span class="toast-message">{{ notification.message }}</span>

@@ -185,7 +185,9 @@ export class CredentialStorageService {
     this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DATABASE_NAME, 1);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(OBJECT_STORE_NAME);
+        if (!request.result.objectStoreNames.contains(OBJECT_STORE_NAME)) {
+          request.result.createObjectStore(OBJECT_STORE_NAME);
+        }
       };
       request.onsuccess = () => {
         const database = request.result;

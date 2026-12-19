@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -143,6 +143,44 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly viewingChunkReport = signal<Plot | null>(null);
   readonly viewingChunkInsights = signal<Plot | null>(null);
 
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.activeWorkspaceDropdown() !== null) {
+      this.closeWorkspaceDropdown();
+      return;
+    }
+    if (this.plantationToDelete() || this.chunkActionEntryToDelete()) {
+      return;
+    }
+    if (this.activeChunkAction()) {
+      this.closeChunkActionForm();
+      return;
+    }
+    if (this.plantationChunkId()) {
+      this.closePlantationForm();
+      return;
+    }
+    if (this.usageDialogChunk()) {
+      this.closeUsageDialog();
+      return;
+    }
+    if (this.viewingChunkAction()) {
+      this.closeChunkActionDetails();
+      return;
+    }
+    if (this.viewingPlantationsChunk()) {
+      this.closePlantationDetails();
+      return;
+    }
+    if (this.viewingChunkInsights()) {
+      this.closeChunkInsights();
+      return;
+    }
+    if (this.viewingChunkReport()) {
+      this.closeChunkReport();
+    }
+  }
+
   ngOnInit(): void {
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -263,6 +301,9 @@ export class FarmWorkspaceTabComponent implements OnInit {
     this.chunkActionEntryToDelete.set(entry);
   cancelChunkActionEntryDelete = (): void => this.chunkActionEntryToDelete.set(null);
   confirmChunkActionEntryDelete = (entry: ChunkActionEntry): void => {
+    if (this.busy()) {
+      return;
+    }
     this.chunkActionEntryToDelete.set(null);
     void this.workspace.deleteChunkActionEntry(entry);
   };
@@ -311,6 +352,9 @@ export class FarmWorkspaceTabComponent implements OnInit {
   requestPlantationDelete = (plantation: ChunkPlantation): void => this.plantationToDelete.set(plantation);
   cancelPlantationDelete = (): void => this.plantationToDelete.set(null);
   confirmPlantationDelete = (plantation: ChunkPlantation): void => {
+    if (this.busy()) {
+      return;
+    }
     this.plantationToDelete.set(null);
     void this.workspace.deletePlantation(plantation);
   };

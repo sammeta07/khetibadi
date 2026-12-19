@@ -57,6 +57,7 @@ export class FarmsHubContentComponent implements OnInit {
       if (tab === 'invitations') {
         void this.hub.loadInvitations();
       } else {
+        this.hub.farmListTab.set(tab);
         void this.hub.loadDashboard(false, tab);
       }
     });
@@ -146,5 +147,4 @@ export class FarmsHubContentComponent implements OnInit {
   protected revokeSentInvitation(invitation: FarmInvitation): Promise<void> {
     return this.hub.revokeSentInvitation(invitation);
   }
-
 }

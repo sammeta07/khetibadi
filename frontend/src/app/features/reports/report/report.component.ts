@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -78,14 +79,15 @@ export class ReportComponent {
   protected readonly exportCompanyGroups = computed<ExportCompanyGroup[]>(() => {
     const groups = new Map<string, ExportCompanyGroup>();
     for (const dispatch of this.exportLogs()) {
-      const companyName = dispatch.company_name.trim();
+      const companyName = (dispatch.company_name ?? '').trim();
+      const location = (dispatch.location ?? '').trim();
       const key = companyName.toLowerCase();
       let group = groups.get(key);
       if (!group) {
         group = {
           key,
           companyName,
-          location: dispatch.location.trim(),
+          location,
           totalBoxes: 0,
           totalWeightKg: 0,
           totalAmount: 0,
@@ -96,8 +98,8 @@ export class ReportComponent {
         groups.set(key, group);
       }
 
-      if (!group.location && dispatch.location.trim()) {
-        group.location = dispatch.location.trim();
+      if (!group.location && location) {
+        group.location = location;
       }
       group.totalBoxes += dispatch.total_boxes;
       group.totalWeightKg += dispatch.total_weight_kg;
@@ -122,9 +124,11 @@ export class ReportComponent {
   private readonly cyclesCache = new Map<string, ChunkCycle[]>();
 
   constructor() {
-    this.filters.valueChanges.subscribe(() => {
-      void this.loadReport();
-    });
+    this.filters.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        void this.loadReport();
+      });
     effect(() => {
       const farmId = this.authState.activeFarm()?.id ?? null;
       const chunkId = this.chunk()?.id ?? '';
@@ -149,6 +153,13 @@ export class ReportComponent {
         });
       }
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.activeReport() !== null) {
+      this.closeReportViewer();
+    }
   }
 
   protected get farmName(): string {
@@ -329,7 +340,7 @@ export class ReportComponent {
   }
 
   protected formatQuantity(value: number): string {
-    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value);
   }
 
   protected formatMoney(value: number): string {
@@ -376,7 +387,10 @@ export class ReportComponent {
   }
 
   protected reportViewerMetadata(): string {
-    return `${this.smartTitleCasePipe.transform(this.farmName)} • ${this.chunkFilterLabel()}`;
+    return [
+      this.smartTitleCasePipe.transform(this.farmName),
+      this.chunkFilterLabel(),
+    ].filter(Boolean).join(' • ');
   }
 
   protected reportViewerDateRange(): string {
@@ -521,7 +535,8 @@ export class ReportComponent {
         ? fertilizerRows.length
         : exportRows.length;
     const period = `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`;
-    const metadata = `Farm: ${this.smartTitleCasePipe.transform(this.farmName)} | Period: ${period} | Chunk: ${this.chunkFilterLabel()} | Total Records: ${recordCount}`;
+    const chunkLabel = this.chunkFilterLabel() || 'All';
+    const metadata = `Farm: ${this.smartTitleCasePipe.transform(this.farmName)} | Period: ${period} | Chunk: ${chunkLabel} | Total Records: ${recordCount}`;
     const pageWidth = document.internal.pageSize.getWidth();
     const pageHeight = document.internal.pageSize.getHeight();
     const metadataLines = document.splitTextToSize(metadata, pageWidth - margin * 2);
@@ -552,37 +567,37 @@ export class ReportComponent {
     if (report === 'plantation') {
       head = ['#', 'Date', 'Chunk', 'Category', 'Plant / Crop', 'Count', 'Expected Yield'];
       body = plantations.map((plantation, index) => {
-          const date = plantation.planted_date
-            ? this.formatDisplayDate(plantation.planted_date)
-            : 'Not recorded';
-          const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
-          const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
-          const category = plantation.plant_category
-            ? this.smartTitleCasePipe.transform(plantation.plant_category)
-            : '—';
-          const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type);
-          return [
-            String(index + 1),
-            date,
-            chunk,
-            category,
-            plant,
-            String(plantation.plant_count),
-            `${yieldType}: ${this.formatQuantity(plantation.expected_yield_qty)} ${plantation.expected_yield_unit}`,
-          ];
+        const date = plantation.planted_date
+          ? this.formatDisplayDate(plantation.planted_date)
+          : 'Not recorded';
+        const chunk = this.smartTitleCasePipe.transform(plantation.chunk_code, 'uppercase');
+        const plant = this.smartTitleCasePipe.transform(plantation.plant_name);
+        const category = plantation.plant_category
+          ? this.smartTitleCasePipe.transform(plantation.plant_category)
+          : '—';
+        const yieldType = this.smartTitleCasePipe.transform(plantation.expected_yield_type);
+        return [
+          String(index + 1),
+          date,
+          chunk,
+          category,
+          plant,
+          String(plantation.plant_count),
+          `${yieldType}: ${this.formatQuantity(plantation.expected_yield_qty)} ${plantation.expected_yield_unit}`,
+        ];
       });
     } else if (report === 'fertilizer') {
       head = ['#', 'Date', 'Chunk', 'Fertilizers Used', 'Recorded By'];
       body = fertilizerRows.map((row, index) => {
-          const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
-          const fertilizers = fertilizerNamesForPdf(
-            row.fertilizers,
-            (name) => this.smartTitleCasePipe.transform(name),
-          );
-          const enteredBy = row.entered_by
-            .map((name) => this.smartTitleCasePipe.transform(name))
-            .join(', ');
-          return [String(index + 1), this.formatDisplayDate(row.entry_date), chunk, fertilizers, enteredBy];
+        const chunk = this.smartTitleCasePipe.transform(row.chunk_code, 'uppercase');
+        const fertilizers = fertilizerNamesForPdf(
+          row.fertilizers,
+          (name) => this.smartTitleCasePipe.transform(name),
+        );
+        const enteredBy = row.entered_by
+          .map((name) => this.smartTitleCasePipe.transform(name))
+          .join(', ');
+        return [String(index + 1), this.formatDisplayDate(row.entry_date), chunk, fertilizers, enteredBy];
       });
     } else {
       head = ['#', 'Date', 'Company', 'Items / Grades', 'Boxes', 'Weight (kg)', 'Total ₹', 'Received ₹', 'Status'];
@@ -626,7 +641,7 @@ export class ReportComponent {
       willDrawPage: drawHeader,
     });
 
-    const generatedAt = new Intl.DateTimeFormat(undefined, {
+    const generatedAt = new Intl.DateTimeFormat('en-IN', {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date());
@@ -726,5 +741,4 @@ export class ReportComponent {
       reader.readAsDataURL(blob);
     });
   }
-
 }

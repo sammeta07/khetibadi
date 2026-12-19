@@ -5,23 +5,28 @@ const DISPLAY_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
 });
 
 export function formatLocalDate(date: Date): string {
-  const localDate = new Date(date);
-  localDate.setMinutes(localDate.getMinutes() - localDate.getTimezoneOffset());
-  return localDate.toISOString().slice(0, 10);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function formatDateForDisplay(value: string | null | undefined): string | null {
-  if (!value) {
+  const trimmed = value?.trim();
+  if (!trimmed) {
     return null;
   }
 
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
   const date = dateOnly
     ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
+    : new Date(trimmed);
 
   if (Number.isNaN(date.getTime())) {
-    return value;
+    return trimmed;
   }
 
   if (
@@ -30,7 +35,7 @@ export function formatDateForDisplay(value: string | null | undefined): string |
       date.getMonth() !== Number(dateOnly[2]) - 1 ||
       date.getDate() !== Number(dateOnly[3]))
   ) {
-    return value;
+    return trimmed;
   }
 
   return DISPLAY_DATE_FORMATTER.format(date);

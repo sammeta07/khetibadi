@@ -235,8 +235,8 @@ export class FarmWorkspaceService {
           material_item_id material_quantity material_cost
         }
       }
-    `, { farmId }, (fresh) => onRefresh?.(fresh.getChunkPlantations));
-    return result.getChunkPlantations;
+    `, { farmId }, (fresh) => onRefresh?.(fresh.getChunkPlantations ?? []));
+    return result.getChunkPlantations ?? [];
   }
 
   private mapMasterData(
@@ -294,7 +294,7 @@ export class FarmWorkspaceService {
         }
       }
     `, { farmId, actionCodes });
-    return response.syncFarmChunkActions;
+    return response.syncFarmChunkActions ?? [];
   }
 
   async addPlantation(farmId: string, input: PlantationInput): Promise<ChunkPlantation> {

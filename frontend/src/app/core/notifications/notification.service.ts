@@ -9,9 +9,12 @@ export interface AppNotification {
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private nextId = 1;
+  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
+
   readonly notifications = signal<readonly AppNotification[]>([]);
   readonly successNotificationsEnabled = signal(
-    typeof localStorage === 'undefined' || localStorage.getItem('khetibadi-success-notifications') !== 'false',
+    typeof localStorage === 'undefined' ||
+      localStorage.getItem('khetibadi-success-notifications') !== 'false',
   );
 
   success(message: string): void {
@@ -26,26 +29,52 @@ export class NotificationService {
   }
 
   dismiss(id: number): void {
+    const timer = this.timers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.timers.delete(id);
+    }
     this.notifications.update((items) => items.filter((item) => item.id !== id));
   }
 
   dismissAll(): void {
+    for (const timer of this.timers.values()) {
+      clearTimeout(timer);
+    }
+    this.timers.clear();
     this.notifications.set([]);
   }
 
   setSuccessNotificationsEnabled(enabled: boolean): void {
     this.successNotificationsEnabled.set(enabled);
-    localStorage.setItem('khetibadi-success-notifications', String(enabled));
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('khetibadi-success-notifications', String(enabled));
+    }
   }
 
   private add(message: string, type: AppNotification['type']): void {
-    if (this.notifications().some((notification) =>
-      notification.type === type && notification.message === message,
-    )) {
+    const normalizedMessage = message.trim();
+    if (!normalizedMessage) {
       return;
     }
-    const notification = { id: this.nextId++, message, type };
+    if (
+      this.notifications().some(
+        (notification) =>
+          notification.type === type && notification.message === normalizedMessage,
+      )
+    ) {
+      return;
+    }
+    const notification: AppNotification = {
+      id: this.nextId++,
+      message: normalizedMessage,
+      type,
+    };
     this.notifications.update((items) => [...items, notification]);
-    window.setTimeout(() => this.dismiss(notification.id), type === 'error' ? 6000 : 3000);
+    const timer = setTimeout(
+      () => this.dismiss(notification.id),
+      type === 'error' ? 6000 : 3000,
+    );
+    this.timers.set(notification.id, timer);
   }
 }

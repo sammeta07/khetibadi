@@ -11,12 +11,17 @@ interface GraphqlResponse<T> {
   errors?: Array<{ message: string; extensions?: { code?: string } }>;
 }
 
+interface CacheEntry {
+  data: unknown;
+  cachedAt: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GraphqlService {
   private readonly http = inject(HttpClient);
   private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
-  private readonly queryCache = new Map<string, unknown>();
+  private readonly queryCache = new Map<string, CacheEntry>();
   private readonly inFlightQueries = new Map<string, Promise<unknown>>();
   private cacheGeneration = 0;
   private readonly maxCachedQueries = 100;
@@ -29,10 +34,16 @@ export class GraphqlService {
     localStorage.setItem('khetibadi-api-url', endpoint.trim().replace(/\/+$/, ''));
   }
 
+  /** Call this on sign-out to free user-specific cached responses from memory. */
+  clearCache(): void {
+    this.invalidateCache();
+  }
+
   async request<T>(
     query: string,
     variables: object = {},
     onRefresh?: (data: T) => void,
+    staleTimeMs = 0,
   ): Promise<T> {
     if (this.isMutation(query)) {
       const result = await this.send<T>(query, variables);
@@ -41,21 +52,29 @@ export class GraphqlService {
     }
 
     const key = this.cacheKey(query, variables);
-    if (this.queryCache.has(key)) {
-      const cachedData = this.queryCache.get(key) as T;
-      const generation = this.cacheGeneration;
-      void this.fetchQuery<T>(key, query, variables, true).then((freshData) => {
-        if (generation !== this.cacheGeneration || this.areEqual(cachedData, freshData)) {
-          return;
-        }
-        try {
-          onRefresh?.(freshData);
-        } catch (error) {
-          console.error('Could not apply refreshed GraphQL data.', error);
-        }
-      }).catch((error: unknown) => {
-        console.warn('Could not refresh cached GraphQL data.', error);
-      });
+    const cachedEntry = this.queryCache.get(key);
+    if (cachedEntry !== undefined) {
+      // Refresh LRU order on cache hit
+      this.queryCache.delete(key);
+      this.queryCache.set(key, cachedEntry);
+
+      const cachedData = cachedEntry.data as T;
+      const isFresh = staleTimeMs > 0 && Date.now() - cachedEntry.cachedAt < staleTimeMs;
+      if (!isFresh) {
+        const generation = this.cacheGeneration;
+        void this.fetchQuery<T>(key, query, variables, true).then((freshData) => {
+          if (generation !== this.cacheGeneration || this.areEqual(cachedData, freshData)) {
+            return;
+          }
+          try {
+            onRefresh?.(freshData);
+          } catch (error) {
+            console.error('Could not apply refreshed GraphQL data.', error);
+          }
+        }).catch((error: unknown) => {
+          console.warn('Could not refresh cached GraphQL data.', error);
+        });
+      }
       return cachedData;
     }
 
@@ -78,7 +97,7 @@ export class GraphqlService {
     const request = this.send<T>(query, variables, background).then((data) => {
       if (generation === this.cacheGeneration) {
         this.queryCache.delete(key);
-        this.queryCache.set(key, data);
+        this.queryCache.set(key, { data, cachedAt: Date.now() });
         if (this.queryCache.size > this.maxCachedQueries) {
           const oldestKey = this.queryCache.keys().next().value;
           if (oldestKey !== undefined) {
@@ -167,12 +186,18 @@ export class GraphqlService {
     return this.stableSerialize(left) === this.stableSerialize(right);
   }
 
+  private stripLeadingComments(query: string): string {
+    return query.replace(/^\s*(#[^\n]*(?:\n|$)\s*)*/, '');
+  }
+
   private isMutation(query: string): boolean {
-    return /^\s*mutation\b/i.test(query);
+    return /^mutation\b/i.test(this.stripLeadingComments(query));
   }
 
   private getOperationName(query: string): string | undefined {
-    return /^\s*(?:query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)\b/i.exec(query)?.[1];
+    return /^(?:query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)\b/i.exec(
+      this.stripLeadingComments(query),
+    )?.[1];
   }
 
   private invalidateCache(): void {

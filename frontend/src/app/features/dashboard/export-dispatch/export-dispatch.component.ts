@@ -325,7 +325,7 @@ export class ExportDispatchComponent implements OnInit {
   ): DropdownPosition {
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 12;
-    const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
+    const desiredHeight = Math.min(optionCount * 48 + 8, window.innerHeight * 0.55, 340);
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
     const opensAbove = spaceAbove >= Math.min(desiredHeight, 180) &&
@@ -779,10 +779,6 @@ export class ExportDispatchComponent implements OnInit {
     return value.trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
-  private isSupportedGrade(value: string): boolean {
-    return this.supportedGradeName(value) !== null;
-  }
-
   protected lineTotal(item: DispatchItemForm): number {
     if (!item.controls.selected.value || !item.controls.configured.value) {
       return 0;
@@ -846,7 +842,7 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async saveDispatch(): Promise<void> {
-    if (this.readOnly()) {
+    if (this.readOnly() || this.busy()) {
       return;
     }
     this.clearMessages();
@@ -1037,7 +1033,7 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected async savePayment(dispatch: ExportDispatch): Promise<void> {
-    if (this.readOnly()) {
+    if (this.readOnly() || this.busy()) {
       return;
     }
     this.errorMessage.set('');
@@ -1112,7 +1108,7 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected formatWeight(weight: number): string {
-    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(weight);
+    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(weight);
   }
 
   protected formatQuantity(quantity: number): string {

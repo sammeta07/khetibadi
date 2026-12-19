@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
+import { getTodayDate } from '../../../shared/utils/local-date.util';
 import { ExportDispatchService } from '../../dashboard/export-dispatch/export-dispatch.service';
 import type {
   CreateDispatchBuyerInput,
@@ -82,7 +83,8 @@ export class GodownComponent implements OnInit {
   readonly lastPurchaseRates = computed(() => {
     const rates = new Map<string, number>();
     const latestFirst = [...this.purchases()].sort((a, b) =>
-      b.purchaseDate.localeCompare(a.purchaseDate) || Number(b.id) - Number(a.id),
+      b.purchaseDate.localeCompare(a.purchaseDate) ||
+      b.id.localeCompare(a.id, undefined, { numeric: true }),
     );
     for (const purchase of latestFirst) {
       for (const item of purchase.items) {
@@ -131,7 +133,7 @@ export class GodownComponent implements OnInit {
   };
   returnForm = { quantity: null as number | null, damagedQuantity: 0 };
   purchaseForm = {
-    purchaseDate: new Date().toISOString().slice(0, 10),
+    purchaseDate: getTodayDate(),
     supplierId: '',
     invoiceNo: '',
     paymentStatus: 'PAID' as 'PAID' | 'PENDING',
@@ -273,6 +275,7 @@ export class GodownComponent implements OnInit {
     event.stopPropagation();
     const checked = (event.target as HTMLInputElement).checked;
     if (!checked && option.isLocked) return;
+    if (this.saving()) return;
     this.saving.set(true);
     this.error.set('');
     try {
@@ -353,6 +356,7 @@ export class GodownComponent implements OnInit {
 
   async saveBuyer(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     this.buyerError.set('');
     this.saving.set(true);
     const input: UpdateDispatchBuyerInput = {
@@ -404,6 +408,7 @@ export class GodownComponent implements OnInit {
 
   async saveSupplier(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     this.supplierError.set('');
     this.saving.set(true);
     try {
@@ -652,7 +657,7 @@ export class GodownComponent implements OnInit {
     const optionCount = field === 'supplier'
       ? this.suppliers().length + 1
       : this.purchaseItemsForLine(lineIndex).length + 1;
-    const desiredHeight = Math.min(optionCount * 56 + 8, window.innerHeight * 0.55, 360);
+    const desiredHeight = Math.min(optionCount * 48 + 8, window.innerHeight * 0.55, 340);
     const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
     const spaceAbove = rect.top - viewportPadding;
     const opensAbove = spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow;
@@ -744,28 +749,6 @@ export class GodownComponent implements OnInit {
         groups.set(item.category, group);
       }
       group.items.push(item);
-    }
-    return [...groups.values()].sort((a, b) => this.compareCategoryOrder(a.category, b.category));
-  }
-
-  private groupStocksByCategory(stocks: GodownStock[]): GodownStockGroup[] {
-    const groups = new Map<GodownCategory, GodownStockGroup>();
-    for (const stock of [...stocks].sort((a, b) =>
-      this.itemLabel(a).localeCompare(this.itemLabel(b), undefined, {
-        sensitivity: 'base',
-        numeric: true,
-      }),
-    )) {
-      let group = groups.get(stock.category);
-      if (!group) {
-        group = {
-          category: stock.category,
-          label: this.categoryLabel(stock.category),
-          stocks: [],
-        };
-        groups.set(stock.category, group);
-      }
-      group.stocks.push(stock);
     }
     return [...groups.values()].sort((a, b) => this.compareCategoryOrder(a.category, b.category));
   }
@@ -1013,6 +996,7 @@ export class GodownComponent implements OnInit {
 
   async saveItemReturn(event: SubmitEvent, item: GodownItem): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     const quantity = Number(this.returnForm.quantity);
     const damagedQuantity = Number(this.returnForm.damagedQuantity);
     if (
@@ -1150,8 +1134,6 @@ export class GodownComponent implements OnInit {
           if (showLoading && this.activeTab() === tab) {
             this.loading.set(false);
           }
-        }
-        if (isCurrentFarm()) {
           this.tabRequests.delete(tab);
         }
       }
@@ -1224,6 +1206,7 @@ export class GodownComponent implements OnInit {
 
   async saveItem(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     this.closeUnitDropdown();
     const category = this.itemForm.category;
     const unit = this.itemForm.unit;
@@ -1276,6 +1259,7 @@ export class GodownComponent implements OnInit {
 
   async savePurchase(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     const supplier = this.suppliers().find((item) => item.id === this.purchaseForm.supplierId);
     if (!supplier) {
       this.error.set('Choose a saved supplier before saving the purchase bill.');
@@ -1315,7 +1299,7 @@ export class GodownComponent implements OnInit {
       this.purchaseFormDataLoaded = false;
       this.purchaseLines = [{ category: '', itemId: '', quantity: null, unitPrice: null }];
       this.purchaseForm = {
-        purchaseDate: new Date().toISOString().slice(0, 10),
+        purchaseDate: getTodayDate(),
         supplierId: '',
         invoiceNo: '',
         paymentStatus: 'PAID',
@@ -1332,16 +1316,21 @@ export class GodownComponent implements OnInit {
   }
 
   async markPaid(purchase: GodownPurchase): Promise<void> {
+    if (this.saving()) return;
     this.error.set('');
+    this.saving.set(true);
     try {
       await this.service.markPaid(this.farmId(), purchase.id);
       await this.reload();
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Payment status could not be updated.');
+    } finally {
+      this.saving.set(false);
     }
   }
 
   async toggleItem(item: GodownItem): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
     this.error.set('');
     try {

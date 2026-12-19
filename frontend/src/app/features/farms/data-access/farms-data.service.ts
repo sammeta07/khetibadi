@@ -62,8 +62,8 @@ export class FarmsDataService {
           chunksCount supervisorsCount workersCount godownStockValue
         }
       }
-    `, {}, (fresh) => onRefresh?.(fresh.getOwnedFarms));
-    return result.getOwnedFarms;
+    `, {}, (fresh) => onRefresh?.(fresh.getOwnedFarms ?? []));
+    return result.getOwnedFarms ?? [];
   }
 
   async getSupervisedFarms(
@@ -76,8 +76,8 @@ export class FarmsDataService {
           chunksCount supervisorsCount workersCount godownStockValue
         }
       }
-    `, {}, (fresh) => onRefresh?.(fresh.getSupervisedFarms));
-    return result.getSupervisedFarms;
+    `, {}, (fresh) => onRefresh?.(fresh.getSupervisedFarms ?? []));
+    return result.getSupervisedFarms ?? [];
   }
 
   async refreshCurrentUser(): Promise<AppUser> {
@@ -124,10 +124,13 @@ export class FarmsDataService {
           role status created_at responded_at
         }
       }
-    `, {}, onRefresh);
+    `, {}, (fresh) => onRefresh?.({
+      receivedInvitations: fresh.receivedInvitations ?? [],
+      sentInvitations: fresh.sentInvitations ?? [],
+    }));
     return {
-      receivedInvitations: result.receivedInvitations,
-      sentInvitations: result.sentInvitations,
+      receivedInvitations: result.receivedInvitations ?? [],
+      sentInvitations: result.sentInvitations ?? [],
     };
   }
 
@@ -139,9 +142,9 @@ export class FarmsDataService {
         myReceivedInvitations { status }
       }
     `, {}, (fresh) => onRefresh?.(
-      fresh.myReceivedInvitations.filter((invitation) => invitation.status === 'PENDING').length,
+      (fresh.myReceivedInvitations ?? []).filter((invitation) => invitation.status === 'PENDING').length,
     ));
-    return result.myReceivedInvitations.filter((invitation) => invitation.status === 'PENDING').length;
+    return (result.myReceivedInvitations ?? []).filter((invitation) => invitation.status === 'PENDING').length;
   }
 
   async getFarmCardStats(
@@ -180,19 +183,21 @@ export class FarmsDataService {
     workers: Array<{ id: string }>,
     stock: Array<{ stockValue: number }>,
   ): FarmCardStatsData {
+    const chunks = masterData?.chunks ?? [];
+    const members = masterData?.members ?? [];
     return {
-      chunksCount: masterData.chunks.length,
-      activeSupervisorCount: masterData.members.filter(
+      chunksCount: chunks.length,
+      activeSupervisorCount: members.filter(
         (member) => member.role === 'SUPERVISOR' && member.is_active,
       ).length,
       workersCount: workers.length,
-      godownStockValue: stock.reduce((total, item) => total + item.stockValue, 0),
-      chunks: masterData.chunks.map((chunk) => ({
+      godownStockValue: stock.reduce((total, item) => total + (Number(item.stockValue) || 0), 0),
+      chunks: chunks.map((chunk) => ({
         id: chunk.id,
         chunkCode: chunk.chunk_code,
       })),
-      effectiveActions: masterData.effectiveActions ?? [],
-      actionUsageCounts: masterData.actionUsageCounts ?? [],
+      effectiveActions: masterData?.effectiveActions ?? [],
+      actionUsageCounts: masterData?.actionUsageCounts ?? [],
     };
   }
 
@@ -207,7 +212,7 @@ export class FarmsDataService {
         }
       }
     `, { farmId });
-    return result.farmInvitations;
+    return result.farmInvitations ?? [];
   }
 
   async createFarm(input: RegisterFarmInput): Promise<Farm> {
@@ -240,6 +245,9 @@ export class FarmsDataService {
         deleteFarm(farmId: $farmId)
       }
     `, { farmId });
+    if (this.authState.activeFarmId() === farmId) {
+      this.authState.setActiveFarmId('');
+    }
     await this.refreshCurrentUser();
   }
 
@@ -291,7 +299,9 @@ export class FarmsDataService {
         }
       }
     `, { invitationId, accept, token });
-    await this.refreshCurrentUser();
+    if (accept) {
+      await this.refreshCurrentUser();
+    }
     return result.respondToFarmInvitation;
   }
 

@@ -1,40 +1,71 @@
 .dialog-backdrop {
   position: fixed;
-  z-index: 20;
+  z-index: 200;
   inset: 0;
   display: grid;
   place-items: center;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1rem;
+  padding: 12px;
   background: rgba(17, 31, 21, 0.48);
+  backdrop-filter: blur(2px);
 }
 
 .confirm-dialog {
-  width: min(100%, 28rem);
-  max-height: calc(100dvh - 2rem);
+  width: min(100%, 24rem);
+  max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 1rem;
-  padding: 1.4rem;
-  background: white;
-  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--border-subtle, #dce5dc);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  animation: dialog-pop 140ms ease-out;
 }
 
 .confirm-dialog h2 {
   margin: 0;
-  color: var(--green-950);
-  font-size: 1.15rem;
+  color: var(--green-950, #173a2a);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .confirm-dialog p {
-  color: var(--muted);
-  line-height: 1.5;
+  margin: 6px 0 0;
+  color: var(--muted, #5c7064);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.55rem;
-  margin-top: 1.25rem;
+  gap: 8px;
+  margin-top: 12px;
+
+  button {
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dialog-actions {
+    button {
+      flex: 1 1 0;
+      min-height: 40px;
+    }
+  }
+}
+
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }

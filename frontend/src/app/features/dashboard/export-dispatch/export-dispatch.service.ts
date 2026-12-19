@@ -135,7 +135,7 @@ export class ExportDispatchService {
         }
       }
     `, { farmId, onlyAvailable });
-    return result.harvestBatches;
+    return result.harvestBatches ?? [];
   }
 
   async getGroupedAvailableStock(farmId: string): Promise<GroupedStockItem[]> {
@@ -147,7 +147,7 @@ export class ExportDispatchService {
         }
       }
     `, { farmId });
-    return result.groupedAvailableStock;
+    return result.groupedAvailableStock ?? [];
   }
 
   async getExportDispatches(
@@ -169,7 +169,7 @@ export class ExportDispatchService {
         }
       }
     `, { farmId, chunkId: chunkId ?? null, fromDate: fromDate ?? null, toDate: toDate ?? null });
-    return result.exportDispatches;
+    return result.exportDispatches ?? [];
   }
 
   async getDispatchBuyers(farmId: string): Promise<DispatchBuyer[]> {
@@ -180,7 +180,7 @@ export class ExportDispatchService {
         }
       }
     `, { farmId });
-    return result.dispatchBuyers;
+    return result.dispatchBuyers ?? [];
   }
 
   async createDispatchBuyer(input: CreateDispatchBuyerInput): Promise<DispatchBuyer> {

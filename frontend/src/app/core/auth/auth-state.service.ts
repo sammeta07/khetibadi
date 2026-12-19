@@ -136,7 +136,12 @@ export class AuthStateService {
 
   setAccessToken(token: string): void {
     const storage = this.authStorage;
-    storage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    const trimmed = token.trim();
+    if (trimmed) {
+      storage.setItem(TOKEN_STORAGE_KEY, trimmed);
+    } else {
+      storage.removeItem(TOKEN_STORAGE_KEY);
+    }
     this.removeLegacyAuthKeys(storage);
     this.clearStorage(this.otherStorage);
     this.authenticatedSessionReadyState.set(false);
@@ -182,7 +187,9 @@ export class AuthStateService {
   }
 
   setPendingInvitationCount(count: number): void {
-    this.pendingInvitationCountState.set(Math.max(0, Math.trunc(count)));
+    this.pendingInvitationCountState.set(
+      Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0,
+    );
   }
 
   setRegistrationMobile(mobile: string): void {

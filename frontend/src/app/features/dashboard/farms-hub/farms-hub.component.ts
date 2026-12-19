@@ -82,12 +82,12 @@ export class FarmsHubComponent {
 
   public get ownedFarms(): Farm[] {
     return [...(this.authState.user()?.ownedFarms ?? [])]
-      .sort((left, right) => Number(left.id) - Number(right.id));
+      .sort((left, right) => left.id.localeCompare(right.id, undefined, { numeric: true }));
   }
 
   public get supervisedFarms(): Farm[] {
     return [...(this.authState.user()?.managedFarms ?? [])]
-      .sort((left, right) => Number(left.id) - Number(right.id));
+      .sort((left, right) => left.id.localeCompare(right.id, undefined, { numeric: true }));
   }
 
   public get showFarmListTabs(): boolean {
@@ -209,6 +209,8 @@ export class FarmsHubComponent {
     this.farmListCacheVersion += 1;
     this.loadedFarmListTabs.clear();
     this.farmListRequests.clear();
+    this.chunkActionsLoaded = false;
+    this.chunkActionsRequest = undefined;
     this.ownedFarmCards.set([]);
     this.supervisedFarmCards.set([]);
   }
@@ -332,13 +334,15 @@ export class FarmsHubComponent {
     receivedInvitations: FarmInvitation[];
     sentInvitations: FarmInvitation[];
   }): void {
-    this.receivedInvitations = data.receivedInvitations;
-    this.sentInvitations = data.sentInvitations;
+    this.receivedInvitations = data.receivedInvitations ?? [];
+    this.sentInvitations = data.sentInvitations ?? [];
     this.authState.setPendingInvitationCount(this.pendingInvitations.length);
   }
 
   public formatArea(area: number | null | undefined): string {
-    return area == null ? 'Area not set' : `${new Intl.NumberFormat().format(area)} Acres`;
+    return area == null
+      ? 'Area not set'
+      : `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(area)} Acres`;
   }
 
   public statsFor(farmId: string): FarmCardStats | null {
@@ -691,5 +695,4 @@ export class FarmsHubComponent {
       this.sentInvitationActionId = null;
     }
   }
-
 }
