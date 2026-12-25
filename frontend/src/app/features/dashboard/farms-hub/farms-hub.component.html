@@ -1,37 +1,13 @@
 <div class="dashboard-page">
   @if (showFarmsHeader) {
     <div class="dashboard-fixed-header">
-      <header class="dashboard-header">
-        <div class="welcome-copy">
-          <span class="welcome-label">Welcome,</span>
-          <h1>{{ authState.user()?.name | smartTitleCase }}</h1>
-        </div>
-        <button class="button button-primary add-farm-button" type="button" (click)="openAddFarm()">
-          + Add Farm
-        </button>
-      </header>
-      @if (showFarmListTabs) {
-        <nav class="farm-owner-tabs segmented-tabs" aria-label="Farm ownership">
-          <button
-            class="segmented-tab"
-            type="button"
-            [class.active]="activeFarmListTab === 'owned'"
-            [attr.aria-pressed]="activeFarmListTab === 'owned'"
-            (click)="selectFarmListTab('owned')"
-          >
-            Owned
-          </button>
-          <button
-            class="segmented-tab"
-            type="button"
-            [class.active]="activeFarmListTab === 'supervised'"
-            [attr.aria-pressed]="activeFarmListTab === 'supervised'"
-            (click)="selectFarmListTab('supervised')"
-          >
-            Supervised
-          </button>
-        </nav>
-      }
+      <app-farms-hub-header
+        [userName]="authState.user()?.name ?? ''"
+        (addFarmClick)="openAddFarm()"
+      />
+    </div>
+    <div class="dashboard-subnav">
+      <app-farm-subnav ariaLabel="Farm ownership" [items]="farmListNavItems" />
     </div>
   }
 

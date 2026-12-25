@@ -1,0 +1,9 @@
+@if (farmId()) {
+  <app-farm-analytics
+    [farmId]="farmId()"
+    [farm]="insightsFarm()"
+    [role]="role()"
+    [members]="members()"
+    [chunks]="chunks()"
+  />
+}

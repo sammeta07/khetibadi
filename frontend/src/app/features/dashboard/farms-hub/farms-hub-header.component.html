@@ -1,0 +1,13 @@
+<header class="dashboard-header">
+  <div class="welcome-copy">
+    <span class="welcome-label">Welcome,</span>
+    <h1>{{ userName() | smartTitleCase }}</h1>
+  </div>
+  @if (showAddFarm()) {
+    <button
+      class="button button-primary add-farm-button"
+      type="button"
+      (click)="addFarmClick.emit()"
+    >+ Add Farm</button>
+  }
+</header>

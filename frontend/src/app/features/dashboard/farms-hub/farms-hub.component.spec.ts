@@ -103,7 +103,7 @@ describe('FarmsHubComponent', () => {
         { provide: FarmsDataService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
         { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
-        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: { url: '', navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -220,7 +220,7 @@ describe('FarmsHubComponent', () => {
         { provide: FarmsDataService, useValue: dashboardService },
         { provide: FarmWorkspaceService, useValue: farmWorkspaceService },
         { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([plantationAction]) } },
-        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: { url: '', navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -252,6 +252,7 @@ describe('FarmsHubComponent', () => {
     expect(getOwnedFarms).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.ownedFarmCards()[0].chunksCount).toBe(2);
 
+    fixture.componentInstance.farmStats.set({ [farm.id]: currentStats });
     fixture.componentInstance.setChunkCodesForFarm(farm.id, 'c1');
     await fixture.componentInstance.addChunksToFarm(farm, event);
 
@@ -303,7 +304,7 @@ describe('FarmsHubComponent', () => {
       setUser: vi.fn(),
       setPendingInvitationCount: vi.fn(),
     };
-    const router = { navigate: vi.fn().mockResolvedValue(true) };
+    const router = { url: '', navigate: vi.fn().mockResolvedValue(true) };
 
     TestBed.configureTestingModule({
       imports: [FarmsHubComponent],
@@ -368,7 +369,7 @@ describe('FarmsHubComponent', () => {
     const dashboardService = {
       selectFarm: vi.fn(),
     };
-    const router = { navigate: vi.fn().mockResolvedValue(true) };
+    const router = { url: '', navigate: vi.fn().mockResolvedValue(true) };
     const authState = {
       user: () => currentUser,
       accessToken: 'signed-token',
@@ -405,7 +406,8 @@ describe('FarmsHubComponent', () => {
     expect(router.navigate).toHaveBeenLastCalledWith([
       '/farms',
       managedFarm.id,
-      'chunks',
+      'workspace',
+      'entry',
     ]);
 
     fixture.componentInstance['invitationsLoaded'] = true;
@@ -474,7 +476,7 @@ describe('FarmsHubComponent', () => {
         },
         { provide: FarmWorkspaceService, useValue: {} },
         { provide: ChunkActionsService, useValue: { getActive: getActiveChunkActions } },
-        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: { url: '', navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -561,7 +563,7 @@ describe('FarmsHubComponent', () => {
         { provide: AuthStateService, useValue: authState },
         { provide: FarmsDataService, useValue: dashboardService },
         { provide: ChunkActionsService, useValue: { getActive: vi.fn().mockResolvedValue([]) } },
-        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: { url: '', navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: ActivatedRoute,
           useValue: {

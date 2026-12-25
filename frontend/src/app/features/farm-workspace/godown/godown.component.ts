@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest, map } from 'rxjs';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import { getTodayDate } from '../../../shared/utils/local-date.util';
@@ -35,6 +36,7 @@ import type {
   StockInCatalogOption,
   StockInSelectedItem,
 } from './godown.service';
+import { StoreBillsListComponent } from '../store/store-bills-list.component';
 
 const UNIT_OPTIONS_BY_CATEGORY: Partial<Record<GodownCategory, readonly string[]>> = {
   SETUP: ['truck', 'trolley', 'roll', 'bundle', 'pcs', 'kg', 'meter'],
@@ -58,7 +60,7 @@ const FALLBACK_UNIT_OPTIONS = UNIT_OPTIONS_BY_CATEGORY.OTHER ?? ['kg'];
 @Component({
   selector: 'app-godown',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, StoreBillsListComponent],
   templateUrl: './godown.component.html',
   styleUrl: './godown.component.scss',
 })
@@ -68,6 +70,8 @@ export class GodownComponent implements OnInit {
   private readonly dispatchService = inject(ExportDispatchService);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly initialTab = input<GodownTab | null>(null);
+  readonly showTabs = input(true);
   readonly farmId = signal('');
   readonly activeTab = signal<GodownTab>('stock');
   readonly items = signal<GodownItem[]>([]);
@@ -109,6 +113,8 @@ export class GodownComponent implements OnInit {
   readonly collapsedPurchaseSuppliers = signal<ReadonlySet<string>>(new Set());
   readonly collapsedPurchaseCategories = signal<ReadonlySet<GodownCategory>>(new Set());
   readonly purchaseGrouping = signal<'supplier' | 'category'>('supplier');
+  readonly billItemLabel = (item: GodownPurchase['items'][number]): string => this.itemLabel(item);
+  readonly billCategoryLabel = (category: string): string => this.categoryLabel(category);
   readonly error = signal('');
   readonly categories = signal<GodownCategoryOption[]>([]);
   readonly returningItemId = signal<string | null>(null);
@@ -477,10 +483,17 @@ export class GodownComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.route.parent?.paramMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        const farmId = normalizeFarmId(params.get('farmId'));
+    combineLatest(this.route.pathFromRoot.map((route) => route.paramMap))
+      .pipe(
+        map((paramMaps) =>
+          paramMaps
+            .map((params) => params.get('farmId'))
+            .find((farmId): farmId is string => farmId !== null) ?? null,
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((routeFarmId) => {
+        const farmId = normalizeFarmId(routeFarmId);
         if (!farmId) {
           this.error.set('A valid farm is required to open Godown.');
           this.loading.set(false);
@@ -489,7 +502,9 @@ export class GodownComponent implements OnInit {
         if (this.farmId() !== farmId) {
           this.resetForFarm(farmId);
         }
-        void this.loadTab('stock');
+        const tab = this.initialTab() ?? 'stock';
+        this.activeTab.set(tab);
+        void this.loadTab(tab);
       });
   }
 

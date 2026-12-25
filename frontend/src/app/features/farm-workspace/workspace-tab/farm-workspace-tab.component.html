@@ -39,34 +39,66 @@
             <article class="summary-card"><span>Supervisors</span><strong>{{ activeSupervisorCount() }}</strong></article>
           </div>
         } @else if (role() === 'SUPERVISOR') {
-          <form class="quick-add-form chunks-add-form" (submit)="addChunks($event)">
-            <input
-              type="text"
-              appNormalizeText
-              [value]="chunkCodes()"
-              (input)="chunkCodes.set(inputValue($event))"
-              placeholder="C1, C2, C3..."
-              aria-label="Add chunks"
-            />
-            <button
-              class="workspace-button primary-button"
-              type="submit"
-              [disabled]="busy() || !chunkCodes().trim()"
-            >
-              {{ busy() ? 'Adding…' : '+ Add Chunks' }}
-            </button>
-          </form>
+          <div class="chunks-add-toolbar">
+            <form class="quick-add-form chunks-add-form" (submit)="addChunks($event)">
+              <input
+                type="text"
+                appNormalizeText
+                [value]="chunkCodes()"
+                (input)="chunkCodes.set(inputValue($event))"
+                placeholder="C1, C2, C3..."
+                aria-label="Add chunks"
+              />
+              <button
+                class="workspace-button primary-button"
+                type="submit"
+                [disabled]="busy() || !chunkCodes().trim()"
+              >
+                {{ busy() ? 'Adding…' : '+ Add Chunks' }}
+              </button>
+            </form>
+          </div>
         }
 
         @if (chunks().length) {
-          <div class="chunk-grid">
-            @for (chunk of chunksWithEntryActionOrder(); track chunk.id) {
-              @let chunkPlantations = plantationsFor(chunk.id);
-              <fieldset class="entry-chunk-field">
-                <legend class="entry-chunk-legend">
-                  <span>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</span>
-                </legend>
-                <div class="entry-chunk-operations" aria-label="Chunk operations">
+          <section class="entry-chunks-group" aria-label="Entry chunks">
+            <div class="entry-chunks-toolbar">
+              <span>{{ chunks().length }} {{ chunks().length === 1 ? 'Chunk' : 'Chunks' }}</span>
+              <button
+                class="workspace-button secondary-button entry-expand-all"
+                type="button"
+                (click)="toggleAllEntryChunks()"
+              >{{ allEntryChunksExpanded() ? 'Collapse All' : 'Expand All' }}</button>
+            </div>
+            <div class="chunk-grid">
+              @for (chunk of chunksWithEntryActionOrder(); track chunk.id) {
+                @let chunkPlantations = plantationsFor(chunk.id);
+                <article class="entry-chunk-field">
+                  <h3 class="entry-chunk-legend">
+                    <button
+                      class="entry-chunk-toggle"
+                      type="button"
+                      [attr.aria-expanded]="isEntryChunkExpanded(chunk.id)"
+                      [attr.aria-controls]="'entry-chunk-panel-' + chunk.id"
+                      (click)="toggleEntryChunk(chunk.id)"
+                    >
+                      <span>{{ chunk.plot_code | smartTitleCase:'uppercase' }}</span>
+                      <svg
+                        class="entry-chunk-chevron"
+                        [class.expanded]="isEntryChunkExpanded(chunk.id)"
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                  </h3>
+                  @if (isEntryChunkExpanded(chunk.id)) {
+                    <div
+                      class="entry-chunk-operations"
+                      [id]="'entry-chunk-panel-' + chunk.id"
+                      [attr.aria-label]="'Chunk operations for ' + chunk.plot_code"
+                    >
                   @for (action of chunk.actions ?? []; track action.id) {
                     @if (action.code === 'REPORTS') {
                       <div class="chunk-action-row" role="group" [attr.aria-label]="'Reports for ' + chunk.plot_code">
@@ -275,11 +307,12 @@
                   } @empty {
                     <p class="chunk-empty">No active chunk actions configured.</p>
                   }
-                </div>
-
-              </fieldset>
-            }
-          </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          </section>
         } @else {
           <app-empty-state
             title="No chunks configured"
@@ -323,9 +356,9 @@
                   </button>
                 </div>
               </header>
-              @if (chunk.area_size != null || chunkPlantations[0]?.output_name || latestActivityDate) {
+              @if ((chunk.area_size !== null && chunk.area_size !== undefined) || chunkPlantations[0]?.output_name || latestActivityDate) {
                 <div class="chunk-card-summary">
-                  @if (chunk.area_size != null) {
+                  @if (chunk.area_size !== null && chunk.area_size !== undefined) {
                     <span>{{ chunk.area_size | number:'1.0-2' }} Acres</span>
                   }
                   @if (chunkPlantations[0]?.output_name) {
@@ -411,9 +444,6 @@
       [readonly]="role() === 'OWNER'"
       view="dispatches"
     />
-  }
-  @if (activeTab() === 'workers') {
-    <app-farm-workers [farmId]="farmId()" [readonly]="role() === 'OWNER'" />
   }
   @if (activeTab() === 'analytics' && farmId()) {
     <section class="workspace-panel analytics-panel">
@@ -517,7 +547,7 @@
                 />
                 <span class="chunk-usage-item-copy">
                   <strong>{{ item.name }}{{ item.variety ? ' (' + item.variety + ')' : '' }}</strong>
-                  <small>{{ formatStockQuantity(item.availableQuantity ?? 0) }} {{ item.unit }} available</small>
+                  <small class="chunk-usage-available">{{ formatStockQuantity(item.availableQuantity ?? 0) }} {{ item.unit }} available</small>
                 </span>
               </label>
               @if (isUsageItemSelected(item.id)) {
@@ -529,6 +559,7 @@
                       type="number"
                       min="0.01"
                       step="0.01"
+                      placeholder="0"
                       [max]="item.availableQuantity"
                       [value]="usageQuantities().get(item.id) ?? ''"
                       [attr.aria-invalid]="!usageQuantityValid(item.id)"
@@ -551,7 +582,7 @@
       <footer class="chunk-usage-footer">
         <span>{{ usageSelectedCount() }} {{ usageSelectedCount() === 1 ? 'item' : 'items' }} selected</span>
         <button class="workspace-button primary-button" type="button" [disabled]="!usageCanSave() || usageSaving()" (click)="saveUsageDialog()">
-          {{ usageSaving() ? 'Saving…' : 'Save Others' }}
+          {{ usageSaving() ? 'Saving…' : 'Save' }}
         </button>
       </footer>
     </section>
@@ -1106,57 +1137,6 @@
 
           @if (actionNeedsHarvestDetails()) {
             <section class="chunk-action-group">
-              <div class="chunk-action-dropdown-field">
-                <span>Harvest from chunk *</span>
-                <div
-                  class="workspace-farm-switcher workspace-mobile-select"
-                  [class.is-open]="activeWorkspaceDropdown() === 'harvestChunk'"
-                  (keydown.escape)="closeWorkspaceDropdown()"
-                >
-                  <button
-                    type="button"
-                    class="workspace-farm-select workspace-mobile-select-trigger"
-                    [attr.aria-expanded]="activeWorkspaceDropdown() === 'harvestChunk'"
-                    aria-haspopup="true"
-                    aria-label="Select chunk to harvest from"
-                    [disabled]="editingChunkActionEntry() !== null"
-                    (click)="toggleWorkspaceDropdown('harvestChunk', $event)"
-                  >
-                    <span>{{ actionContext.chunk.plot_code | smartTitleCase:'uppercase' }}</span>
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-                  @if (activeWorkspaceDropdown() === 'harvestChunk') {
-                    <button
-                      type="button"
-                      class="farm-switcher-backdrop"
-                      aria-label="Close chunk options"
-                      (click)="closeWorkspaceDropdown()"
-                    ></button>
-                    <div
-                      class="workspace-farm-options workspace-mobile-options"
-                      aria-label="Chunks available for harvesting"
-                      [style.top.px]="workspaceDropdownPosition()?.top"
-                      [style.left.px]="workspaceDropdownPosition()?.left"
-                      [style.width.px]="workspaceDropdownPosition()?.width"
-                      [style.max-height.px]="workspaceDropdownPosition()?.maxHeight"
-                    >
-                      @for (chunk of harvestableChunks(); track chunk.id) {
-                        <button
-                          type="button"
-                          class="workspace-farm-option workspace-mobile-option"
-                          [class.selected]="chunk.id === actionContext.chunk.id"
-                          [attr.aria-current]="chunk.id === actionContext.chunk.id ? 'true' : null"
-                          (click)="selectHarvestChunk(chunk.id)"
-                        >
-                          <span class="workspace-farm-option-name">{{ chunk.plot_code | smartTitleCase:'uppercase' }}</span>
-                        </button>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
               @if (!harvestPlantationsFor(actionContext.chunk.id).length) {
                 <p class="plantation-material-note" role="status">
                   No plantation records found in this chunk. Add a plantation entry first.

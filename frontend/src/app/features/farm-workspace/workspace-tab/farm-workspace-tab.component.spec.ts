@@ -42,7 +42,8 @@ describe('FarmWorkspaceTabComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(FarmWorkspaceTabComponent);
-    const actionCodes = fixture.componentInstance.chunksWithEntryActionOrder()[0]
+    const component = fixture.componentInstance;
+    const actionCodes = component.chunksWithEntryActionOrder()[0]
       .actions?.map((action) => action.code);
 
     expect(actionCodes).toEqual([
@@ -53,6 +54,15 @@ describe('FarmWorkspaceTabComponent', () => {
       'INSIGHTS',
       'REPORTS',
     ]);
+
+    expect(component['allEntryChunksExpanded']()).toBe(true);
+    component['toggleEntryChunk']('chunk-1');
+    expect(component['isEntryChunkExpanded']('chunk-1')).toBe(false);
+    expect(component['allEntryChunksExpanded']()).toBe(false);
+    component['toggleAllEntryChunks']();
+    expect(component['isEntryChunkExpanded']('chunk-1')).toBe(true);
+    component['toggleAllEntryChunks']();
+    expect(component['isEntryChunkExpanded']('chunk-1')).toBe(false);
 
     fixture.destroy();
   });

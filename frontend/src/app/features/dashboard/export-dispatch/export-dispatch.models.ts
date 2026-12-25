@@ -31,13 +31,12 @@ export interface StockCropGroupBuilder {
 }
 
 export interface DispatchStockItem {
-  batchId: string;
+  key: string;
   cropName: string;
   gradeName: string;
   unit: string;
   availableQuantity: number;
-  chunkCode: string;
-  harvestDate: string;
+  batches: HarvestBatch[];
 }
 
 export interface LastSoldRate {
@@ -74,17 +73,11 @@ export interface CompanyDispatchGroup {
   dispatches: DispatchRecordView[];
 }
 
-export interface DropdownPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-}
 
 export type DispatchItemForm = FormGroup<{
   selected: FormControl<boolean>;
   configured: FormControl<boolean>;
-  batchId: FormControl<string>;
+  stockItemKey: FormControl<string>;
   quantity: FormControl<number>;
   ratePerUnit: FormControl<number>;
 }>;

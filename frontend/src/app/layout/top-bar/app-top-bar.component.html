@@ -1,0 +1,36 @@
+<header class="topbar">
+  <a class="brand-small" routerLink="/farms/my-farms">
+    <img class="brand-logo-small" src="/logo.svg" alt="" aria-hidden="true" />
+    <span>{{ title() }}</span>
+    <app-environment-badge />
+  </a>
+
+  <div class="user-area">
+    <button
+      class="icon-button signout-btn"
+      type="button"
+      aria-label="Sign out"
+      title="Sign out"
+      [disabled]="logoutBusy()"
+      (click)="logoutClick.emit()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+      </svg>
+    </button>
+    <button
+      class="icon-button settings-btn"
+      type="button"
+      aria-label="Settings"
+      title="Settings"
+      (click)="settingsClick.emit()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.1h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1L7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+      </svg>
+    </button>
+  </div>
+</header>

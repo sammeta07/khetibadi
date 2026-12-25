@@ -8,7 +8,6 @@ import { FarmWorkspaceComponent } from '../shell/farm-workspace.component';
 import { ReportComponent } from '../../reports/report/report.component';
 import { ExportDispatchComponent } from '../../dashboard/export-dispatch/export-dispatch.component';
 import { FarmAnalyticsComponent } from '../../dashboard/farm-analytics/farm-analytics.component';
-import { FarmWorkersComponent } from '../../dashboard/farm-workers/farm-workers.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
@@ -41,7 +40,6 @@ import { FarmWorkspaceTabService } from './farm-workspace-tab.service';
     ReportComponent,
     ExportDispatchComponent,
     FarmAnalyticsComponent,
-    FarmWorkersComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
     ConfirmDialogComponent,
@@ -59,6 +57,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly activeTab = signal(this.route.snapshot.data['workspaceTab'] as WorkspaceTab);
+  private readonly collapsedEntryChunks = signal<Set<string>>(new Set());
   readonly farmId = signal(
     this.farmWorkspaceTabService.farmIdFromRoute(
       this.route.snapshot.pathFromRoot.map((route) => route.paramMap.get('farmId')),
@@ -79,6 +78,37 @@ export class FarmWorkspaceTabComponent implements OnInit {
       return { ...chunk, actions };
     }),
   );
+
+  protected isEntryChunkExpanded(chunkId: string): boolean {
+    return !this.collapsedEntryChunks().has(chunkId);
+  }
+
+  protected allEntryChunksExpanded(): boolean {
+    const collapsed = this.collapsedEntryChunks();
+    const chunks = this.chunks();
+    return chunks.length > 0 && chunks.every((chunk) => !collapsed.has(chunk.id));
+  }
+
+  protected toggleAllEntryChunks(): void {
+    this.collapsedEntryChunks.set(
+      this.allEntryChunksExpanded()
+        ? new Set(this.chunks().map((chunk) => chunk.id))
+        : new Set(),
+    );
+  }
+
+  protected toggleEntryChunk(chunkId: string): void {
+    this.collapsedEntryChunks.update((collapsed) => {
+      const next = new Set(collapsed);
+      if (next.has(chunkId)) {
+        next.delete(chunkId);
+      } else {
+        next.add(chunkId);
+      }
+      return next;
+    });
+  }
+
   readonly fertilizers = this.workspace.fertilizers;
   readonly members = this.workspace.members;
   readonly plantations = this.workspace.plantations;
@@ -134,7 +164,6 @@ export class FarmWorkspaceTabComponent implements OnInit {
   readonly usageSearch = this.workspace.usageSearch;
   readonly usageQuantities = this.workspace.usageQuantities;
   readonly usageSaving = this.workspace.usageSaving;
-  readonly harvestableChunks = this.workspace.harvestableChunks;
   readonly activeSupervisorCount = this.workspace.activeSupervisorCount;
   readonly totalPlants = this.workspace.totalPlants;
   readonly expectedYieldSummary = this.workspace.expectedYieldSummary;
@@ -438,9 +467,7 @@ export class FarmWorkspaceTabComponent implements OnInit {
         ? this.expectedYieldTypeOptions.length
         : dropdown === 'yieldUnit'
           ? this.expectedYieldUnitOptions.length
-          : dropdown === 'harvestChunk'
-            ? this.harvestableChunks().length
-            : dropdown === 'harvestOutputType'
+          : dropdown === 'harvestOutputType'
               ? this.harvestOutputTypesFor(this.activeChunkAction()?.chunk.id ?? '').length
               : dropdown === 'harvestPlantation'
                 ? this.harvestPlantationsFor(
@@ -501,10 +528,6 @@ export class FarmWorkspaceTabComponent implements OnInit {
   selectHarvestPlantation = (plantationId: string): void => {
     this.closeWorkspaceDropdown();
     this.workspace.selectHarvestPlantation(plantationId);
-  };
-  selectHarvestChunk = (chunkId: string): void => {
-    this.closeWorkspaceDropdown();
-    this.workspace.selectHarvestChunk(chunkId);
   };
   selectHarvestGrade = (grade: HarvestGrade): void => {
     this.workspace.selectHarvestGrade(grade);

@@ -1,0 +1,8 @@
+@if (workspace.farm(); as farm) {
+  <app-farm-workers
+    [farmId]="farm.id"
+    [readonly]="readOnly()"
+    [initialSection]="section"
+    [showSectionNav]="false"
+  />
+}

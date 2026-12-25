@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
@@ -11,7 +11,6 @@ import {
 } from '../../../shared/models/chunk.models';
 import { Fertilizer } from '../../../shared/models/fertilizer.models';
 import { formatDateForDisplay, getTodayDate } from '../../../shared/utils/local-date.util';
-import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import {
   GodownItem,
@@ -28,7 +27,6 @@ import type {
   WorkspaceInsightsContext,
 } from './farm-workspace.service';
 
-const FARM_SECTIONS = new Set(['chunks', 'godown', 'workers', 'reports', 'insights']);
 const CHUNK_CARD_ACTION_CODES: ChunkActionCode[] = [
   'PLANTATION',
   'FERTILIZER',
@@ -73,10 +71,7 @@ const INVENTORY_CATEGORIES_BY_ACTION: Partial<Record<ChunkActionCode, readonly s
   selector: 'app-farm-workspace',
   standalone: true,
   imports: [
-    RouterLink,
-    RouterLinkActive,
     RouterOutlet,
-    SmartTitleCasePipe,
   ],
   templateUrl: './farm-workspace.component.html',
   styleUrl: './farm-workspace.component.scss',
@@ -92,8 +87,6 @@ export class FarmWorkspaceComponent implements OnInit {
 
   public readonly farm = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['farm'] | null>(null);
   public readonly insightsContext = signal<WorkspaceInsightsContext | null>(null);
-  public readonly switchableFarms = this.authState.farms;
-  public readonly farmSwitcherOpen = signal(false);
   public readonly role = signal<WorkspaceRole | null>(null);
   public readonly chunks = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['chunks']>([]);
   public readonly fertilizers = signal<Awaited<ReturnType<FarmWorkspaceService['getMasterData']>>['fertilizers']>([]);
@@ -131,11 +124,6 @@ export class FarmWorkspaceComponent implements OnInit {
   public readonly usageQuantities = signal(new Map<string, number | null>());
   public readonly usageSaving = signal(false);
   public readonly editingPlantation = signal<ChunkPlantation | null>(null);
-  public readonly harvestableChunks = computed(() =>
-    this.chunks().filter((chunk) =>
-      chunk.actions?.some((action) => action.code === 'HARVESTING'),
-    ),
-  );
   public readonly activeSupervisorCount = computed(() =>
     this.members().filter((member) => member.role === 'SUPERVISOR' && member.is_active).length,
   );
@@ -227,65 +215,6 @@ export class FarmWorkspaceComponent implements OnInit {
           void this.loadInsightsContext();
         }
       });
-  }
-
-  public toggleFarmSwitcher(): void {
-    this.farmSwitcherOpen.update((isOpen) => !isOpen);
-  }
-
-  public closeFarmSwitcher(): void {
-    this.farmSwitcherOpen.set(false);
-  }
-
-  public switchFarm(farmId: string): void {
-    const selectedFarmId = normalizeFarmId(farmId);
-    this.closeFarmSwitcher();
-    if (!selectedFarmId || selectedFarmId === this.farmId) {
-      return;
-    }
-
-    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    const currentSection = this.currentFarmSection(segments);
-    const legacySection = segments[3] ?? '';
-    const destination = [FARM_SECTIONS.has(currentSection) ? currentSection : 'chunks'];
-    if (currentSection === 'workspace') {
-      if (legacySection === 'stock-in') {
-        destination.push('stock-in');
-      } else if (legacySection === 'exports') {
-        destination.push('dispatch');
-      }
-    } else if (
-      currentSection === 'chunks' &&
-      (legacySection === 'stock-in' || legacySection === 'dispatch')
-    ) {
-      destination.push(legacySection);
-    }
-    void this.router.navigate(['/farms', selectedFarmId, ...destination]);
-  }
-
-  public isChunksSectionActive(): boolean {
-    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    return segments[2] === 'chunks' || segments[2] === 'workspace';
-  }
-
-  public isChunkSubTabActive(tab: 'entry' | 'stock-in' | 'dispatch'): boolean {
-    const segments = this.router.url.split(/[?#]/, 1)[0].split('/').filter(Boolean);
-    let currentTab: 'entry' | 'stock-in' | 'dispatch' = 'entry';
-    if (segments[2] === 'chunks' && segments[3] === 'entry') {
-      currentTab = 'entry';
-    } else if (segments[2] === 'workspace' && segments[3] === 'stock-in') {
-      currentTab = 'stock-in';
-    } else if (
-      (segments[2] === 'workspace' && segments[3] === 'exports') ||
-      (segments[2] === 'chunks' && segments[3] === 'dispatch')
-    ) {
-      currentTab = 'dispatch';
-    } else if (
-      (segments[2] === 'chunks' && segments[3] === 'stock-in')
-    ) {
-      currentTab = 'stock-in';
-    }
-    return currentTab === tab;
   }
 
   public navigateToDashboard(): void {
@@ -638,7 +567,7 @@ export class FarmWorkspaceComponent implements OnInit {
     const checked = (event.target as HTMLInputElement).checked;
     const quantities = new Map(this.usageQuantities());
     if (checked && Number(item.availableQuantity ?? 0) >= 0.01) {
-      quantities.set(item.id, Math.min(1, Number(item.availableQuantity)));
+      quantities.set(item.id, null);
       this.usageQuantities.set(quantities);
       setTimeout(() => {
         document.getElementById(this.usageQuantityInputId(item.id))?.focus();
@@ -783,26 +712,6 @@ export class FarmWorkspaceComponent implements OnInit {
     this.chunkActionMaterials.set([]);
     this.chunkActionMaterialsLoading.set(false);
     this.chunkActionMaterialsError.set('');
-  }
-
-  public selectHarvestChunk(chunkId: string): void {
-    if (this.editingChunkActionEntry()) return;
-    const context = this.activeChunkAction();
-    const chunk = this.harvestableChunks().find((item) => item.id === chunkId);
-    if (!context || context.action.code !== 'HARVESTING' || !chunk) {
-      this.errorMessage.set('Select a chunk with Harvesting enabled.');
-      return;
-    }
-    if (context.chunk.id === chunk.id) return;
-
-    this.activeChunkAction.set({ ...context, chunk });
-    this.chunkActionForm.patchValue({
-      outputType: '',
-      plantationId: '',
-      gradeName: 'Grade A',
-      quantity: null,
-    });
-    this.initializeHarvestSelection(chunk.id);
   }
 
   private initializeHarvestSelection(chunkId: string): void {

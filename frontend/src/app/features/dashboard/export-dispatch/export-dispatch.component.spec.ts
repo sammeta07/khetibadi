@@ -53,6 +53,47 @@ describe('ExportDispatchComponent', () => {
       updated_at: '2026-12-06T12:00:00Z',
     },
   ];
+
+  it('shows matching crop and grade batches as one option with combined available quantity', async () => {
+    const bananaBatches: HarvestBatch[] = [
+      { ...batch, id: 'banana-1', crop_name: 'Banana', unit: 'box', remaining_quantity: 4, chunk_code: 'C1' },
+      { ...batch, id: 'banana-2', crop_name: ' banana ', grade_name: ' grade a ', unit: 'Boxes', remaining_quantity: 24, chunk_code: 'C2' },
+    ];
+    const exportService = {
+      getHarvestBatches: vi.fn().mockResolvedValue(bananaBatches),
+      getExportDispatches: vi.fn().mockResolvedValue([]),
+      getDispatchBuyers: vi.fn().mockResolvedValue([]),
+      createDispatchBuyer: vi.fn(),
+      updateDispatchBuyer: vi.fn(),
+      createExportDispatch: vi.fn().mockResolvedValue(undefined),
+      updateDispatchPayment: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ExportDispatchComponent],
+      providers: [
+        { provide: ExportDispatchService, useValue: exportService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDispatchComponent);
+    fixture.componentRef.setInput('farmId', '1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component['loading']()).toBe(false));
+    component['batches'].set(bananaBatches);
+    component['openDispatchModal']();
+    fixture.detectChanges();
+
+    expect(component['dispatchItems'].length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.dispatch-stock-item')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.dispatch-stock-item').textContent)
+      .toContain('28 Boxes avail');
+  });
+
   it('shows harvested stock as a compact read-only inventory view', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
@@ -232,7 +273,11 @@ describe('ExportDispatchComponent', () => {
 
     fixture.componentRef.setInput('view', 'dispatches');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.exports-toolbar .primary-action').textContent.trim()).toBe('+ New Dispatch');
+    const dispatchToolbar = fixture.nativeElement.querySelector('.exports-toolbar') as HTMLElement;
+    const newDispatchButton = dispatchToolbar.querySelector('.primary-action');
+    expect(newDispatchButton?.textContent.trim()).toBe('+ New Dispatch');
+    expect(dispatchToolbar.querySelector('.exports-summary-copy')).toBeNull();
+    expect(dispatchToolbar.firstElementChild).toBe(newDispatchButton);
   });
 
   it('creates dispatches from separate stock batches with calculated line totals', async () => {
@@ -310,6 +355,15 @@ describe('ExportDispatchComponent', () => {
     ]);
     component['openDispatchModal']();
     fixture.detectChanges();
+    const dispatchForm = fixture.nativeElement.querySelector('.dispatch-dialog .dialog-form') as HTMLElement;
+    const dispatchDialog = fixture.nativeElement.querySelector('.dispatch-dialog') as HTMLElement;
+    const formContent = fixture.nativeElement.querySelector('.dispatch-dialog .dialog-form-content') as HTMLElement;
+    const dispatchActions = fixture.nativeElement.querySelector('.dispatch-dialog .dialog-actions') as HTMLElement;
+    expect(getComputedStyle(dispatchDialog).height).toBe('auto');
+    expect(getComputedStyle(formContent).overflowY).toBe('auto');
+    expect(getComputedStyle(dispatchForm).overflow).toBe('hidden');
+    expect(dispatchActions.parentElement).toBe(dispatchForm);
+    expect(formContent.contains(dispatchActions)).toBe(false);
     expect(fixture.nativeElement.querySelector('.buyer-select-trigger').getAttribute('aria-invalid'))
       .toBe('true');
     expect(fixture.nativeElement.querySelector('.buyer-select-field .dispatch-field-error').textContent)
@@ -356,6 +410,15 @@ describe('ExportDispatchComponent', () => {
     expect(draftInputs[1].placeholder).toBe('0');
     expect(draftInputs[1].getAttribute('aria-invalid')).toBe('true');
     expect((fixture.nativeElement.querySelector('.dispatch-item-config-actions .primary-action') as HTMLButtonElement).disabled).toBe(true);
+    draftInputs[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.dispatch-item-config-dialog')).not.toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(draftInputs[0]));
+    draftInputs[0].value = '10';
+    draftInputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component['dispatchItemDraftForm'].controls.quantity.value).toBe(10);
+    expect(fixture.nativeElement.querySelector('.dispatch-item-config-dialog')).not.toBeNull();
     component['dispatchItemDraftForm'].patchValue({
       quantity: 151,
       ratePerUnit: 10.5,
@@ -396,18 +459,12 @@ describe('ExportDispatchComponent', () => {
     component['dispatchForm'].controls.amountReceived.setValue(0);
     component['onDispatchAmountChange']();
     expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PENDING');
-    component['dispatchForm'].controls.paymentStatus.setValue('PAID');
-    component['onDispatchPaymentStatusChange']();
-    expect(component['dispatchForm'].controls.amountReceived.value).toBe(210);
-    component['dispatchForm'].controls.paymentStatus.setValue('PENDING');
-    component['onDispatchPaymentStatusChange']();
-    expect(component['dispatchForm'].controls.amountReceived.value).toBe(0);
-    component['dispatchForm'].controls.paymentStatus.setValue('PARTIAL');
-    const dispatchAmountInput = document.createElement('input');
-    vi.spyOn(dispatchAmountInput, 'focus');
-    component['onDispatchPaymentStatusChange'](dispatchAmountInput);
-    expect(dispatchAmountInput.focus).toHaveBeenCalled();
-    component['dispatchForm'].patchValue({ paymentStatus: 'PARTIAL', amountReceived: 50 });
+    component['dispatchForm'].controls.amountReceived.setValue(null);
+    component['onDispatchAmountChange']();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PENDING');
+    component['dispatchForm'].controls.amountReceived.setValue(50);
+    component['onDispatchAmountChange']();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PARTIAL');
     expect(component['dispatchForm'].valid).toBe(true);
     await component['saveDispatch']();
 
@@ -471,7 +528,7 @@ describe('ExportDispatchComponent', () => {
     expect(component['selectedBuyer']()?.contact_person).toBe('Mira Shah');
   });
 
-  it('prefills the total as paid unless the user manually selects a payment status', async () => {
+  it('keeps the received amount blank and derives payment status from it', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
       getExportDispatches: vi.fn().mockResolvedValue([]),
@@ -504,26 +561,33 @@ describe('ExportDispatchComponent', () => {
     item.controls.ratePerUnit.setValue(45);
     component['onDispatchTotalsChange']();
 
-    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PAID');
-    expect(component['dispatchForm'].controls.amountReceived.value).toBe(90);
-    fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('.payment-fields-grid input[formControlName="amountReceived"]') as HTMLInputElement).value).toBe('90');
-
-    component['selectDispatchPaymentStatus']('PENDING');
-    item.controls.quantity.setValue(3);
-    component['onDispatchTotalsChange']();
     expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PENDING');
-    expect(component['dispatchForm'].controls.amountReceived.value).toBe(0);
-
+    expect(component['dispatchForm'].controls.amountReceived.value).toBeNull();
+    fixture.detectChanges();
     const receivedAmountInput = fixture.nativeElement.querySelector(
       '.payment-fields-grid input[formControlName="amountReceived"]',
     ) as HTMLInputElement;
-    expect(receivedAmountInput.readOnly).toBe(false);
+    expect(receivedAmountInput.value).toBe('');
+    expect(receivedAmountInput.placeholder).toBe('0');
     receivedAmountInput.value = '45';
     receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PARTIAL');
     expect(component['dispatchForm'].controls.amountReceived.value).toBe(45);
+    receivedAmountInput.value = '90';
+    receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PAID');
+
+    item.controls.quantity.setValue(3);
+    component['onDispatchTotalsChange']();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PARTIAL');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBe(90);
+    receivedAmountInput.value = '';
+    receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PENDING');
+    expect(component['dispatchForm'].controls.amountReceived.value).toBeNull();
   });
 
   it('rejects payment above the due amount and submits a valid cumulative payment', async () => {
@@ -581,24 +645,22 @@ describe('ExportDispatchComponent', () => {
     const input = fixture.nativeElement.querySelector('.payment-received-field input') as HTMLInputElement;
     expect(input.getAttribute('max')).toBe('1000');
     expect(input.value).toBe('');
+    expect(fixture.nativeElement.querySelector('.payment-edit select')).toBeNull();
     input.value = '1320';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     expect(input.value).toBe('1320');
-    expect(component['paymentForm'].controls.paymentStatus.value).toBe('PARTIAL');
+    expect(component['paymentForm'].controls.paymentStatus.value).toBe('PAID');
     expect(component['canSavePayment'](dispatch)).toBe(false);
 
-    const status = fixture.nativeElement.querySelector('.payment-edit select') as HTMLSelectElement;
-    status.value = 'PARTIAL';
-    status.dispatchEvent(new Event('change', { bubbles: true }));
+    input.value = '1000';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(input.value).toBe('');
-    expect(document.activeElement).toBe(input);
-    status.value = 'PENDING';
-    status.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(component['paymentForm'].controls.paymentStatus.value).toBe('PAID');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(input.value).toBe('');
-    expect(component['paymentForm'].controls.paymentStatus.value).toBe('PENDING');
+    expect(component['paymentForm'].controls.paymentStatus.value).toBe('PARTIAL');
 
     input.value = '200';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -608,7 +670,7 @@ describe('ExportDispatchComponent', () => {
     expect(exportService.updateDispatchPayment).toHaveBeenCalledWith(dispatch.id, 520, 'PARTIAL');
   });
 
-  it('uses custom saved-company and payment-status dropdowns in dispatch', async () => {
+  it('uses the saved-company dropdown and derives payment status from the received amount', async () => {
     const exportService = {
       getHarvestBatches: vi.fn().mockResolvedValue([batch]),
       getExportDispatches: vi.fn().mockResolvedValue([]),
@@ -637,6 +699,17 @@ describe('ExportDispatchComponent', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('Add / Edit Company');
     expect(fixture.nativeElement.querySelector('.buyer-edit-action')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.status-select-trigger')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.dispatch-top-fields input[type="date"]')).toBeNull();
+    const dispatchDateInput = fixture.nativeElement.querySelector(
+      '.payment-fields-grid input[formControlName="dispatchDate"]',
+    ) as HTMLInputElement;
+    expect(dispatchDateInput).not.toBeNull();
+    const receivedAmountInput = fixture.nativeElement.querySelector(
+      '.payment-fields-grid input[formControlName="amountReceived"]',
+    ) as HTMLInputElement;
+    expect(receivedAmountInput.value).toBe('');
+    expect(receivedAmountInput.placeholder).toBe('0');
     fixture.nativeElement.querySelector('.buyer-select-trigger').click();
     fixture.detectChanges();
     const companyOption = [...fixture.nativeElement.querySelectorAll('.buyer-select-option') as NodeListOf<HTMLButtonElement>]
@@ -645,15 +718,6 @@ describe('ExportDispatchComponent', () => {
     companyOption?.click();
     fixture.detectChanges();
     expect(component['dispatchForm'].controls.buyerId.value).toBe(savedBuyers[0].id);
-
-    const pendingStatusTrigger = fixture.nativeElement.querySelector('.status-select-trigger') as HTMLButtonElement;
-    pendingStatusTrigger.click();
-    fixture.detectChanges();
-    const pendingOption = [...fixture.nativeElement.querySelectorAll('.status-select-option') as NodeListOf<HTMLButtonElement>]
-      .find((option) => option.textContent?.trim() === 'Pending');
-    expect(pendingOption).toBeTruthy();
-    pendingOption?.click();
-    fixture.detectChanges();
 
     const dispatchCheckbox = fixture.nativeElement.querySelector('.dispatch-stock-item-header input') as HTMLInputElement;
     dispatchCheckbox.checked = true;
@@ -665,21 +729,15 @@ describe('ExportDispatchComponent', () => {
     });
     component['confirmDispatchItemDialog']();
     fixture.detectChanges();
-    const statusTrigger = fixture.nativeElement.querySelector('.status-select-trigger') as HTMLButtonElement;
-    expect(statusTrigger.textContent).toContain('Pending');
-    statusTrigger.click();
+    receivedAmountInput.value = '100';
+    receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    const paidOption = [...fixture.nativeElement.querySelectorAll('.status-select-option') as NodeListOf<HTMLButtonElement>]
-      .find((option) => option.textContent?.trim() === 'Paid');
-    expect(paidOption).toBeTruthy();
-    paidOption?.click();
+    expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PARTIAL');
+    receivedAmountInput.value = '200';
+    receivedAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
     expect(component['dispatchForm'].controls.paymentStatus.value).toBe('PAID');
     expect(component['dispatchForm'].controls.amountReceived.value).toBe(200);
-    expect(statusTrigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('groups dispatches by normalized buyer name while preserving individual records', async () => {

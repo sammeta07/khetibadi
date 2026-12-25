@@ -9,12 +9,13 @@ import { AddFarmModalComponent } from '../add-farm-modal/add-farm-modal.componen
 import { FarmsDataService } from '../../farms/data-access/farms-data.service';
 import { InviteSupervisorModalComponent } from '../invite-supervisor-modal/invite-supervisor-modal.component';
 import { ConfirmDialogComponent } from '../../../shared/dialogs/confirm-dialog/confirm-dialog.component';
-import { SmartTitleCasePipe } from '../../../shared/pipes/smart-title-case.pipe';
 import { normalizeFarmId } from '../../../shared/utils/farm-id.util';
 import { ChunkActionsService } from '../../farm-workspace/chunk-actions.service';
 import { FarmWorkspaceService, parseChunkCodeInput } from '../../farm-workspace/shell/farm-workspace.service';
+import { FarmSubnavComponent, type FarmSubnavItem } from '../../../shared/components/farm-subnav/farm-subnav.component';
 import type { FarmDashboardSummary } from '../../farms/data-access/farms-data.service';
 import type { FarmCardStats, FarmDashboardCard } from './farms-hub.models';
+import { FarmsHubHeaderComponent } from './farms-hub-header.component';
 
 @Component({
   selector: 'app-farms-hub',
@@ -22,8 +23,9 @@ import type { FarmCardStats, FarmDashboardCard } from './farms-hub.models';
   imports: [
     AddFarmModalComponent,
     ConfirmDialogComponent,
+    FarmSubnavComponent,
+    FarmsHubHeaderComponent,
     InviteSupervisorModalComponent,
-    SmartTitleCasePipe,
     RouterOutlet,
   ],
   templateUrl: './farms-hub.component.html',
@@ -49,6 +51,10 @@ export class FarmsHubComponent {
       ? 'supervised'
       : 'owned',
   );
+  protected readonly farmListNavItems: readonly FarmSubnavItem[] = [
+    { label: 'Owned', path: ['/farms/my-farms/owned'] },
+    { label: 'Supervised', path: ['/farms/my-farms/supervised'] },
+  ];
   public readonly chunkActionCodesByFarm = signal<Record<string, string[]>>({});
   public addFarmOpen = false;
   public farmToEdit: Farm | null = null;
@@ -430,7 +436,7 @@ export class FarmsHubComponent {
       return;
     }
     this.farmsDataService.selectFarm(normalizedFarmId);
-    void this.router.navigate(['/farms', farmId, 'chunks']);
+    void this.router.navigate(['/farms', farmId, 'workspace', 'entry']);
   }
 
   public chunkCodesForFarm(farmId: string): string {

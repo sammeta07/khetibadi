@@ -1,0 +1,15 @@
+<nav class="farm-subnav segmented-tabs" [attr.aria-label]="ariaLabel()">
+  @for (item of items(); track item.label) {
+    <a
+      class="farm-subnav-link segmented-tab"
+      [routerLink]="item.path"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+    >
+      <span class="farm-subnav-label">{{ item.label }}</span>
+      @if (item.badge !== undefined) {
+        <span class="farm-subnav-badge">{{ item.badge }}</span>
+      }
+    </a>
+  }
+</nav>

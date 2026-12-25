@@ -124,28 +124,30 @@
   </section>
 } @else {
   <section class="dashboard-section invitation-section">
-    <nav class="invitation-tabs segmented-tabs" aria-label="Invitation filters">
-      <button
-        class="segmented-tab"
-        type="button"
-        [class.active]="invitationSubTab === 'received'"
-        [attr.aria-pressed]="invitationSubTab === 'received'"
-        (click)="selectInvitationSubTab('received')"
-      >
-        Received
-        <span class="invitation-count">{{ receivedInvitations.length }}</span>
-      </button>
-      <button
-        class="segmented-tab"
-        type="button"
-        [class.active]="invitationSubTab === 'sent'"
-        [attr.aria-pressed]="invitationSubTab === 'sent'"
-        (click)="selectInvitationSubTab('sent')"
-      >
-        Sent
-        <span class="invitation-count">{{ sentInvitations.length }}</span>
-      </button>
-    </nav>
+    @if (showInvitationTabs()) {
+      <nav class="invitation-tabs segmented-tabs" aria-label="Invitation filters">
+        <button
+          class="segmented-tab"
+          type="button"
+          [class.active]="invitationSubTab === 'received'"
+          [attr.aria-pressed]="invitationSubTab === 'received'"
+          (click)="selectInvitationSubTab('received')"
+        >
+          Received
+          <span class="invitation-count">{{ receivedInvitations.length }}</span>
+        </button>
+        <button
+          class="segmented-tab"
+          type="button"
+          [class.active]="invitationSubTab === 'sent'"
+          [attr.aria-pressed]="invitationSubTab === 'sent'"
+          (click)="selectInvitationSubTab('sent')"
+        >
+          Sent
+          <span class="invitation-count">{{ sentInvitations.length }}</span>
+        </button>
+      </nav>
+    }
 
     @if (invitationSubTab === 'received') {
       @if (receivedInvitations.length) {

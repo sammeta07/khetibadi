@@ -22,7 +22,7 @@
   --space-field-gap: 10px;
 
   /* Compact Control & Touch Targets */
-  --input-height: 40px;
+  --input-height: 36px;
   --hit-target-min: 40px;
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -39,6 +39,46 @@
 *::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Standard controls are 36px; content-heavy buttons can grow without clipping. */
+button {
+  height: auto !important;
+  min-height: var(--input-height) !important;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']),
+select {
+  height: var(--input-height) !important;
+  min-height: var(--input-height) !important;
+}
+
+select {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 8px;
+  padding-right: 34px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%235c7064' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 14px 14px !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+select:focus-visible {
+  outline: 2px solid #2e7d32;
+  outline-offset: 1px;
+}
+
+select option {
+  background: #ffffff;
+  color: #173a2a;
+  font-size: 14px;
 }
 
 html {
@@ -90,6 +130,97 @@ app-root,
   margin: 0;
   padding: 0;
   overflow: hidden;
+}
+
+main.dashboard.farm-shell-host:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+) {
+  position: relative;
+  z-index: 200;
+}
+
+main.dashboard.farm-shell-host:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+app-farm-shell:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+app-farm-shell:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+) .farm-shell,
+main.farm-shell-main:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+router-outlet + *:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+.subtab-shell:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+app-farm-workspace-tab:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+),
+app-farm-workspace-tab:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+) .workspace,
+app-export-dispatch:has(.dispatch-backdrop) .exports-panel {
+  overflow: visible !important;
+}
+
+main.farm-shell-main:has(
+  .dispatch-backdrop,
+  .plantation-backdrop,
+  .chunk-action-backdrop,
+  .chunk-usage-backdrop,
+  .chunk-data-backdrop,
+  .workspace-farm-options
+) {
+  z-index: 200;
 }
 
 .auth-layout {

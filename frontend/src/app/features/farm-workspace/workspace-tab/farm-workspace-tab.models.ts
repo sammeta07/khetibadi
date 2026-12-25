@@ -4,7 +4,6 @@ export type WorkspaceTab =
   | 'chunks'
   | 'reports'
   | 'exports'
-  | 'workers'
   | 'analytics';
 
 export type WorkspaceDropdown =
@@ -12,7 +11,6 @@ export type WorkspaceDropdown =
   | 'yieldType'
   | 'yieldUnit'
   | 'chunkMaterial'
-  | 'harvestChunk'
   | 'harvestOutputType'
   | 'harvestPlantation';
 

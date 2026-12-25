@@ -22,23 +22,23 @@
 
   @if (view() === 'dispatches' && (!readOnly() || companyDispatchGroups().length > 0)) {
     <div class="exports-toolbar">
-      <div class="exports-toolbar-actions">
-        @if (companyDispatchGroups().length > 0) {
+      @if (!readOnly()) {
+        <button
+          class="primary-action"
+          type="button"
+          [disabled]="busy() || loading() || !availableDispatchItems().length"
+          (click)="openDispatchModal()"
+        >+ New Dispatch</button>
+      }
+      @if (companyDispatchGroups().length > 0) {
+        <div class="exports-toolbar-actions">
           <button
             class="accordion-bulk-action"
             type="button"
             (click)="toggleAllDispatchBuyers()"
           >{{ allDispatchBuyersExpanded() ? 'Collapse All' : 'Expand All' }}</button>
-        }
-        @if (!readOnly()) {
-          <button
-            class="primary-action"
-            type="button"
-            [disabled]="busy() || loading() || !availableDispatchItems().length"
-            (click)="openDispatchModal()"
-          >+ New Dispatch</button>
-        }
-      </div>
+        </div>
+      }
     </div>
   }
 
@@ -56,15 +56,20 @@
     @if (loading()) {
       <div class="exports-loading" role="status">Loading stock and dispatches…</div>
     } @else if (view() === 'stock') {
-      @if (stockGroups().length) {
-        <div class="record-list-toolbar">
-          <span>{{ stockGroups().length }} {{ stockGroups().length === 1 ? 'Crop' : 'Crops' }}</span>
+      <div class="record-list-toolbar">
+        <div class="exports-summary-copy">
+          <span>Available stock</span>
+          <strong>{{ stockGroups().length }} {{ stockGroups().length === 1 ? 'Crop' : 'Crops' }}</strong>
+        </div>
+        @if (stockGroups().length > 0) {
           <button
             class="accordion-bulk-action"
             type="button"
             (click)="toggleAllStockCrops()"
           >{{ allStockCropsExpanded() ? 'Collapse All' : 'Expand All' }}</button>
-        </div>
+        }
+      </div>
+      @if (stockGroups().length) {
         <div class="record-list stock-crops-list">
         @for (crop of stockGroups(); track crop.key) {
           <article class="stock-group-card">
@@ -254,32 +259,21 @@
                     }
                     @if (!readOnly() && paymentEditId() === dispatch.id) {
                       <form class="payment-edit" [formGroup]="paymentForm" (ngSubmit)="savePayment(dispatch.record)">
-                        <div class="payment-fields-grid">
-                          <label>
-                            Payment status
-                            <select formControlName="paymentStatus" (change)="onPaymentEditStatusChange(dispatch.record, paymentAmountInput)">
-                              <option value="PENDING">Pending</option>
-                              <option value="PARTIAL">Partial</option>
-                              <option value="PAID">Paid</option>
-                            </select>
-                          </label>
-                          <label class="payment-received-field">
-                            <span class="payment-label-row">
-                              <span>Amt Received (₹)</span>
-                              <small class="payment-limit">Max: ₹{{ dueAmount(dispatch.record) | number:'1.2-2' }}</small>
-                            </span>
-                            <input
-                              #paymentAmountInput
-                              formControlName="amountReceived"
-                              type="number"
-                              placeholder="0"
-                              min="0"
-                              step="0.01"
-                              [max]="dueAmount(dispatch.record)"
-                              (input)="onPaymentAmountChange(dispatch.record)"
-                            />
-                          </label>
-                        </div>
+                        <label class="payment-received-field">
+                          <span class="payment-label-row">
+                            <span>Amt Received (₹)</span>
+                            <small class="payment-limit">Max: ₹{{ dueAmount(dispatch.record) | number:'1.2-2' }}</small>
+                          </span>
+                          <input
+                            formControlName="amountReceived"
+                            type="number"
+                            placeholder="0"
+                            min="0"
+                            step="0.01"
+                            [max]="dueAmount(dispatch.record)"
+                            (input)="onPaymentAmountChange(dispatch.record)"
+                          />
+                        </label>
                         <div class="payment-edit-actions">
                           <button type="button" class="secondary-action" [disabled]="busy()" (click)="cancelPaymentEdit()">Cancel</button>
                           <button type="submit" class="primary-action" [disabled]="!canSavePayment(dispatch.record)">Save Payment</button>
@@ -310,7 +304,6 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-dialog-title"
-      [attr.aria-hidden]="dispatchItemDialogOpen() ? 'true' : null"
       [attr.inert]="dispatchItemDialogOpen() ? '' : null"
     >
       <header class="dialog-heading">
@@ -318,22 +311,11 @@
         <button class="dialog-close" type="button" aria-label="Close" title="Close" [disabled]="busy()" (click)="closeDispatchModal()">×</button>
       </header>
       <form class="dialog-form" [formGroup]="dispatchForm" (ngSubmit)="saveDispatch()">
+        <div class="dialog-form-content">
         @if (errorMessage()) {
           <div class="exports-error" role="alert">{{ errorMessage() }}</div>
         }
         <div class="form-grid dispatch-top-fields">
-          <label>
-            Dispatch date
-            <input
-              formControlName="dispatchDate"
-              type="date"
-              [max]="todayIsoDate"
-              [attr.aria-invalid]="dispatchDateError() ? 'true' : null"
-            />
-            @if (dispatchDateError(); as error) {
-              <small class="dispatch-field-error">{{ error }}</small>
-            }
-          </label>
           <div class="form-span buyer-select-field">
             <span class="buyer-select-label">
               <label for="dispatch-buyer-id">Buyer name</label>
@@ -405,7 +387,7 @@
             @if (!dispatchItems.length) {
               <p class="dispatch-stock-empty">No harvested stock is currently available to dispatch.</p>
             }
-            @for (item of dispatchItems.controls; track item.controls.batchId.value; let index = $index) {
+            @for (item of dispatchItems.controls; track item.controls.stockItemKey.value; let index = $index) {
               <article
                 class="dispatch-stock-item"
                 [class.selected]="item.controls.selected.value"
@@ -439,7 +421,7 @@
                           type="button"
                           [attr.aria-label]="'Edit quantity and rate for ' + stockItem.cropName + ', ' + stockItem.gradeName"
                           [disabled]="busy()"
-                          (click)="openDispatchItemDialog(item)"
+                          (click)="openDispatchItemDialog(item, $event)"
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
@@ -458,65 +440,26 @@
         </section>
 
         <div class="payment-fields-grid">
-          <div class="status-select-field">
-            <span>Payment status</span>
-            <div
-              class="status-select-dropdown"
-              [class.is-open]="paymentStatusDropdownOpen()"
-              (keydown.escape)="closePaymentStatusDropdown()"
-            >
-              <button
-                class="status-select-trigger"
-                type="button"
-                role="combobox"
-                aria-haspopup="listbox"
-                aria-label="Payment status"
-                aria-controls="dispatch-payment-status-options"
-                [attr.aria-expanded]="paymentStatusDropdownOpen()"
-                [disabled]="busy()"
-                (click)="togglePaymentStatusDropdown($event)"
-              >
-                <span>{{ paymentStatusLabel() }}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              </button>
-              @if (paymentStatusDropdownOpen()) {
-                <button
-                  class="buyer-select-backdrop"
-                  type="button"
-                  aria-label="Close payment status options"
-                  (click)="closePaymentStatusDropdown()"
-                ></button>
-                <div
-                  id="dispatch-payment-status-options"
-                  class="buyer-select-options status-select-options"
-                  role="listbox"
-                  aria-label="Payment status"
-                  [style.top.px]="paymentStatusDropdownPosition()?.top"
-                  [style.left.px]="paymentStatusDropdownPosition()?.left"
-                  [style.width.px]="paymentStatusDropdownPosition()?.width"
-                  [style.max-height.px]="paymentStatusDropdownPosition()?.maxHeight"
-                >
-                  @for (option of paymentStatusOptions; track option.value) {
-                    <button
-                      class="buyer-select-option status-select-option"
-                      type="button"
-                      role="option"
-                      [class.selected]="dispatchForm.controls.paymentStatus.value === option.value"
-                      [attr.aria-selected]="dispatchForm.controls.paymentStatus.value === option.value"
-                      (click)="selectDispatchPaymentStatus(option.value, dispatchAmountInput)"
-                    >{{ option.label }}</button>
-                  }
-                </div>
-              }
-            </div>
-          </div>
+          <label>
+            Dispatch date
+            <input
+              formControlName="dispatchDate"
+              type="date"
+              [max]="todayIsoDate"
+              [attr.aria-invalid]="dispatchDateError() ? 'true' : null"
+            />
+            @if (dispatchDateError(); as error) {
+              <small class="dispatch-field-error">{{ error }}</small>
+            }
+          </label>
           <label>
             <span class="payment-label-row">
               <span>Amt Received (₹)</span>
               <small>Max: ₹{{ grandTotal() | number:'1.2-2' }}</small>
             </span>
-            <input #dispatchAmountInput formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
+            <input formControlName="amountReceived" type="number" min="0" placeholder="0" [max]="grandTotal()" step="0.01" (input)="onDispatchAmountChange()" />
           </label>
+        </div>
         </div>
         <div class="dialog-actions">
           <button class="primary-action" type="submit" [disabled]="!canSaveDispatch()">
@@ -560,6 +503,7 @@
                   Dispatch Qty ({{ formatUnit(stockItem.unit) }}) *
                   <input
                     formControlName="quantity"
+                    id="dispatch-item-quantity"
                     type="number"
                     min="0.01"
                     [max]="stockItem.availableQuantity"

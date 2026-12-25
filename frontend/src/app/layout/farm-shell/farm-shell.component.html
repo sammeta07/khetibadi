@@ -1,0 +1,24 @@
+<div class="farm-shell">
+  <app-top-bar
+    [logoutBusy]="shellState.loggingOut()"
+    (logoutClick)="onLogout()"
+    (settingsClick)="shellState.openSettings()"
+  />
+
+  <app-farm-context-header
+    [farmName]="shellState.activeFarmName()"
+    [roleBadge]="shellState.activeRole()"
+    [switcherOpen]="shellState.switcherOpen()"
+    [farmOptions]="shellState.farmOptions()"
+    [activeFarmId]="shellState.activeFarmId()"
+    (backClick)="onBackToFarms()"
+    (toggleSwitcher)="shellState.toggleSwitcher()"
+    (farmSelected)="onFarmSelected($event)"
+  />
+
+  <main class="farm-shell-main">
+    <router-outlet />
+  </main>
+
+  <app-farm-bottom-nav [items]="shellState.navItems()" />
+</div>

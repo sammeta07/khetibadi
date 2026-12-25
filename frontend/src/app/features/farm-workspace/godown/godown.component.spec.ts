@@ -36,7 +36,10 @@ describe('GodownComponent', () => {
       providers: [
         {
           provide: ActivatedRoute,
-          useValue: { parent: { paramMap: of(convertToParamMap({ farmId: '42' })) } },
+          useValue: {
+            parent: { paramMap: of(convertToParamMap({ farmId: '42' })) },
+            pathFromRoot: [{ paramMap: of(convertToParamMap({ farmId: '42' })) }],
+          },
         },
         { provide: GodownService, useValue: godownService },
         { provide: ExportDispatchService, useValue: dispatchService },

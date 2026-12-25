@@ -12,6 +12,7 @@ describe('FarmsHubContentComponent', () => {
     const hub = {
       loading: signal(false),
       chunkActions: signal([]),
+      farmListTab: signal<'owned' | 'supervised'>('owned'),
       loadDashboard: vi.fn(),
       loadInvitations: vi.fn(),
     };
@@ -50,6 +51,7 @@ describe('FarmsHubContentComponent', () => {
     const hub = {
       loading: signal(false),
       chunkActions: signal([]),
+      farmListTab: signal<'owned' | 'supervised'>('owned'),
       loadDashboard: vi.fn(),
       loadInvitations: vi.fn(),
     };

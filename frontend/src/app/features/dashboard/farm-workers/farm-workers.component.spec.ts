@@ -37,6 +37,8 @@ describe('FarmWorkersComponent', () => {
     markAttendance: () => Promise<WorkerAttendance>,
     monthlyAttendance: WorkerAttendanceRecord[] = [],
     readOnly = false,
+    initialSection: 'attendance' | 'register' | 'ledger' | 'workers' = 'attendance',
+    showSectionNav = true,
   ) {
     const workersService = {
       getFarmWorkers: vi.fn().mockResolvedValue([worker]),
@@ -62,6 +64,8 @@ describe('FarmWorkersComponent', () => {
     const fixture = TestBed.createComponent(FarmWorkersComponent);
     fixture.componentRef.setInput('farmId', '24');
     fixture.componentRef.setInput('readonly', readOnly);
+    fixture.componentRef.setInput('initialSection', initialSection);
+    fixture.componentRef.setInput('showSectionNav', showSectionNav);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -123,6 +127,30 @@ describe('FarmWorkersComponent', () => {
     component.toggleMonthlyNameSort();
 
     expect(component.sortedMonthlyWorkerSummaries().map((summary) => summary.worker.name)).toEqual(['Zoe', 'anna']);
+  });
+
+  it('selects the routed section and hides the duplicated section navigation', async () => {
+    const { fixture, workersService } = await createComponent(
+      () => Promise.resolve({
+        id: 'attendance-id',
+        farmId: '24',
+        workerId: worker.id,
+        date: '2026-12-15',
+        status: 'PRESENT',
+        wageEarned: worker.dailyWage,
+        note: null,
+      }),
+      [],
+      false,
+      'register',
+      false,
+    );
+
+    expect(fixture.componentInstance.section()).toBe('register');
+    expect(workersService.getAttendanceMonth).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('.worker-section-tabs')).toBeNull();
+
+    fixture.destroy();
   });
 
   it('defaults worker work type to General and omits the unspecified option', async () => {

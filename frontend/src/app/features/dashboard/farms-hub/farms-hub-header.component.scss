@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.dashboard-header {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.welcome-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.welcome-label {
+  display: block;
+  margin-bottom: 1px;
+  color: #52796f;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+h1 {
+  margin: 0;
+  color: #173a2a;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.button {
+  min-height: 34px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+.button-primary {
+  border: 1px solid #1b5e20;
+  background: #1b5e20;
+  color: #ffffff;
+}
+

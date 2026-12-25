@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, SimpleChanges, computed, inject, signal } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { DigitsOnlyDirective } from '../../../shared/directives/digits-only.directive';
@@ -47,6 +47,8 @@ export class FarmWorkersComponent implements OnChanges {
   // eslint-disable-next-line @angular-eslint/no-input-rename
   @Input({ alias: 'readonly' }) readOnly = false;
 
+  readonly initialSection = input<WorkersSection>('attendance');
+  readonly showSectionNav = input(true);
   readonly section = signal<WorkersSection>('attendance');
   readonly ledgerFilter = signal<WorkerCycleFilter>('WEEKLY');
   readonly monthlyNameSortDirection = signal<'asc' | 'desc'>('asc');
@@ -190,8 +192,15 @@ export class FarmWorkersComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['farmId'] && this.farmId) {
+    if (changes['initialSection']) {
+      this.section.set(this.initialSection());
+    }
+    const farmChanged = Boolean(changes['farmId'] && this.farmId);
+    if (farmChanged) {
       void this.loadInitialData();
+    }
+    if ((changes['initialSection'] || farmChanged) && this.section() === 'register' && this.farmId) {
+      void this.loadAttendanceMonth();
     }
   }
 
@@ -1066,17 +1075,25 @@ export class FarmWorkersComponent implements OnChanges {
   }
 
   private async refreshLedger(farmId = this.farmId): Promise<void> {
-    const latest = await this.workersService.getLedger(farmId, 'ALL');
-    if (this.farmId === farmId) {
+    const farmIdSnapshot = this.farmId;
+    if (!farmId || farmId !== farmIdSnapshot) {
+      return;
+    }
+    const latest = await this.workersService.getLedger(farmId, 'ALL') ?? [];
+    if (this.farmId === farmIdSnapshot) {
       this.ledger.set(latest);
     }
   }
 
   private async refreshLedgerSafely(farmId = this.farmId): Promise<void> {
+    const farmIdSnapshot = this.farmId;
+    if (!farmId || farmId !== farmIdSnapshot) {
+      return;
+    }
     try {
       await this.refreshLedger(farmId);
     } catch (error) {
-      if (this.farmId === farmId) {
+      if (this.farmId === farmIdSnapshot) {
         this.errorMessage.set(this.errorText(error, 'Attendance saved, but the worker ledger could not be refreshed.'));
       }
     }

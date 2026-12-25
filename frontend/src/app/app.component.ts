@@ -5,11 +5,11 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStateService } from './core/auth/auth-state.service';
 import { BiometricAuthService } from './core/auth/biometric-auth.service';
-import { NotificationService } from './core/notifications/notification.service';
 import { ToastNotificationsComponent } from './shared/notifications/toast-notifications/toast-notifications.component';
-import { EnvironmentBadgeComponent } from './shared/components/environment-badge/environment-badge.component';
 import { AccountDetailsModalComponent } from './features/account/account-details-modal/account-details-modal.component';
 import { AppService } from './app.service';
+import { AppTopBarComponent } from './layout/top-bar/app-top-bar.component';
+import { FarmShellStateService } from './layout/farm-shell/farm-shell.state';
 
 @Component({
   selector: 'app-root',
@@ -19,7 +19,7 @@ import { AppService } from './app.service';
     RouterLinkActive,
     RouterOutlet,
     ToastNotificationsComponent,
-    EnvironmentBadgeComponent,
+    AppTopBarComponent,
     AccountDetailsModalComponent,
   ],
   templateUrl: './app.component.html',
@@ -29,14 +29,13 @@ import { AppService } from './app.service';
 export class AppComponent implements OnInit, OnDestroy {
   protected readonly authState = inject(AuthStateService);
   protected readonly biometricAuth = inject(BiometricAuthService);
+  protected readonly shellState = inject(FarmShellStateService);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly location = inject(Location);
-  private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly appService = inject(AppService);
   private backButtonListener: PluginListenerHandle | null = null;
   private destroyed = false;
-  protected accountDetailsOpen = false;
 
   ngOnInit(): void {
     void this.initializeStoredSession();
@@ -71,17 +70,17 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   protected signOut(): void {
-    this.notifications.dismissAll();
-    this.authState.clear();
-    void this.router.navigate(['/login']);
+    void this.shellState.signOut().catch((error: unknown) => {
+      console.error('Could not sign out.', error);
+    });
   }
 
   protected openAccountDetails(): void {
-    this.accountDetailsOpen = true;
+    this.shellState.openSettings();
   }
 
   protected openActiveWorkspace(): void {
-    this.accountDetailsOpen = false;
+    this.shellState.closeSettings();
     const farm = this.authState.activeFarm();
     if (!farm) {
       void this.router.navigate(['/farms', 'my-farms']);

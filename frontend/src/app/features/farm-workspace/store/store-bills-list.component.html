@@ -1,0 +1,170 @@
+<div class="purchase-list">
+  @if (grouping() === 'supplier') {
+    @for (group of supplierGroups(); track group.key) {
+      <section
+        class="purchase-supplier-group"
+        [class.purchase-group-expanded]="!isSupplierCollapsed(group.key)"
+      >
+        <button
+          type="button"
+          class="supplier-group-toggle"
+          [class.has-pending]="group.hasPendingPurchase"
+          [attr.aria-expanded]="!isSupplierCollapsed(group.key)"
+          [attr.aria-controls]="supplierPanelId(group.key)"
+          (click)="supplierToggle.emit(group.key)"
+        >
+          <svg
+            class="category-chevron"
+            [class.collapsed]="isSupplierCollapsed(group.key)"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="m3 6 5 5 5-5"></path>
+          </svg>
+          <span class="supplier-group-name">{{ group.supplierName }}</span>
+          @if (group.hasPendingPurchase) {
+            <span class="pending-group-indicator" role="img" aria-label="Contains pending payments"></span>
+          }
+          <small>{{ group.purchases.length }} {{ group.purchases.length === 1 ? 'bill' : 'bills' }}</small>
+        </button>
+        @if (!isSupplierCollapsed(group.key)) {
+          <div class="supplier-purchase-list" [id]="supplierPanelId(group.key)">
+            @for (purchase of group.purchases; track purchase.id) {
+              <article class="purchase-card">
+                <div class="purchase-header">
+                  <div>
+                    <p class="eyebrow">{{ purchase.purchaseDate | date:'mediumDate' }}</p>
+                    @if (purchase.invoiceNo) {
+                      <p class="invoice-meta">Invoice: {{ purchase.invoiceNo }}</p>
+                    }
+                  </div>
+                  <div class="purchase-header-summary">
+                    <span class="status-pill" [class.paid]="purchase.paymentStatus === 'PAID'">
+                      {{ purchase.paymentStatus === 'PAID' ? 'Paid' : 'Pending (Udhaar)' }}
+                    </span>
+                    <strong class="purchase-inline-total" [attr.aria-label]="'Grand total ₹' + purchase.totalAmount">
+                      ₹{{ purchase.totalAmount | number:'1.0-2' }}
+                    </strong>
+                  </div>
+                </div>
+
+                <ul class="purchase-items">
+                  @for (item of purchase.items; track item.id) {
+                    <li>
+                      <div class="purchase-item-description">
+                        <span>{{ itemLabel()(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                        <small>{{ categoryLabel()(item.category) }}</small>
+                      </div>
+                      <strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong>
+                    </li>
+                  }
+                </ul>
+
+                @if (purchase.paymentStatus === 'PENDING') {
+                  <button
+                    type="button"
+                    class="mark-paid-btn"
+                    [disabled]="saving()"
+                    (click)="markPaid.emit(purchase)"
+                  >✓ Mark as Paid</button>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      @if (!purchaseFormOpen()) {
+        <div class="empty-state">
+          <h3>No purchase bills yet</h3>
+          <p>Record supplier bills to increase Godown stock and track farm expenses.</p>
+        </div>
+      }
+    }
+  } @else {
+    @for (group of categoryGroups(); track group.category) {
+      <section
+        class="purchase-supplier-group"
+        [class.purchase-group-expanded]="!isCategoryCollapsed(group.category)"
+      >
+        <button
+          type="button"
+          class="supplier-group-toggle"
+          [class.has-pending]="group.hasPendingPurchase"
+          [attr.aria-expanded]="!isCategoryCollapsed(group.category)"
+          [attr.aria-controls]="categoryPanelId(group.category)"
+          (click)="categoryToggle.emit(group.category)"
+        >
+          <svg
+            class="category-chevron"
+            [class.collapsed]="isCategoryCollapsed(group.category)"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="m3 6 5 5 5-5"></path>
+          </svg>
+          <span class="supplier-group-name">{{ group.label }}</span>
+          @if (group.hasPendingPurchase) {
+            <span class="pending-group-indicator" role="img" aria-label="Contains pending payments"></span>
+          }
+          <small>{{ group.entries.length }} {{ group.entries.length === 1 ? 'bill' : 'bills' }}</small>
+        </button>
+        @if (!isCategoryCollapsed(group.category)) {
+          <div class="supplier-purchase-list" [id]="categoryPanelId(group.category)">
+            @for (entry of group.entries; track entry.purchase.id) {
+              <article class="purchase-card">
+                <div class="purchase-header">
+                  <div>
+                    <p class="eyebrow">
+                      {{ entry.purchase.purchaseDate | date:'mediumDate' }} · {{ entry.purchase.supplierName }}
+                    </p>
+                    @if (entry.purchase.invoiceNo) {
+                      <p class="invoice-meta">Invoice: {{ entry.purchase.invoiceNo }}</p>
+                    }
+                  </div>
+                  <div class="purchase-header-summary">
+                    <span class="status-pill" [class.paid]="entry.purchase.paymentStatus === 'PAID'">
+                      {{ entry.purchase.paymentStatus === 'PAID' ? 'Paid' : 'Pending (Udhaar)' }}
+                    </span>
+                    <strong
+                      class="purchase-inline-total"
+                      [attr.aria-label]="'Category total ₹' + entry.categoryTotal"
+                    >₹{{ entry.categoryTotal | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
+
+                <ul class="purchase-items">
+                  @for (item of entry.items; track item.id) {
+                    <li>
+                      <div class="purchase-item-description">
+                        <span>{{ itemLabel()(item) }} · {{ item.quantity | number:'1.0-2' }} {{ item.unit }} × ₹{{ item.unitPrice | number:'1.0-2' }}</span>
+                        <small>Supplier: {{ entry.purchase.supplierName }}</small>
+                      </div>
+                      <strong>₹{{ item.totalPrice | number:'1.0-2' }}</strong>
+                    </li>
+                  }
+                </ul>
+
+                @if (entry.purchase.paymentStatus === 'PENDING') {
+                  <button
+                    type="button"
+                    class="mark-paid-btn"
+                    [disabled]="saving()"
+                    (click)="markPaid.emit(entry.purchase)"
+                  >✓ Mark as Paid</button>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      @if (!purchaseFormOpen()) {
+        <div class="empty-state">
+          <h3>No purchased items to group</h3>
+          <p>Record supplier bills to view purchased items by category.</p>
+        </div>
+      }
+    }
+  }
+</div>

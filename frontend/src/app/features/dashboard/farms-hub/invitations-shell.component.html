@@ -1,0 +1,10 @@
+<section class="invitations-shell">
+  <div class="invitations-header">
+    <app-farms-hub-header
+      [userName]="authState.user()?.name ?? ''"
+      [showAddFarm]="false"
+    />
+  </div>
+  <app-farm-subnav ariaLabel="Invitation filters" [items]="items" />
+  <router-outlet />
+</section>

@@ -1,0 +1,57 @@
+<header class="farm-context-header">
+  <button
+    class="back-button"
+    type="button"
+    aria-label="Back to My Farms"
+    title="Back to My Farms"
+    (click)="backClick.emit()"
+  >←</button>
+
+  <div class="farm-picker" [class.is-open]="switcherOpen()" (keydown.escape)="toggleSwitcher.emit()">
+    <button
+      class="farm-picker-trigger"
+      type="button"
+      aria-label="Switch farm"
+      aria-haspopup="listbox"
+      [attr.aria-expanded]="switcherOpen()"
+      (click)="toggleSwitcher.emit()"
+    >
+      <span>{{ farmName() | smartTitleCase }}</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+
+    @if (switcherOpen()) {
+      <button
+        class="farm-switcher-backdrop"
+        type="button"
+        aria-label="Close farm options"
+        (click)="toggleSwitcher.emit()"
+      ></button>
+      <div class="farm-options" role="listbox" aria-label="Available farms">
+        @for (farm of farmOptions(); track farm.id) {
+          <button
+            class="farm-option"
+            type="button"
+            role="option"
+            [class.selected]="farm.id === activeFarmId()"
+            [attr.aria-selected]="farm.id === activeFarmId()"
+            (click)="farmSelected.emit(farm.id)"
+          >
+            <span class="farm-option-name">{{ farm.farm_name | smartTitleCase }}</span>
+            @if (farm.location) {
+              <span class="farm-option-location">{{ farm.location | smartTitleCase }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (roleBadge(); as role) {
+    <span class="role-badge" [class.role-supervisor]="role === 'SUPERVISOR'" [class.role-worker]="role === 'WORKER'">
+      {{ role }}
+    </span>
+  }
+</header>

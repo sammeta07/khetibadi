@@ -1,0 +1,36 @@
+:host {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.invitations-shell {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.invitations-header {
+  box-sizing: border-box;
+  min-height: 48px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid #dce5dc;
+  padding: 0 12px;
+  background: linear-gradient(110deg, #eef6ee, #f8fbf8);
+}
+
+router-outlet + * {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

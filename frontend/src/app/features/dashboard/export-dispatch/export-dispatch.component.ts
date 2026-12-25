@@ -9,7 +9,6 @@ import type {
   DispatchDisplayStatus,
   DispatchItemForm,
   DispatchStockItem,
-  DropdownPosition,
   ExportDispatchView,
   LastSoldRate,
   StockCropGroup,
@@ -55,7 +54,7 @@ export class ExportDispatchComponent implements OnInit {
   private readonly exportService = inject(ExportDispatchService);
   private readonly notifications = inject(NotificationService);
   private loadRequestId = 0;
-  private dispatchPaymentStatusManuallySelected = false;
+  private dispatchItemDialogTrigger: HTMLElement | null = null;
 
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
@@ -71,13 +70,6 @@ export class ExportDispatchComponent implements OnInit {
   protected readonly errorMessage = signal('');
   protected readonly buyers = signal<DispatchBuyer[]>([]);
   protected readonly buyerDropdownOpen = signal(false);
-  protected readonly paymentStatusDropdownOpen = signal(false);
-  protected readonly paymentStatusDropdownPosition = signal<DropdownPosition | null>(null);
-  protected readonly paymentStatusOptions: { value: DispatchPaymentStatus; label: string }[] = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'PARTIAL', label: 'Partial' },
-    { value: 'PAID', label: 'Paid' },
-  ];
   protected readonly batches = signal<HarvestBatch[]>([]);
   protected readonly dispatches = signal<ExportDispatch[]>([]);
   protected readonly companyDispatchGroups = computed<CompanyDispatchGroup[]>(() => {
@@ -196,25 +188,46 @@ export class ExportDispatchComponent implements OnInit {
       .filter((group) => group.grades.length > 0)
       .sort((a, b) => a.cropName.localeCompare(b.cropName, undefined, { sensitivity: 'base' }));
   });
-  protected readonly availableDispatchItems = computed<DispatchStockItem[]>(() =>
-    this.batches()
+  protected readonly availableDispatchItems = computed<DispatchStockItem[]>(() => {
+    const groups = new Map<string, DispatchStockItem>();
+    const availableBatches = this.batches()
       .filter((batch) => batch.remaining_quantity > 0)
       .map((batch) => ({
-        batchId: batch.id,
+        batch,
         cropName: batch.crop_name.trim().replace(/\s+/g, ' '),
         gradeName: batch.grade_name.trim().replace(/\s+/g, ' '),
-        unit: batch.unit,
-        availableQuantity: batch.remaining_quantity,
-        chunkCode: batch.chunk_code,
-        harvestDate: batch.harvest_date,
       }))
       .sort((first, second) =>
         first.cropName.localeCompare(second.cropName, undefined, { sensitivity: 'base' }) ||
         first.gradeName.localeCompare(second.gradeName, undefined, { sensitivity: 'base' }) ||
-        first.harvestDate.localeCompare(second.harvestDate) ||
-        first.chunkCode.localeCompare(second.chunkCode, undefined, { numeric: true }),
-      ),
-  );
+        first.batch.harvest_date.localeCompare(second.batch.harvest_date) ||
+        first.batch.chunk_code.localeCompare(second.batch.chunk_code, undefined, { numeric: true }),
+      );
+
+    for (const { batch, cropName, gradeName } of availableBatches) {
+      const key = JSON.stringify([
+        this.normalizeCropName(cropName),
+        this.normalizeCropName(gradeName),
+        this.normalizeCropName(this.formatRateUnit(batch.unit)),
+      ]);
+      const group = groups.get(key);
+      if (group) {
+        group.availableQuantity += batch.remaining_quantity;
+        group.batches.push(batch);
+      } else {
+        groups.set(key, {
+          key,
+          cropName,
+          gradeName,
+          unit: batch.unit,
+          availableQuantity: batch.remaining_quantity,
+          batches: [batch],
+        });
+      }
+    }
+
+    return [...groups.values()];
+  });
   protected readonly totalDispatched = computed(() =>
     this.dispatches().reduce((total, dispatch) => total + dispatch.total_amount, 0),
   );
@@ -232,12 +245,12 @@ export class ExportDispatchComponent implements OnInit {
     dispatchDate: new FormControl(getTodayDate(), { nonNullable: true, validators: [Validators.required] }),
     buyerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     paymentStatus: new FormControl<DispatchPaymentStatus>('PENDING', { nonNullable: true }),
-    amountReceived: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    amountReceived: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     items: new FormArray<DispatchItemForm>([]),
   });
 
   protected readonly paymentForm = new FormGroup({
-    amountReceived: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(0)] }),
+    amountReceived: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     paymentStatus: new FormControl<DispatchPaymentStatus>('PENDING', { nonNullable: true }),
   });
 
@@ -268,79 +281,7 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
 
-    this.closePaymentStatusDropdown();
     this.buyerDropdownOpen.set(true);
-  }
-
-  protected togglePaymentStatusDropdown(event: Event): void {
-    if (this.busy()) {
-      return;
-    }
-    if (this.paymentStatusDropdownOpen()) {
-      this.closePaymentStatusDropdown();
-      return;
-    }
-
-    this.closeBuyerDropdown();
-    this.paymentStatusDropdownPosition.set(
-      this.dropdownPosition(
-        event.currentTarget as HTMLElement,
-        this.paymentStatusOptions.length,
-        window.innerWidth <= 640,
-      ),
-    );
-    this.paymentStatusDropdownOpen.set(true);
-  }
-
-  protected selectDispatchPaymentStatus(
-    status: DispatchPaymentStatus,
-    amountInput?: HTMLInputElement,
-  ): void {
-    this.dispatchPaymentStatusManuallySelected = true;
-    const control = this.dispatchForm.controls.paymentStatus;
-    const changed = control.value !== status;
-    control.setValue(status);
-    control.markAsTouched();
-    this.closePaymentStatusDropdown();
-    if (changed) {
-      this.onDispatchPaymentStatusChange(amountInput);
-    }
-  }
-
-  protected closePaymentStatusDropdown(): void {
-    this.paymentStatusDropdownOpen.set(false);
-    this.paymentStatusDropdownPosition.set(null);
-  }
-
-  protected paymentStatusLabel(): string {
-    return this.paymentStatusOptions.find(
-      (option) => option.value === this.dispatchForm.controls.paymentStatus.value,
-    )?.label ?? 'Pending';
-  }
-
-  private dropdownPosition(
-    trigger: HTMLElement,
-    optionCount: number,
-    preferAbove = false,
-  ): DropdownPosition {
-    const rect = trigger.getBoundingClientRect();
-    const viewportPadding = 12;
-    const desiredHeight = Math.min(optionCount * 48 + 8, window.innerHeight * 0.55, 340);
-    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
-    const spaceAbove = rect.top - viewportPadding;
-    const opensAbove = spaceAbove >= Math.min(desiredHeight, 180) &&
-      (preferAbove || (spaceBelow < Math.min(desiredHeight, 180) && spaceAbove > spaceBelow));
-    const maxHeight = Math.max(96, Math.min(desiredHeight, opensAbove ? spaceAbove : spaceBelow));
-    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - viewportPadding * 2);
-    const left = Math.min(
-      Math.max(viewportPadding, rect.left + (rect.width - width) / 2),
-      window.innerWidth - width - viewportPadding,
-    );
-    const top = opensAbove
-      ? Math.max(viewportPadding, rect.top - maxHeight - 4)
-      : Math.min(rect.bottom + 4, window.innerHeight - maxHeight - viewportPadding);
-
-    return { top, left, width, maxHeight };
   }
 
   protected selectBuyer(buyerId: string): void {
@@ -375,10 +316,9 @@ export class ExportDispatchComponent implements OnInit {
     const target = event.target;
     if (
       !(target instanceof Element) ||
-      !target.closest('.buyer-select-dropdown, .status-select-dropdown')
+      !target.closest('.buyer-select-dropdown')
     ) {
       this.closeBuyerDropdown();
-      this.closePaymentStatusDropdown();
     }
   }
 
@@ -387,16 +327,14 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
     this.closeBuyerDropdown();
-    this.closePaymentStatusDropdown();
     this.dispatchItemDialogOpen.set(false);
     this.activeDispatchItem.set(null);
     this.clearMessages();
-    this.dispatchPaymentStatusManuallySelected = false;
     this.dispatchForm.reset({
       dispatchDate: getTodayDate(),
       buyerId: '',
       paymentStatus: 'PENDING',
-      amountReceived: 0,
+      amountReceived: null,
     });
     this.dispatchItems.clear();
     for (const stockItem of this.availableDispatchItems()) {
@@ -411,7 +349,6 @@ export class ExportDispatchComponent implements OnInit {
       return;
     }
     this.closeBuyerDropdown();
-    this.closePaymentStatusDropdown();
     if (this.dispatchItemDialogOpen()) {
       this.cancelDispatchItemDialog();
     }
@@ -426,7 +363,7 @@ export class ExportDispatchComponent implements OnInit {
     this.dispatchItems.push(new FormGroup({
       selected: new FormControl(false, { nonNullable: true }),
       configured: new FormControl(false, { nonNullable: true }),
-      batchId: new FormControl(stockItem.batchId, { nonNullable: true }),
+      stockItemKey: new FormControl(stockItem.key, { nonNullable: true }),
       quantity: new FormControl(0, { nonNullable: true }),
       ratePerUnit: new FormControl(0, { nonNullable: true }),
     }));
@@ -437,7 +374,7 @@ export class ExportDispatchComponent implements OnInit {
     const selected = (event.currentTarget as HTMLInputElement).checked;
     if (selected && stockItem) {
       item.controls.selected.setValue(true, { emitEvent: false });
-      this.openDispatchItemDialog(item);
+      this.openDispatchItemDialog(item, event);
     } else {
       item.controls.selected.setValue(false, { emitEvent: false });
       item.controls.configured.setValue(false, { emitEvent: false });
@@ -447,7 +384,7 @@ export class ExportDispatchComponent implements OnInit {
     }
   }
 
-  protected openDispatchItemDialog(item: DispatchItemForm): void {
+  protected openDispatchItemDialog(item: DispatchItemForm, event?: Event): void {
     if (this.busy() || this.dispatchItemDialogOpen()) {
       return;
     }
@@ -474,8 +411,12 @@ export class ExportDispatchComponent implements OnInit {
     this.dispatchItemDraftForm.markAsPristine();
     this.dispatchItemDraftForm.markAsUntouched();
     this.dispatchItemDraftForm.updateValueAndValidity();
+    this.dispatchItemDialogTrigger = event?.currentTarget instanceof HTMLElement
+      ? event.currentTarget
+      : null;
     this.activeDispatchItem.set(item);
     this.dispatchItemDialogOpen.set(true);
+    setTimeout(() => document.getElementById('dispatch-item-quantity')?.focus());
   }
 
   protected cancelDispatchItemDialog(): void {
@@ -487,6 +428,19 @@ export class ExportDispatchComponent implements OnInit {
     }
     this.dispatchItemDialogOpen.set(false);
     this.activeDispatchItem.set(null);
+    this.restoreDispatchItemDialogFocus();
+  }
+
+  private restoreDispatchItemDialogFocus(): void {
+    const trigger = this.dispatchItemDialogTrigger;
+    this.dispatchItemDialogTrigger = null;
+    if (trigger) {
+      setTimeout(() => {
+        if (trigger.isConnected) {
+          trigger.focus();
+        }
+      });
+    }
   }
 
   protected confirmDispatchItemDialog(): void {
@@ -512,6 +466,7 @@ export class ExportDispatchComponent implements OnInit {
     item.controls.configured.setValue(true, { emitEvent: false });
     this.dispatchItemDialogOpen.set(false);
     this.activeDispatchItem.set(null);
+    this.restoreDispatchItemDialogFocus();
     this.onDispatchTotalsChange();
   }
 
@@ -607,8 +562,8 @@ export class ExportDispatchComponent implements OnInit {
   }
 
   protected dispatchStockItemForForm(item: DispatchItemForm): DispatchStockItem | undefined {
-    const batchId = item.controls.batchId.value;
-    return this.availableDispatchItems().find((stockItem) => stockItem.batchId === batchId);
+    const stockItemKey = item.controls.stockItemKey.value;
+    return this.availableDispatchItems().find((stockItem) => stockItem.key === stockItemKey);
   }
 
   protected selectedDispatchItemCount(): number {
@@ -794,47 +749,8 @@ export class ExportDispatchComponent implements OnInit {
     return this.roundMoney(this.dispatchItems.controls.reduce((total, item) => total + this.lineTotal(item), 0));
   }
 
-  protected onDispatchPaymentStatusChange(amountInput?: HTMLInputElement): void {
-    const status = this.dispatchForm.controls.paymentStatus.value;
-    const total = this.grandTotal();
-    if (status === 'PENDING') {
-      this.dispatchForm.controls.amountReceived.setValue(0);
-    } else if (status === 'PAID') {
-      this.dispatchForm.controls.amountReceived.setValue(total > 0 ? total : 0);
-      if (total <= 0) {
-        this.dispatchForm.controls.paymentStatus.setValue('PENDING');
-      }
-    } else if (status === 'PARTIAL' && total > 0) {
-      const currentAmount = Number(this.dispatchForm.controls.amountReceived.value);
-      if (!(currentAmount > 0 && currentAmount < total)) {
-        this.dispatchForm.controls.amountReceived.setValue(0);
-      }
-      amountInput?.focus();
-    } else {
-      this.dispatchForm.controls.amountReceived.setValue(0);
-      this.dispatchForm.controls.paymentStatus.setValue('PENDING');
-    }
-  }
-
   protected onDispatchTotalsChange(): void {
-    const status = this.dispatchForm.controls.paymentStatus.value;
-    const amountControl = this.dispatchForm.controls.amountReceived;
-    const total = this.grandTotal();
-    if (status === 'PENDING') {
-      if (!this.dispatchPaymentStatusManuallySelected && total > 0) {
-        this.dispatchForm.controls.paymentStatus.setValue('PAID');
-        amountControl.setValue(total);
-      } else {
-        amountControl.setValue(0);
-      }
-    } else if (status === 'PAID') {
-      amountControl.setValue(total > 0 ? total : 0);
-      if (total <= 0) {
-        this.dispatchForm.controls.paymentStatus.setValue('PENDING');
-      }
-    } else {
-      this.syncDispatchPaymentStatus();
-    }
+    this.syncDispatchPaymentStatus();
   }
 
   protected onDispatchAmountChange(): void {
@@ -871,18 +787,18 @@ export class ExportDispatchComponent implements OnInit {
       quantity: number;
       ratePerUnit: number;
     }> = [];
-    const selectedBatchIds = new Set<string>();
+    const selectedStockItemKeys = new Set<string>();
     for (const [index, item] of selectedForms.entries()) {
       const stockItem = this.dispatchStockItemForForm(item);
       if (!stockItem) {
         this.showDispatchError(`Stock item ${index + 1} is no longer available. Close and reopen the dialog.`);
         return;
       }
-      if (selectedBatchIds.has(stockItem.batchId)) {
-        this.showDispatchError('A stock batch can only be selected once.');
+      if (selectedStockItemKeys.has(stockItem.key)) {
+        this.showDispatchError('A stock item can only be selected once.');
         return;
       }
-      selectedBatchIds.add(stockItem.batchId);
+      selectedStockItemKeys.add(stockItem.key);
       const quantity = Number(item.controls.quantity.value);
       if (!Number.isFinite(quantity) || quantity <= 0) {
         this.showDispatchError(`Enter a quantity greater than zero for item ${index + 1}.`);
@@ -934,14 +850,26 @@ export class ExportDispatchComponent implements OnInit {
         amountReceived,
         paymentStatus: value.paymentStatus,
         notes: null,
-        items: selectedItems.map(({ stockItem, ...item }) => ({
-          harvestBatchId: stockItem.batchId,
-          cropName: stockItem.cropName,
-          gradeName: stockItem.gradeName,
-          quantity: item.quantity,
-          unit: stockItem.unit,
-          ratePerUnit: item.ratePerUnit,
-        })),
+        items: selectedItems.flatMap(({ stockItem, quantity, ratePerUnit }) => {
+          let quantityRemaining = quantity;
+          return stockItem.batches.flatMap((batch) => {
+            const batchQuantity = Math.round(
+              Math.min(quantityRemaining, batch.remaining_quantity) * 100,
+            ) / 100;
+            if (batchQuantity <= 0) {
+              return [];
+            }
+            quantityRemaining = Math.round((quantityRemaining - batchQuantity) * 100) / 100;
+            return [{
+              harvestBatchId: batch.id,
+              cropName: stockItem.cropName,
+              gradeName: stockItem.gradeName,
+              quantity: batchQuantity,
+              unit: batch.unit,
+              ratePerUnit,
+            }];
+          });
+        }),
       };
       await this.exportService.createExportDispatch(input);
       this.dispatchModalOpen.set(false);
@@ -975,12 +903,11 @@ export class ExportDispatchComponent implements OnInit {
 
   protected onPaymentAmountChange(dispatch: ExportDispatch): void {
     const additionalPayment = this.paymentForm.controls.amountReceived.value;
-    if (
-      additionalPayment === null ||
-      !Number.isFinite(additionalPayment) ||
-      additionalPayment < 0 ||
-      additionalPayment > this.dueAmount(dispatch)
-    ) {
+    if (additionalPayment === null) {
+      this.syncPaymentEditStatus(dispatch, 0);
+      return;
+    }
+    if (!Number.isFinite(additionalPayment) || additionalPayment < 0) {
       return;
     }
     this.syncPaymentEditStatus(dispatch, additionalPayment);
@@ -1009,27 +936,6 @@ export class ExportDispatchComponent implements OnInit {
 
   protected cancelPaymentEdit(): void {
     this.paymentEditId.set(null);
-  }
-
-  protected onPaymentEditStatusChange(dispatch: ExportDispatch, amountInput?: HTMLInputElement): void {
-    const status = this.paymentForm.controls.paymentStatus.value;
-    const due = this.dueAmount(dispatch);
-    if (status === 'PENDING') {
-      this.paymentForm.controls.amountReceived.setValue(null);
-    } else if (status === 'PAID') {
-      this.paymentForm.controls.amountReceived.setValue(due);
-    } else if (status === 'PARTIAL') {
-      const current = this.paymentForm.controls.amountReceived.value;
-      const newTotal = current === null
-        ? dispatch.amount_received
-        : this.roundMoney(dispatch.amount_received + current);
-      if (!(newTotal > 0 && newTotal < dispatch.total_amount)) {
-        this.paymentForm.controls.amountReceived.setValue(null);
-      }
-      amountInput?.focus();
-      return;
-    }
-    this.onPaymentAmountChange(dispatch);
   }
 
   protected async savePayment(dispatch: ExportDispatch): Promise<void> {
@@ -1193,13 +1099,17 @@ export class ExportDispatchComponent implements OnInit {
     const total = this.grandTotal();
     const amountControl = this.dispatchForm.controls.amountReceived;
     const statusControl = this.dispatchForm.controls.paymentStatus;
+    const rawAmount = amountControl.value;
+    if (rawAmount === null) {
+      statusControl.setValue('PENDING', { emitEvent: false });
+      return;
+    }
     if (total <= 0) {
       amountControl.setValue(0, { emitEvent: false });
       statusControl.setValue('PENDING', { emitEvent: false });
       return;
     }
 
-    const rawAmount = Number(amountControl.value);
     const amount = Number.isFinite(rawAmount)
       ? this.roundMoney(Math.min(Math.max(rawAmount, 0), total))
       : 0;

@@ -76,146 +76,6 @@ select {
     var(--page);
 }
 
-/* Compact Topbar */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  flex: 0 0 auto;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 max(10px, calc((100% - 1120px) / 2));
-  border-bottom: 1px solid rgba(221, 229, 220, 0.95);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-}
-
-.brand-small {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--green-950);
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-decoration: none;
-  flex-shrink: 0;
-}
-
-.brand-logo-small {
-  display: block;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  flex: 0 0 26px;
-  object-fit: cover;
-}
-
-/* Clean Single-Row Right Controls with 40x40 Touch Hit-Boxes */
-.user-area {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.profile-menu-container {
-  position: relative;
-}
-
-.user-profile-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid #dce6dd;
-  border-radius: 8px;
-  background: var(--green-50);
-  color: var(--green-950);
-  cursor: pointer;
-  font: inherit;
-  transition: background 0.12s ease, transform 0.08s ease;
-
-  /* Invisible 40x40 touch target */
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -5px;
-  }
-
-  &:active {
-    transform: scale(0.94);
-    background: var(--green-100);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--green-700);
-    outline-offset: 2px;
-  }
-}
-
-.profile-settings-icon {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.85;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.signout-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  width: 30px;
-  padding: 0;
-  border: 1px solid #d5dfd5;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #48594e;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
-
-  /* Invisible 40x40 touch target */
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -5px;
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  &:hover {
-    border-color: #e2b8b5;
-    background: #fef4f3;
-    color: #9e2d26;
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
-}
-
 /* Main Workspace Container (Fits Exactly Between Topbar and Bottom Nav) */
 .dashboard {
   display: flex;
@@ -227,6 +87,12 @@ select {
   margin: 0 auto;
   padding: 8px 10px calc(54px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
+}
+
+.dashboard.farm-shell-host {
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .dashboard:has(app-farms-hub) {
@@ -467,24 +333,33 @@ select option:disabled {
 }
 
 .bottom-nav-item {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
+  height: 48px;
   min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
+  border-radius: 10px;
   color: #64748b;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.1;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.12s ease, transform 0.08s ease;
+  transition: background 0.12s ease, color 0.12s ease, transform 0.08s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
 
   &:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
 }
 
@@ -513,12 +388,14 @@ select option:disabled {
 }
 
 .bottom-nav-item.active {
+  border-radius: 10px;
+  background: #e8f5e9;
   color: #1b5e20;
   font-weight: 700;
 }
 
 .bottom-nav-item.active .bottom-nav-icon {
-  background: #dcfce7;
+  background: transparent;
   color: #1b5e20;
 }
 
@@ -615,12 +492,6 @@ select option:disabled {
 }
 
 @media (max-width: 700px) {
-  .topbar {
-    height: calc(44px + env(safe-area-inset-top, 0px));
-    gap: 6px;
-    padding: env(safe-area-inset-top, 0px) 10px 0;
-  }
-
   .dashboard {
     padding: 8px 10px calc(54px + env(safe-area-inset-bottom, 0px));
   }
@@ -629,32 +500,6 @@ select option:disabled {
     padding: 0 0 calc(54px + env(safe-area-inset-bottom, 0px));
   }
 
-  .brand-small {
-    gap: 6px;
-    font-size: 14.5px;
-  }
-
-  .user-area {
-    gap: 8px;
-  }
-
-  .user-profile-pill {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .user-chip-name {
-    display: none;
-  }
-
-  .signout-btn {
-    height: 30px;
-    width: 30px;
-    padding: 0;
-  }
 }
 
 @media (max-width: 640px) {

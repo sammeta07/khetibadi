@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -30,7 +30,12 @@ export class FarmsHubContentComponent implements OnInit {
   private readonly hub = inject(FarmsHubComponent);
   private readonly farmsHubContentService = inject(FarmsHubContentService);
 
-  protected readonly activeTab = signal<FarmsHubTab>(this.tabFromRoute());
+  readonly initialTab = input<FarmsHubTab | null>(null);
+  readonly initialInvitationSubTab = input<'received' | 'sent' | null>(null);
+  readonly showInvitationTabs = input(true);
+  protected readonly activeTab = signal<FarmsHubTab>(
+    this.initialTab() ?? this.tabFromRoute(),
+  );
   protected readonly loading = this.hub.loading;
 
   protected get farmListTab(): 'owned' | 'supervised' {
@@ -47,7 +52,7 @@ export class FarmsHubContentComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.data.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((data) => {
-      const routeTab = data['hubTab'];
+      const routeTab = this.initialTab() ?? data['hubTab'];
       const tab: FarmsHubTab = routeTab === 'owned' ||
         routeTab === 'supervised' ||
         routeTab === 'invitations'
@@ -55,6 +60,10 @@ export class FarmsHubContentComponent implements OnInit {
         : this.tabFromRoute();
       this.activeTab.set(tab);
       if (tab === 'invitations') {
+        const invitationSubTab = this.initialInvitationSubTab() ?? data['invitationSubTab'];
+        if (invitationSubTab === 'received' || invitationSubTab === 'sent') {
+          this.hub.selectInvitationSubTab(invitationSubTab);
+        }
         void this.hub.loadInvitations();
       } else {
         this.hub.farmListTab.set(tab);
