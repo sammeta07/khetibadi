@@ -4,15 +4,16 @@
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
 
 .worker-kpis {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  gap: 4px;
   flex: 0 0 auto;
   min-width: 0;
   overflow-x: auto;
@@ -23,22 +24,23 @@
 }
 
 .worker-kpi {
-  min-width: 116px;
-  flex: 0 0 116px;
+  box-sizing: border-box;
+  height: 44px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
   border: 1px solid #dce5dc;
-  border-radius: 9px;
+  border-radius: 10px;
   padding: 6px 8px;
-  background: #f5faf5;
+  background: #ffffff;
 
   span {
     color: #5c7064;
     font-size: 10.5px;
     font-weight: 650;
     line-height: 1.2;
+    white-space: nowrap;
   }
 
   strong {
@@ -46,7 +48,7 @@
     font-size: 13.5px;
     font-weight: 800;
     line-height: 1.2;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
 }
 
@@ -67,12 +69,18 @@
 }
 
 .workers-content {
+  box-sizing: border-box;
+  width: 100%;
   min-height: 0;
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow: hidden;
+  border: 1px solid #dce5dc;
+  border-radius: 12px;
+  padding: 8px;
+  background: #f8fbf9;
 }
 
 .worker-control-row,
@@ -85,7 +93,20 @@
   gap: 8px;
 }
 
+.ledger-controls,
+.workers-list-heading {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #dce5dc;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: #f9fbf9;
+}
+
 .date-control {
+  box-sizing: border-box;
+  min-height: 44px;
   width: 100%;
   display: flex;
   align-items: center;
@@ -100,6 +121,7 @@
   font-weight: 750;
 
   input {
+    box-sizing: border-box;
     height: 34px;
     border: 1px solid #cfdacf;
     border-radius: 7px;
@@ -157,10 +179,10 @@
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1px 2px calc(72px + env(safe-area-inset-bottom, 0px));
+  padding: 1px 2px 4px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -402,11 +424,18 @@
 }
 
 .register-month-bar {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 4px;
+  border: 1px solid #dce5dc;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: #f9fbf9;
 }
 
 .register-month-switcher {
@@ -595,11 +624,17 @@
   flex-wrap: nowrap;
   gap: 6px;
   color: #5c7064;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 
   span {
     white-space: nowrap;
+  }
+
+  b {
+    font-size: 12.5px;
+    font-weight: 800;
   }
 
   .legend-present {

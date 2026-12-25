@@ -23,6 +23,7 @@ import { ReportService } from './report.service';
 
 type ReportType = 'plantation' | 'fertilizer' | 'exports';
 type ReportAction = `${'download' | 'share'}-${ReportType}`;
+type ReportPeriod = 'ALL' | 'YEAR' | 'CUSTOM';
 interface ExportCompanyGroup {
   key: string;
   companyName: string;
@@ -33,6 +34,13 @@ interface ExportCompanyGroup {
   totalReceived: number;
   totalDue: number;
   dispatches: ExportDispatch[];
+}
+
+function localDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 @Component({
@@ -56,6 +64,20 @@ export class ReportComponent {
   private readonly smartTitleCasePipe = new SmartTitleCasePipe();
 
   readonly chunk = input<Plot | null>(null);
+  protected readonly currentYear = new Date().getFullYear();
+  protected readonly reportPeriod = signal<ReportPeriod>('YEAR');
+  protected readonly selectedReportYear = signal(this.currentYear);
+  protected readonly yearDropdownOpen = signal(false);
+  protected readonly farmStartYear = signal(this.currentYear);
+  protected readonly customFromDate = signal(`${this.currentYear}-01-01`);
+  protected readonly customToDate = signal(localDateInputValue(new Date()));
+  protected readonly reportYears = computed(() => {
+    const firstYear = Math.min(this.farmStartYear(), this.currentYear);
+    return Array.from(
+      { length: Math.max(1, this.currentYear - firstYear + 1) },
+      (_, index) => this.currentYear - index,
+    );
+  });
   protected readonly filters = new FormGroup({
     fromDate: new FormControl('', { nonNullable: true }),
     toDate: new FormControl('', { nonNullable: true }),
@@ -121,12 +143,17 @@ export class ReportComponent {
   private observedChunkId = '';
   private appliedChunkId = '';
   private appliedCycleId = '';
+  private farmStartYearFarmId = '';
   private readonly cyclesCache = new Map<string, ChunkCycle[]>();
 
   constructor() {
     this.filters.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe(() => {
+      .subscribe((values) => {
+        if (!this.chunk() && this.reportPeriod() === 'CUSTOM') {
+          this.customFromDate.set(values.fromDate ?? '');
+          this.customToDate.set(values.toDate ?? '');
+        }
         void this.loadReport();
       });
     effect(() => {
@@ -143,6 +170,13 @@ export class ReportComponent {
           this.plotsFarmId = '';
           this.cycles.set([]);
           this.cyclesCache.clear();
+          this.farmStartYearFarmId = '';
+          this.farmStartYear.set(this.currentYear);
+          this.reportPeriod.set('YEAR');
+          this.selectedReportYear.set(this.currentYear);
+          this.yearDropdownOpen.set(false);
+          this.customFromDate.set(`${this.currentYear}-01-01`);
+          this.customToDate.set(localDateInputValue(new Date()));
           this.appliedChunkId = '';
           this.appliedCycleId = '';
           this.rows.set([]);
@@ -157,9 +191,51 @@ export class ReportComponent {
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
+    if (this.yearDropdownOpen()) {
+      this.yearDropdownOpen.set(false);
+      return;
+    }
     if (this.activeReport() !== null) {
       this.closeReportViewer();
     }
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected closeYearDropdownOutside(event: MouseEvent): void {
+    if (
+      this.yearDropdownOpen() &&
+      (!(event.target instanceof Element) || !event.target.closest('.report-year-select'))
+    ) {
+      this.yearDropdownOpen.set(false);
+    }
+  }
+
+  protected toggleYearDropdown(): void {
+    this.yearDropdownOpen.update((open) => !open);
+  }
+
+  protected selectReportPeriod(period: ReportPeriod): void {
+    this.reportPeriod.set(period);
+    this.yearDropdownOpen.set(false);
+
+    const dateRange = period === 'ALL'
+      ? { fromDate: '', toDate: '' }
+      : period === 'YEAR'
+        ? {
+          fromDate: `${this.selectedReportYear()}-01-01`,
+          toDate: `${this.selectedReportYear()}-12-31`,
+        }
+        : {
+          fromDate: this.customFromDate(),
+          toDate: this.customToDate(),
+        };
+    this.filters.patchValue(dateRange, { emitEvent: false });
+    void this.loadReport();
+  }
+
+  protected selectReportYear(year: number): void {
+    this.selectedReportYear.set(year);
+    this.selectReportPeriod('YEAR');
   }
 
   protected get farmName(): string {
@@ -204,6 +280,14 @@ export class ReportComponent {
     try {
       if (scopedChunk && scopedChunk.farm_id !== requestedFarmId) {
         throw new Error('The selected chunk does not belong to this farm.');
+      }
+      if (!scopedChunk && this.farmStartYearFarmId !== requestedFarmId) {
+        const startYear = await this.reportService.getFarmStartYear(requestedFarmId);
+        if (requestId !== this.reportRequestId) {
+          return;
+        }
+        this.farmStartYear.set(startYear);
+        this.farmStartYearFarmId = requestedFarmId;
       }
       const plotsKey = scopedChunk
         ? `${requestedFarmId}:chunk:${scopedChunk.id}`
@@ -276,8 +360,20 @@ export class ReportComponent {
       }
 
       const filters = this.filters.getRawValue();
-      const fromDate = filters.fromDate || (cycle?.startDate ?? null);
-      const toDate = filters.toDate || (cycle?.endDate ?? null);
+      let fromDate = filters.fromDate || (cycle?.startDate ?? null);
+      let toDate = filters.toDate || (cycle?.endDate ?? null);
+      if (!scopedChunk) {
+        if (this.reportPeriod() === 'ALL') {
+          fromDate = null;
+          toDate = null;
+        } else if (this.reportPeriod() === 'YEAR') {
+          fromDate = `${this.selectedReportYear()}-01-01`;
+          toDate = `${this.selectedReportYear()}-12-31`;
+        } else {
+          fromDate = filters.fromDate || this.customFromDate() || null;
+          toDate = filters.toDate || this.customToDate() || null;
+        }
+      }
       if (filters.fromDate !== (fromDate ?? '') || filters.toDate !== (toDate ?? '')) {
         this.filters.patchValue(
           { fromDate: fromDate ?? '', toDate: toDate ?? '' },
@@ -395,6 +491,9 @@ export class ReportComponent {
 
   protected reportViewerDateRange(): string {
     const { fromDate, toDate } = this.filters.getRawValue();
+    if (!fromDate && !toDate) {
+      return 'All dates';
+    }
     const formattedFrom = this.formatDisplayDate(fromDate);
     const formattedTo = this.formatDisplayDate(toDate);
     const fromYear = / (\d{4})$/.exec(formattedFrom)?.[1];
@@ -534,7 +633,9 @@ export class ReportComponent {
       : report === 'fertilizer'
         ? fertilizerRows.length
         : exportRows.length;
-    const period = `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`;
+    const period = fromDate || toDate
+      ? `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`
+      : 'All dates';
     const chunkLabel = this.chunkFilterLabel() || 'All';
     const metadata = `Farm: ${this.smartTitleCasePipe.transform(this.farmName)} | Period: ${period} | Chunk: ${chunkLabel} | Total Records: ${recordCount}`;
     const pageWidth = document.internal.pageSize.getWidth();
@@ -715,7 +816,10 @@ export class ReportComponent {
       : report === 'fertilizer'
         ? 'Fertilizer_Logs'
         : 'Export_Logs';
-    return `${safeFarmName}_${reportName}_${fromDate}_to_${toDate}.pdf`;
+    const dateRange = fromDate || toDate
+      ? `${fromDate || 'start'}_to_${toDate || 'end'}`
+      : 'All_Dates';
+    return `${safeFarmName}_${reportName}_${dateRange}.pdf`;
   }
 
   private applyCycleDates(cycle: ChunkCycle): void {

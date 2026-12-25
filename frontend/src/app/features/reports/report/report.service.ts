@@ -4,6 +4,8 @@ import { Plot } from '../../../shared/models/chunk.models';
 import {
   ChunkCycle,
   ChunkCycleInsights,
+  FarmCycleSummary,
+  FarmCycleSummaryResponse,
   FarmCurrentCycleInsights,
   FarmGlobalInsightsResponse,
   FarmReportResponse,
@@ -13,6 +15,15 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ReportService {
   private readonly graphql = inject(GraphqlService);
+
+  async getFarmStartYear(farmId: string): Promise<number> {
+    const result = await this.graphql.request<{ farmStartYear: number }>(`
+      query ReportsGetFarmStartYear($farmId: ID!) {
+        farmStartYear(farmId: $farmId)
+      }
+    `, { farmId });
+    return result.farmStartYear;
+  }
 
   async getFarmPlots(farmId: string, onRefresh?: (plots: Plot[]) => void): Promise<Plot[]> {
     const result = await this.graphql.request<ReportPlotsResponse>(
@@ -74,6 +85,30 @@ export class ReportService {
     });
     return {
       insights: result.getFarmCurrentCycleInsights,
+      stockValue: result.godownStockValue ?? 0,
+    };
+  }
+
+  async getFarmCycleSummary(
+    farmId: string,
+    fromDate: string | null,
+    toDate: string | null,
+    onRefresh?: (summary: FarmCycleSummary, stockValue: number) => void,
+  ): Promise<{ insights: FarmCycleSummary; stockValue: number }> {
+    const result = await this.graphql.request<FarmCycleSummaryResponse>(`
+      query ReportsGetFarmCycleSummary($farmId: ID!, $fromDate: String, $toDate: String) {
+        getFarmCycleSummary(farmId: $farmId, fromDate: $fromDate, toDate: $toDate) {
+          totalInputCost inputEntryCount dispatchBoxes dispatchValue farmStartYear
+          inputCategories { category totalCost }
+          chunks { chunkId chunkCode totalInputCost dispatchBoxes dispatchValue }
+        }
+        godownStockValue(farmId: $farmId)
+      }
+    `, { farmId, fromDate, toDate }, (fresh) => {
+      onRefresh?.(fresh.getFarmCycleSummary, fresh.godownStockValue ?? 0);
+    });
+    return {
+      insights: result.getFarmCycleSummary,
       stockValue: result.godownStockValue ?? 0,
     };
   }

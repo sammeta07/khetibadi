@@ -58,6 +58,7 @@ describe('ReportComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(ReportComponent);
+    fixture.componentRef.setInput('chunk', { id: 'chunk-1', farm_id: farm.id, plot_code: 'C1' });
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
@@ -88,6 +89,100 @@ describe('ReportComponent', () => {
     component['openReportViewer']('plantation');
     expect(component['activeReport']()).toBeNull();
     expect(component['activeActions']().size).toBe(0);
+    fixture.destroy();
+  });
+
+  it('filters farm-wide reports by All, year, and custom periods', async () => {
+    const { farm, user } = createFarmAndUser();
+    const currentYear = new Date().getFullYear();
+    const reportService = {
+      getFarmStartYear: vi.fn().mockResolvedValue(currentYear - 2),
+      getFarmPlots: vi.fn().mockResolvedValue([
+        { id: 'chunk-1', farm_id: farm.id, plot_code: 'C1' },
+      ]),
+      getFarmReport: vi.fn().mockResolvedValue({ dailyEntries: [], plantations: [] }),
+    };
+    const exportDispatchService = { getExportDispatches: vi.fn().mockResolvedValue([]) };
+    const authState = new AuthStateService();
+    authState.setUser(user);
+    authState.setActiveFarmId(farm.id);
+
+    await TestBed.configureTestingModule({
+      imports: [ReportComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthStateService, useValue: authState },
+        { provide: ReportService, useValue: reportService },
+        { provide: ExportDispatchService, useValue: exportDispatchService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ReportComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component['loading']()).toBe(false));
+    fixture.detectChanges();
+
+    expect(reportService.getFarmStartYear).toHaveBeenCalledWith(farm.id);
+    expect(reportService.getFarmReport).toHaveBeenLastCalledWith(
+      farm.id,
+      `${currentYear}-01-01`,
+      `${currentYear}-12-31`,
+      null,
+      expect.any(Function),
+    );
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.workspace-report')?.contains(root.querySelector('.report-period-controls')))
+      .toBe(false);
+    expect(Array.from(root.querySelectorAll('.report-period-controls button'))
+      .filter((button) => !button.classList.contains('report-year-trigger'))
+      .map((button) => button.textContent?.trim()))
+      .toEqual(['All', 'Custom']);
+
+    root.querySelector<HTMLButtonElement>('.report-period-button')!.click();
+    await vi.waitFor(() => expect(reportService.getFarmReport).toHaveBeenLastCalledWith(
+      farm.id,
+      null,
+      null,
+      null,
+      expect.any(Function),
+    ));
+
+    root.querySelector<HTMLButtonElement>('.report-year-trigger')!.click();
+    fixture.detectChanges();
+    const yearOptions = root.querySelectorAll<HTMLButtonElement>('.report-year-option');
+    expect(Array.from(yearOptions).map((option) => Number(option.textContent?.trim()))).toEqual([
+      currentYear,
+      currentYear - 1,
+      currentYear - 2,
+    ]);
+    yearOptions[1].click();
+    await vi.waitFor(() => expect(reportService.getFarmReport).toHaveBeenLastCalledWith(
+      farm.id,
+      `${currentYear - 1}-01-01`,
+      `${currentYear - 1}-12-31`,
+      null,
+      expect.any(Function),
+    ));
+
+    root.querySelectorAll<HTMLButtonElement>('.report-period-button')[1].click();
+    fixture.detectChanges();
+    const dateInputs = root.querySelectorAll<HTMLInputElement>('.report-date-input');
+    expect(dateInputs).toHaveLength(2);
+    dateInputs[0].value = `${currentYear}-02-01`;
+    dateInputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    dateInputs[1].value = `${currentYear}-02-20`;
+    dateInputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(reportService.getFarmReport).toHaveBeenLastCalledWith(
+      farm.id,
+      `${currentYear}-02-01`,
+      `${currentYear}-02-20`,
+      null,
+      expect.any(Function),
+    ));
+
     fixture.destroy();
   });
 
@@ -185,6 +280,7 @@ describe('ReportComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(ReportComponent);
+    fixture.componentRef.setInput('chunk', { id: 'chunk-1', farm_id: farm.id, plot_code: 'C1' });
     fixture.detectChanges();
     await fixture.whenStable();
     const component = fixture.componentInstance;
@@ -213,9 +309,17 @@ describe('ReportComponent', () => {
     const templateText = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(templateText).not.toContain('All chunks');
     expect(templateText).not.toContain('Inventory & Input Costs');
+    expect(Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.report-action-card h2'),
+    ).map((heading) => heading.textContent?.trim())).toEqual([
+      'Plantation Logs',
+      'Fertilizer Logs',
+      'Export Logs',
+    ]);
 
     component['openReportViewer']('fertilizer');
     fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer')?.classList.contains('bottom-sheet')).toBe(true);
     expect(component['reportViewerDateRange']()).toContain(formatDateForDisplay(toDate));
     expect((fixture.nativeElement as HTMLElement).querySelector('.report-viewer-metadata')?.textContent)
       .toContain('North Farm • C1');

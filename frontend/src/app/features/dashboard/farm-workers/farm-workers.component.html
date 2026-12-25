@@ -3,14 +3,16 @@
     <div class="workers-loading" role="status">Loading workers…</div>
   } @else {
     <div class="worker-kpis">
-      <article class="worker-kpi">
-        <span>Present Today</span>
-        <strong>{{ presentCount() }} / {{ activeWorkers().length }}</strong>
-      </article>
-      <article class="worker-kpi">
-        <span>Today's Wage</span>
-        <strong>{{ formatMoney(todaysWage()) }}</strong>
-      </article>
+      @if (section() !== 'register') {
+        <article class="worker-kpi">
+          <span>Present Today</span>
+          <strong>{{ presentCount() }} / {{ activeWorkers().length }}</strong>
+        </article>
+        <article class="worker-kpi">
+          <span>Today's Wage</span>
+          <strong>{{ formatMoney(todaysWage()) }}</strong>
+        </article>
+      }
       <article class="worker-kpi">
         <span>Pending Due</span>
         <strong>{{ formatMoney(pendingDue()) }}</strong>

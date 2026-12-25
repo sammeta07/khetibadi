@@ -72,6 +72,34 @@ export interface FarmCurrentCycleInsights {
   chunks: FarmChunkCurrentCycleInsight[];
 }
 
+export interface FarmCycleSummary {
+  totalInputCost: number;
+  inputEntryCount: number;
+  dispatchBoxes: number;
+  dispatchValue: number;
+  farmStartYear: number;
+  inputCategories: FarmCycleInputCategory[];
+  chunks: FarmCycleChunkSummary[];
+}
+
+export interface FarmCycleInputCategory {
+  category: string;
+  totalCost: number;
+}
+
+export interface FarmCycleChunkSummary {
+  chunkId: string;
+  chunkCode: string;
+  totalInputCost: number;
+  dispatchBoxes: number;
+  dispatchValue: number;
+}
+
+export interface FarmCycleSummaryResponse {
+  getFarmCycleSummary: FarmCycleSummary;
+  godownStockValue: number;
+}
+
 export interface FarmGlobalInsightsResponse {
   getFarmCurrentCycleInsights: FarmCurrentCycleInsights;
   godownStockValue: number;

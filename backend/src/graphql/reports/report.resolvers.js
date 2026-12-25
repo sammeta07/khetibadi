@@ -9,6 +9,19 @@ import { isValidDate, positiveId } from '../shared/validation.js';
 
 export const reportResolvers = {
   Query: {
+    farmStartYear: async (_, { farmId }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      const result = await pool.query(
+        'SELECT EXTRACT(YEAR FROM created_at)::int AS year FROM farms WHERE id = $1',
+        [id],
+      );
+      if (!result.rows[0]) {
+        throw fail('Farm was not found.', 'NOT_FOUND');
+      }
+      return result.rows[0].year;
+    },
+
     getFarmReport: async (_, { farmId, fromDate, toDate, chunkId }, context) => {
       const id = positiveId(farmId, 'Farm ID');
       requireFarmMember(context, id);
@@ -72,6 +85,170 @@ export const reportResolvers = {
         plantations: plantations.rows,
         dailyEntries: dailyEntries.rows,
       };
+    },
+
+    getFarmCycleSummary: async (_, { farmId, fromDate, toDate }, context) => {
+      const id = positiveId(farmId, 'Farm ID');
+      requireFarmMember(context, id);
+      if (
+        (fromDate != null && !isValidDate(fromDate)) ||
+        (toDate != null && !isValidDate(toDate)) ||
+        (fromDate && toDate && fromDate > toDate)
+      ) {
+        throw fail('Enter a valid date range.');
+      }
+
+      const accessibleChunks = getFarmChunkAccess(context, id);
+      const canViewLaborCost = Boolean(
+        context.ownedFarmIds?.has(id) ||
+        context.farmRoles?.get(id)?.has('OWNER') ||
+        context.farmRoles?.get(id)?.has('SUPERVISOR'),
+      );
+      const result = await pool.query(
+        `WITH accessible_chunks AS (
+           SELECT plot.id AS chunk_id,
+                  plot.chunk_code AS chunk_code
+           FROM plots plot
+           WHERE plot.farm_id = $1
+             AND ($4::int[] IS NULL OR plot.id = ANY($4::int[]))
+         ),
+         input_movements AS (
+           SELECT movement.reference_type,
+                  movement.reference_id,
+                  movement.chunk_id,
+                  CASE
+                    WHEN action_entry.action_code = 'USAGE' THEN 'OTHER'
+                    ELSE COALESCE(item.category, 'OTHER')
+                  END AS category,
+                  movement.quantity,
+                  movement.unit_cost
+           FROM godown_stock_movements movement
+           JOIN accessible_chunks chunk ON chunk.chunk_id = movement.chunk_id
+           JOIN godown_items item
+             ON item.id = movement.item_id AND item.farm_id = movement.farm_id
+           LEFT JOIN chunk_action_entries action_entry
+             ON movement.reference_type = 'CHUNK_ACTION'
+            AND action_entry.id = movement.reference_id
+            AND action_entry.farm_id = movement.farm_id
+           WHERE movement.farm_id = $1
+             AND ($2::date IS NULL OR movement.movement_date >= $2::date)
+             AND ($3::date IS NULL OR movement.movement_date <= $3::date)
+             AND movement.movement_type = 'OUT'
+             AND movement.reference_type IN ('DAILY_ENTRY', 'PLANTATION', 'CHUNK_ACTION')
+             AND (
+               movement.reference_type <> 'DAILY_ENTRY'
+               OR NOT EXISTS (
+                 SELECT 1
+                 FROM godown_stock_movements reversal
+                 WHERE reversal.farm_id = movement.farm_id
+                   AND reversal.item_id = movement.item_id
+                   AND reversal.movement_type = 'ADJUSTMENT'
+                   AND reversal.reference_type = 'DAILY_ENTRY'
+                   AND reversal.reference_id IS NOT DISTINCT FROM movement.reference_id
+                   AND reversal.chunk_id IS NOT DISTINCT FROM movement.chunk_id
+                   AND reversal.quantity = movement.quantity
+                   AND reversal.notes = 'Reversal: daily entry deleted'
+               )
+             )
+         ),
+         input_totals AS (
+           SELECT chunk_id,
+                  COALESCE(SUM(quantity * unit_cost), 0)::float8 AS total_input_cost,
+                  COUNT(DISTINCT (reference_type, reference_id))::int AS input_entry_count
+           FROM input_movements
+           GROUP BY chunk_id
+         ),
+         labor_totals AS (
+           SELECT COALESCE(SUM(attendance.wage_earned), 0)::float8 AS labor_cost
+           FROM worker_attendance attendance
+           WHERE attendance.farm_id = $1
+             AND $5::boolean
+             AND ($2::date IS NULL OR attendance.date >= $2::date)
+             AND ($3::date IS NULL OR attendance.date <= $3::date)
+         ),
+         category_totals AS (
+           SELECT category, SUM(total_cost)::float8 AS total_cost
+           FROM (
+             SELECT category, SUM(quantity * unit_cost)::float8 AS total_cost
+             FROM input_movements
+             GROUP BY category
+
+             UNION ALL
+
+             SELECT 'LABOR' AS category, labor_cost AS total_cost
+             FROM labor_totals
+           ) costs
+           GROUP BY category
+           HAVING SUM(total_cost) > 0
+         ),
+         dispatch_totals AS (
+           SELECT chunk.chunk_id,
+                  COALESCE(SUM(item.boxes_sold), 0)::int AS dispatch_boxes,
+                  COALESCE(SUM(item.line_amount), 0)::float8 AS dispatch_value
+           FROM export_dispatch_items item
+           JOIN export_dispatches dispatch
+             ON dispatch.id = item.dispatch_id AND dispatch.farm_id = $1
+           LEFT JOIN harvest_batches batch
+             ON batch.id = item.harvest_batch_id AND batch.farm_id = dispatch.farm_id
+           JOIN accessible_chunks chunk
+             ON chunk.chunk_id = COALESCE(item.chunk_id, batch.chunk_id)
+           WHERE ($2::date IS NULL OR COALESCE(batch.harvest_date, dispatch.dispatch_date) >= $2::date)
+             AND ($3::date IS NULL OR COALESCE(batch.harvest_date, dispatch.dispatch_date) <= $3::date)
+           GROUP BY chunk.chunk_id
+         ),
+         chunk_totals AS (
+           SELECT chunk.chunk_id,
+                  chunk.chunk_code,
+                  COALESCE(input.total_input_cost, 0)::float8 AS total_input_cost,
+                  COALESCE(input.input_entry_count, 0)::int AS input_entry_count,
+                  COALESCE(dispatch.dispatch_boxes, 0)::int AS dispatch_boxes,
+                  COALESCE(dispatch.dispatch_value, 0)::float8 AS dispatch_value
+           FROM accessible_chunks chunk
+           LEFT JOIN input_totals input ON input.chunk_id = chunk.chunk_id
+           LEFT JOIN dispatch_totals dispatch ON dispatch.chunk_id = chunk.chunk_id
+         ),
+         farm_totals AS (
+           SELECT (COALESCE(SUM(total_input_cost), 0) + (SELECT labor_cost FROM labor_totals))::float8 AS total_input_cost,
+                  COALESCE(SUM(input_entry_count), 0)::int AS input_entry_count,
+                  COALESCE(SUM(dispatch_boxes), 0)::int AS dispatch_boxes,
+                  COALESCE(SUM(dispatch_value), 0)::float8 AS dispatch_value
+           FROM chunk_totals
+         )
+         SELECT farm_totals.total_input_cost AS "totalInputCost",
+                farm_totals.input_entry_count AS "inputEntryCount",
+                farm_totals.dispatch_boxes AS "dispatchBoxes",
+                farm_totals.dispatch_value AS "dispatchValue",
+                COALESCE(
+                  (SELECT json_agg(json_build_object(
+                    'category', category,
+                    'totalCost', total_cost
+                  ) ORDER BY total_cost DESC, category) FROM category_totals),
+                  '[]'::json
+                ) AS "inputCategories",
+                COALESCE(
+                  (SELECT json_agg(json_build_object(
+                    'chunkId', chunk_id,
+                    'chunkCode', chunk_code,
+                    'totalInputCost', total_input_cost,
+                    'dispatchBoxes', dispatch_boxes,
+                    'dispatchValue', dispatch_value
+                  ) ORDER BY chunk_code) FROM chunk_totals),
+                  '[]'::json
+                ) AS chunks,
+                COALESCE(
+                  (SELECT EXTRACT(YEAR FROM farm.created_at)::int FROM farms farm WHERE farm.id = $1),
+                  EXTRACT(YEAR FROM CURRENT_DATE)::int
+                ) AS "farmStartYear"
+         FROM farm_totals`,
+        [
+          id,
+          fromDate ?? null,
+          toDate ?? null,
+          accessibleChunks === null ? null : [...accessibleChunks],
+          canViewLaborCost,
+        ],
+      );
+      return result.rows[0];
     },
 
     getFarmCurrentCycleInsights: async (_, { farmId }, context) => {

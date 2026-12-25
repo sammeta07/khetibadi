@@ -1,14 +1,85 @@
+@if (!chunk()) {
+  <nav class="insight-period-controls farm-subnav segmented-tabs" aria-label="Cycle period">
+    <button
+      class="farm-subnav-link segmented-tab insight-period-button"
+      [class.active]="insightPeriod() === 'ALL'"
+      [attr.aria-pressed]="insightPeriod() === 'ALL'"
+      type="button"
+      (click)="selectInsightPeriod('ALL')"
+    >All</button>
+    <div class="insight-year-select" [class.is-open]="yearDropdownOpen()">
+      <button
+        class="farm-subnav-link segmented-tab insight-year-trigger"
+        [class.active]="insightPeriod() === 'YEAR'"
+        [attr.aria-expanded]="yearDropdownOpen()"
+        [attr.aria-controls]="yearDropdownOpen() ? 'insight-year-options' : null"
+        aria-haspopup="listbox"
+        aria-label="Select year"
+        type="button"
+        (click)="toggleYearDropdown()"
+      >
+        <span>{{ selectedInsightYear() }}</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      @if (yearDropdownOpen()) {
+        <div id="insight-year-options" class="insight-year-options" role="listbox" aria-label="Farm years">
+          @for (year of insightYears(); track year) {
+            <button
+              class="insight-year-option"
+              type="button"
+              role="option"
+              [class.selected]="year === selectedInsightYear()"
+              [attr.aria-selected]="year === selectedInsightYear()"
+              (click)="selectInsightYear(year)"
+            >{{ year }}</button>
+          }
+        </div>
+      }
+    </div>
+    <button
+      class="farm-subnav-link segmented-tab insight-period-button"
+      [class.active]="insightPeriod() === 'CUSTOM'"
+      [attr.aria-pressed]="insightPeriod() === 'CUSTOM'"
+      type="button"
+      (click)="selectInsightPeriod('CUSTOM')"
+    >Custom</button>
+  </nav>
+}
+
 <section
   class="analytics-view"
   [class.chunk-insights-modal]="chunk()"
   aria-label="Chunk cycle insights"
 >
-  <header class="analytics-header">
-    <div>
-      <p class="eyebrow">Chunk Cycle</p>
-      <h2>Insights</h2>
-    </div>
-  </header>
+  @if (!chunk()) {
+    @if (insightPeriod() === 'CUSTOM') {
+      <div class="custom-date-range">
+        <label>
+          <span>From</span>
+          <input type="date" [value]="customFromDate()" (change)="updateCustomFromDate($event)" />
+        </label>
+        <label>
+          <span>To</span>
+          <input type="date" [value]="customToDate()" (change)="updateCustomToDate($event)" />
+        </label>
+        <button class="custom-range-apply" type="button" (click)="applyCustomRange()">Apply</button>
+      </div>
+    }
+    @if (insightPeriodError()) {
+      <p class="insight-period-error" role="alert">{{ insightPeriodError() }}</p>
+    }
+  }
+
+  @if (chunk()) {
+    <header class="analytics-header">
+      <div>
+        <p class="eyebrow">Chunk Cycle</p>
+        <h2>Insights</h2>
+      </div>
+    </header>
+  }
 
   @if (chunk() && selectedCycle(); as cycle) {
     <div class="cycle-metadata cycle-metadata-fixed">
@@ -17,33 +88,7 @@
   }
 
   <div class="analytics-body">
-  @if (farmChunks().length) {
-    @if (!chunk()) {
-      <div class="cycle-selectors">
-        <label>
-          <span>Chunk</span>
-          <select [value]="selectedChunkId()" (change)="selectChunk($event)" aria-label="Select chunk">
-            @for (chunk of farmChunks(); track chunk.id) {
-              <option [value]="chunk.id">{{ chunk.plot_code | uppercase }}</option>
-            }
-          </select>
-        </label>
-        <label>
-          <span>Cycle</span>
-          <select
-            [value]="selectedCycleId()"
-            (change)="selectCycle($event)"
-            aria-label="Select crop cycle"
-            [disabled]="!cycles().length"
-          >
-            @for (cycle of cycles(); track cycle.id) {
-              <option [value]="cycle.id">{{ cycleLabel(cycle) }}</option>
-            }
-          </select>
-        </label>
-      </div>
-    }
-  } @else {
+  @if (!farmChunks().length) {
     <div class="chart-empty">No chunks are available for this farm.</div>
   }
 
@@ -57,64 +102,110 @@
   @if (loading()) {
     <div class="analytics-loading" role="status">Loading chunk cycle insights…</div>
   } @else if (!chunk()) {
-    <div class="cycle-metadata">Current ongoing cycle for each chunk</div>
-    <div class="analytics-kpis" aria-label="Farm-wide current cycle summary">
-      <article class="analytics-kpi kpi-primary">
-        <span>Total Input Cost</span>
+    <div
+      class="analytics-kpis global-summary-kpis"
+      role="region"
+      aria-label="Farm-wide summary"
+      tabindex="0"
+    >
+      <article class="analytics-kpi">
+        <span>Input</span>
         <strong>{{ formatMoney(globalInsights()?.totalInputCost ?? 0) }}</strong>
-        <small>
-          {{ globalInsights()?.inputEntryCount ?? 0 }}
-          {{ (globalInsights()?.inputEntryCount ?? 0) === 1 ? 'entry' : 'entries' }}
-        </small>
       </article>
       <article class="analytics-kpi">
-        <span>Godown Stock Value</span>
+        <span>Stock</span>
         <strong>{{ formatMoney(globalStockValue()) }}</strong>
-        <small>Live valuation</small>
       </article>
       <article class="analytics-kpi">
-        <span>Harvest / Dispatch Output</span>
+        <span>Output</span>
         <strong>{{ globalInsights()?.dispatchBoxes ?? 0 }} Boxes</strong>
-        <small>{{ formatMoney(globalInsights()?.dispatchValue ?? 0) }} dispatched</small>
       </article>
       <article class="analytics-kpi">
-        <span>Net Profit / Loss</span>
+        <span>{{ globalNetProfit() < 0 ? 'Loss' : 'Profit' }}</span>
         <strong [class.negative]="globalNetProfit() < 0">{{ formatMoney(globalNetProfit()) }}</strong>
-        <small>Dispatch value less input cost</small>
       </article>
     </div>
-
     <article class="analytics-card">
       <header class="chart-heading">
         <div>
-          <h3>Current Cycles by Chunk</h3>
-          <p>Input cost vs dispatch/output value</p>
+          <h3>Farm-wide Input vs Output</h3>
+          <p>{{ role() === 'WORKER' ? 'Input materials vs dispatch value' : 'Input materials + labor vs dispatch value' }}</p>
         </div>
       </header>
-      @if (globalInsights()?.chunks?.length) {
+      @if (hasGlobalInsightData()) {
         <app-analytics-chart
           type="bar"
           [data]="globalComparisonChartData()"
           [options]="comparisonChartOptions"
           [height]="190"
         />
+      } @else {
+        <div class="chart-empty compact-empty">No data in this period.</div>
       }
+    </article>
+    <article class="analytics-card">
+      <header class="chart-heading">
+        <div>
+          <h3>Chunk-wise Materials vs Dispatch</h3>
+          <p>
+            Materials assigned to each chunk
+            @if (role() !== 'WORKER') {
+              · labor included farm-wide only
+            }
+          </p>
+        </div>
+      </header>
       @if (globalInsights()?.chunks?.length) {
-        <div class="chunk-input-cost-list">
-          @for (row of globalInsights()!.chunks; track row.chunkId) {
-            <article class="chunk-input-cost-row">
-              <div>
-                <strong>{{ row.chunkCode | uppercase }}</strong>
-                <span>Started {{ formatDate(row.cycleStartDate) }} · {{ formatQuantity(row.dispatchBoxes) }} boxes</span>
+        <div
+          class="chunk-chart-scroll"
+          role="region"
+          aria-label="Chunk-wise input and dispatch chart"
+          tabindex="0"
+        >
+          <div class="chunk-chart-content" [style.min-width.px]="globalChunkChartMinWidth()">
+            <app-analytics-chart
+              type="bar"
+              [data]="globalChunkComparisonChartData()"
+              [options]="comparisonChartOptions"
+              [height]="220"
+            />
+          </div>
+        </div>
+      } @else {
+        <div class="chart-empty compact-empty">No chunks are available for this farm.</div>
+      }
+    </article>
+    <article class="analytics-card global-input-breakdown-card">
+      <header class="chart-heading">
+        <div>
+          <h3>Input Cost by Category</h3>
+          <p>
+            Other includes pesticide/spray and remaining costs
+            @if (role() !== 'WORKER') {
+              · labor uses earned attendance wages
+            }
+          </p>
+        </div>
+      </header>
+      @if (globalInputBreakdownItems().length) {
+        <div class="global-input-breakdown" role="list" aria-label="Input costs by category">
+          @for (item of globalInputBreakdownItems(); track item.category) {
+            <div class="global-input-category" role="listitem">
+              <div class="global-input-category-heading">
+                <span>{{ item.category }}</span>
+                <strong>
+                  {{ formatMoney(item.totalCost) }}
+                  · {{ item.sharePercentage | number: '1.0-1' }}%
+                </strong>
               </div>
-              <strong class="chunk-cost-highlight">
-                {{ formatMoney(row.totalInputCost) }} / {{ formatMoney(row.dispatchValue) }}
-              </strong>
-            </article>
+              <div class="global-input-category-track" aria-hidden="true">
+                <span [style.width.%]="item.sharePercentage"></span>
+              </div>
+            </div>
           }
         </div>
       } @else {
-        <div class="chart-empty compact-empty">No chunk cycle data available.</div>
+        <div class="chart-empty compact-empty">No input costs or labor recorded for this period.</div>
       }
     </article>
   } @else if (selectedChunk() && selectedCycle()) {

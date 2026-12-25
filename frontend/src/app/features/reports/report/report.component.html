@@ -1,7 +1,56 @@
+@if (!chunk()) {
+  <nav class="report-period-controls farm-subnav segmented-tabs" aria-label="Report period">
+    <button
+      class="farm-subnav-link segmented-tab report-period-button"
+      [class.active]="reportPeriod() === 'ALL'"
+      [attr.aria-pressed]="reportPeriod() === 'ALL'"
+      type="button"
+      (click)="selectReportPeriod('ALL')"
+    >All</button>
+    <div class="report-year-select" [class.is-open]="yearDropdownOpen()">
+      <button
+        class="farm-subnav-link segmented-tab report-year-trigger"
+        [class.active]="reportPeriod() === 'YEAR'"
+        [attr.aria-expanded]="yearDropdownOpen()"
+        [attr.aria-controls]="yearDropdownOpen() ? 'report-year-options' : null"
+        aria-haspopup="listbox"
+        aria-label="Select year"
+        type="button"
+        (click)="toggleYearDropdown()"
+      >
+        <span>{{ selectedReportYear() }}</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      @if (yearDropdownOpen()) {
+        <div id="report-year-options" class="report-year-options" role="listbox" aria-label="Farm years">
+          @for (year of reportYears(); track year) {
+            <button
+              class="report-year-option"
+              type="button"
+              role="option"
+              [class.selected]="year === selectedReportYear()"
+              [attr.aria-selected]="year === selectedReportYear()"
+              (click)="selectReportYear(year)"
+            >{{ year }}</button>
+          }
+        </div>
+      }
+    </div>
+    <button
+      class="farm-subnav-link segmented-tab report-period-button"
+      [class.active]="reportPeriod() === 'CUSTOM'"
+      [attr.aria-pressed]="reportPeriod() === 'CUSTOM'"
+      type="button"
+      (click)="selectReportPeriod('CUSTOM')"
+    >Custom</button>
+  </nav>
+}
+
 <section class="panel workspace-report">
   <div class="section-heading reports-heading">
     <div>
-      <p class="eyebrow">Chunk Cycle Activity</p>
       <h2>Reports &amp; Ledger</h2>
     </div>
   </div>
@@ -11,50 +60,52 @@
   }
 
   <div class="report-filters" [formGroup]="filters">
-    <div class="report-filter-fields">
-      <label class="date-picker-field">
-        <span>From</span>
-        <input
-          class="report-date-input"
-          formControlName="fromDate"
-          type="date"
-          aria-label="From date"
-          [attr.min]="selectedCycle()?.startDate"
-          [attr.max]="selectedCycle()?.endDate"
-        />
-      </label>
-      <label class="date-picker-field">
-        <span>To</span>
-        <input
-          class="report-date-input"
-          formControlName="toDate"
-          type="date"
-          aria-label="To date"
-          [attr.min]="selectedCycle()?.startDate"
-          [attr.max]="selectedCycle()?.endDate"
-        />
-      </label>
-      @if (chunk()) {
+    @if (chunk() || reportPeriod() === 'CUSTOM') {
+      <div class="report-filter-fields">
         <label class="date-picker-field">
-          <span>Cycle</span>
-          <select
-            [value]="selectedCycleId()"
-            (change)="selectCycle($event)"
-            aria-label="Select crop cycle"
-            [disabled]="!cycles().length"
-          >
-            @for (cycle of cycles(); track cycle.id) {
-              <option [value]="cycle.id">{{ cycleLabel(cycle) }}</option>
-            }
-          </select>
+          <span>From</span>
+          <input
+            class="report-date-input"
+            formControlName="fromDate"
+            type="date"
+            aria-label="From date"
+            [attr.min]="selectedCycle()?.startDate"
+            [attr.max]="selectedCycle()?.endDate"
+          />
         </label>
-      }
-    </div>
+        <label class="date-picker-field">
+          <span>To</span>
+          <input
+            class="report-date-input"
+            formControlName="toDate"
+            type="date"
+            aria-label="To date"
+            [attr.min]="selectedCycle()?.startDate"
+            [attr.max]="selectedCycle()?.endDate"
+          />
+        </label>
+        @if (chunk()) {
+          <label class="date-picker-field">
+            <span>Cycle</span>
+            <select
+              [value]="selectedCycleId()"
+              (change)="selectCycle($event)"
+              aria-label="Select crop cycle"
+              [disabled]="!cycles().length"
+            >
+              @for (cycle of cycles(); track cycle.id) {
+                <option [value]="cycle.id">{{ cycleLabel(cycle) }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+    }
 
     @if (loading()) {
       <app-skeleton-loader variant="report" />
     } @else {
-      <!-- Activity Log Cards (Plantation, Other Inputs, Export Logs) -->
+      <!-- Activity Log Cards -->
       <div class="report-action-grid">
         <article class="report-action-card">
           <div class="report-action-card-heading">
@@ -91,7 +142,7 @@
 
         <article class="report-action-card">
           <div class="report-action-card-heading">
-            <h2>Other Input Logs</h2>
+            <h2>Fertilizer Logs</h2>
             <span class="report-count-badge">{{ groupedRows().length }} entries</span>
           </div>
           <div class="report-card-actions">
@@ -161,11 +212,12 @@
 
 @if (activeReport(); as report) {
   <div
-    class="report-viewer-backdrop"
+    class="modal-backdrop report-viewer-backdrop"
+    role="presentation"
     (click)="closeReportViewer()"
   >
     <section
-      class="report-viewer"
+      class="bottom-sheet report-viewer"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="reportTitle(report)"
@@ -182,7 +234,7 @@
           <p class="report-viewer-metadata">{{ reportViewerMetadata() }}</p>
           <p class="report-viewer-date-range">{{ reportViewerDateRange() }}</p>
         </div>
-        <button class="report-viewer-close" type="button" aria-label="Close" title="Close" (click)="closeReportViewer()">
+        <button class="modal-close report-viewer-close" type="button" aria-label="Close" title="Close" (click)="closeReportViewer()">
           ×
         </button>
       </header>
@@ -255,7 +307,7 @@
             </div>
           } @else {
             <app-empty-state
-              title="No other input logs found"
+              title="No fertilizer logs found"
               subtitle="No records match the selected date range and chunk."
             />
           }

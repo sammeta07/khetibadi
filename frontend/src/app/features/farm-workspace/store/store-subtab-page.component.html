@@ -1,1 +1,7 @@
-<app-godown [initialTab]="initialTab" [showTabs]="false" />
+@if (initialTab === 'buyers' || initialTab === 'suppliers') {
+  <div class="store-contact-panel">
+    <app-godown [initialTab]="initialTab" [showTabs]="false" />
+  </div>
+} @else {
+  <app-godown [initialTab]="initialTab" [showTabs]="false" />
+}

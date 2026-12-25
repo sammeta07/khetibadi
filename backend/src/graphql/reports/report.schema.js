@@ -58,7 +58,31 @@ export const reportTypeDefs = `
     chunks: [FarmChunkCurrentCycleInsight!]!
   }
 
+  type FarmCycleChunkSummary {
+    chunkId: ID!
+    chunkCode: String!
+    totalInputCost: Float!
+    dispatchBoxes: Int!
+    dispatchValue: Float!
+  }
+
+  type FarmCycleInputCategory {
+    category: String!
+    totalCost: Float!
+  }
+
+  type FarmCycleSummary {
+    totalInputCost: Float!
+    inputEntryCount: Int!
+    dispatchBoxes: Int!
+    dispatchValue: Float!
+    farmStartYear: Int!
+    inputCategories: [FarmCycleInputCategory!]!
+    chunks: [FarmCycleChunkSummary!]!
+  }
+
   extend type Query {
+    farmStartYear(farmId: ID!): Int!
     getFarmReport(
       farmId: ID!
       fromDate: String
@@ -72,6 +96,7 @@ export const reportTypeDefs = `
       fromDate: String!
       toDate: String!
     ): ChunkCycleInsights!
+    getFarmCycleSummary(farmId: ID!, fromDate: String, toDate: String): FarmCycleSummary!
     getFarmCurrentCycleInsights(farmId: ID!): FarmCurrentCycleInsights!
   }
 `;

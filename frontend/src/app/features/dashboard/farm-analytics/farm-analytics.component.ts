@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, input, OnChanges, signal, SimpleChanges, inject } from '@angular/core';
+import { Component, computed, HostListener, input, OnChanges, signal, SimpleChanges, inject } from '@angular/core';
 import { ChartData, ChartOptions } from 'chart.js';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { Plot } from '../../../shared/models/chunk.models';
@@ -12,13 +12,22 @@ import { ReportService } from '../../reports/report/report.service';
 import type {
   ChunkCycle,
   ChunkCycleInsights,
-  FarmCurrentCycleInsights,
+  FarmCycleSummary,
 } from '../../reports/report/report.models';
 import type { FarmAnalyticsMember } from './farm-analytics.models';
 
 interface InputCostCategorySummary {
   category: string;
   totalCost: number;
+}
+
+type InsightPeriod = 'ALL' | 'YEAR' | 'CUSTOM';
+
+function localDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 @Component({
@@ -42,9 +51,16 @@ export class FarmAnalyticsComponent implements OnChanges {
 
   protected readonly selectedChunkId = signal('');
   protected readonly selectedCycleId = signal('');
+  protected readonly currentYear = new Date().getFullYear();
+  protected readonly insightPeriod = signal<InsightPeriod>('YEAR');
+  protected readonly selectedInsightYear = signal(this.currentYear);
+  protected readonly yearDropdownOpen = signal(false);
+  protected readonly customFromDate = signal(`${this.currentYear}-01-01`);
+  protected readonly customToDate = signal(localDateInputValue(new Date()));
+  protected readonly insightPeriodError = signal('');
   protected readonly cycles = signal<ChunkCycle[]>([]);
   protected readonly insights = signal<ChunkCycleInsights | null>(null);
-  protected readonly globalInsights = signal<FarmCurrentCycleInsights | null>(null);
+  protected readonly globalInsights = signal<FarmCycleSummary | null>(null);
   protected readonly globalStockValue = signal(0);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal('');
@@ -62,6 +78,31 @@ export class FarmAnalyticsComponent implements OnChanges {
       ? [this.chunk()!]
       : this.chunks().filter((chunk) => chunk.farm_id === this.farmId()),
   );
+  protected readonly insightYears = computed(() => {
+    const firstYear = Math.min(this.globalInsights()?.farmStartYear ?? this.currentYear, this.currentYear);
+    return Array.from(
+      { length: Math.max(1, this.currentYear - firstYear + 1) },
+      (_, index) => this.currentYear - index,
+    );
+  });
+  protected readonly insightPeriodLabel = computed(() => {
+    if (this.insightPeriod() === 'ALL') {
+      return 'All cycles';
+    }
+    if (this.insightPeriod() === 'CUSTOM') {
+      return 'Custom date range';
+    }
+    return `${this.selectedInsightYear()} cycles`;
+  });
+  protected readonly hasGlobalInsightData = computed(() => {
+    const summary = this.globalInsights();
+    return !!summary && (
+      summary.inputEntryCount > 0 ||
+      summary.dispatchBoxes > 0 ||
+      summary.totalInputCost > 0 ||
+      summary.dispatchValue > 0
+    );
+  });
   protected readonly selectedChunk = computed(() =>
     this.farmChunks().find((chunk) => chunk.id === this.selectedChunkId()) ?? null,
   );
@@ -73,6 +114,80 @@ export class FarmAnalyticsComponent implements OnChanges {
   );
   protected readonly globalNetProfit = computed(() =>
     (this.globalInsights()?.dispatchValue ?? 0) - (this.globalInsights()?.totalInputCost ?? 0),
+  );
+  protected readonly globalComparisonChartData = computed<ChartData<'bar'>>(() => ({
+    labels: ['Farm'],
+    datasets: [
+      {
+        label: 'Input Cost',
+        data: [this.globalInsights()?.totalInputCost ?? 0],
+        backgroundColor: '#D97706',
+        borderRadius: 6,
+        borderSkipped: false,
+        maxBarThickness: 42,
+      },
+      {
+        label: 'Dispatch / Output Value',
+        data: [this.globalInsights()?.dispatchValue ?? 0],
+        backgroundColor: '#16A34A',
+        borderRadius: 6,
+        borderSkipped: false,
+        maxBarThickness: 42,
+      },
+    ],
+  }));
+  protected readonly globalChunkComparisonChartData = computed<ChartData<'bar'>>(() => {
+    const chunks = this.globalInsights()?.chunks ?? [];
+    return {
+      labels: chunks.map((chunk) => chunk.chunkCode.toUpperCase()),
+      datasets: [
+        {
+          label: 'Input Materials',
+          data: chunks.map((chunk) => chunk.totalInputCost),
+          backgroundColor: '#D97706',
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 30,
+        },
+        {
+          label: 'Dispatch / Output Value',
+          data: chunks.map((chunk) => chunk.dispatchValue),
+          backgroundColor: '#16A34A',
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 30,
+        },
+      ],
+    };
+  });
+  protected readonly globalInputBreakdownItems = computed(() => {
+    const totalInputCost = this.globalInsights()?.totalInputCost ?? 0;
+    const categoryLabels: Record<string, string> = {
+      FERTILIZER: 'Fertilizer',
+      LABOR: 'Labor',
+      PLANTATION: 'Seeds & Plantation',
+    };
+    const categoryCosts = new Map<string, number>();
+    for (const item of this.globalInsights()?.inputCategories ?? []) {
+      const code = item.category.trim().toUpperCase();
+      const category = categoryLabels[code] ?? 'Other';
+      categoryCosts.set(category, (categoryCosts.get(category) ?? 0) + item.totalCost);
+    }
+
+    return ['Seeds & Plantation', 'Fertilizer', 'Labor', 'Other']
+      .flatMap((category) => {
+        const totalCost = categoryCosts.get(category) ?? 0;
+        return totalCost > 0
+          ? [{
+            category,
+            totalCost,
+            sharePercentage: totalInputCost > 0 ? (totalCost / totalInputCost) * 100 : 0,
+          }]
+          : [];
+      });
+  });
+  protected readonly globalChunkChartMinWidth = computed(() =>
+    Math.max(300, (this.globalInsights()?.chunks.length ?? 0) * 92 + 72),
   );
   protected readonly pendingInvitations = computed(() =>
     this.farmInvitations().filter((invitation) => invitation.status === 'PENDING'),
@@ -207,31 +322,6 @@ export class FarmAnalyticsComponent implements OnChanges {
     },
   };
 
-  protected readonly globalComparisonChartData = computed<ChartData<'bar'>>(() => {
-    const rows = this.globalInsights()?.chunks ?? [];
-    return {
-      labels: rows.map((row) => row.chunkCode.toUpperCase()),
-      datasets: [
-        {
-          label: 'Input Cost',
-          data: rows.map((row) => row.totalInputCost),
-          backgroundColor: '#D97706',
-          borderRadius: 6,
-          borderSkipped: false,
-          maxBarThickness: 42,
-        },
-        {
-          label: 'Dispatch / Output Value',
-          data: rows.map((row) => row.dispatchValue),
-          backgroundColor: '#16A34A',
-          borderRadius: 6,
-          borderSkipped: false,
-          maxBarThickness: 42,
-        },
-      ],
-    };
-  });
-
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['farmId'] || changes['chunk']) {
       this.requestId += 1;
@@ -246,6 +336,14 @@ export class FarmAnalyticsComponent implements OnChanges {
       this.farmInvitations.set([]);
       this.invitationError.set('');
       this.revokingInvitationId.set('');
+      this.insightPeriodError.set('');
+      this.yearDropdownOpen.set(false);
+      if (changes['farmId']) {
+        this.insightPeriod.set('YEAR');
+        this.selectedInsightYear.set(this.currentYear);
+        this.customFromDate.set(`${this.currentYear}-01-01`);
+        this.customToDate.set(localDateInputValue(new Date()));
+      }
     }
 
     if (this.chunk()) {
@@ -303,6 +401,73 @@ export class FarmAnalyticsComponent implements OnChanges {
     return `Cycle ${cycle.cycleNumber}: ${this.formatDate(cycle.startDate)} – ${end}`;
   }
 
+  protected selectInsightPeriod(period: 'ALL' | 'CUSTOM'): void {
+    this.insightPeriodError.set('');
+    this.insightPeriod.set(period);
+    if (period === 'ALL') {
+      void this.loadGlobalInsights();
+      return;
+    }
+    this.applyCustomRange();
+  }
+
+  protected toggleYearDropdown(): void {
+    this.yearDropdownOpen.update((isOpen) => !isOpen);
+  }
+
+  protected selectInsightYear(year: number): void {
+    if (!this.insightYears().includes(year)) {
+      this.insightPeriodError.set('Choose a valid farm year.');
+      return;
+    }
+    this.insightPeriodError.set('');
+    this.selectedInsightYear.set(year);
+    this.insightPeriod.set('YEAR');
+    this.yearDropdownOpen.set(false);
+    void this.loadGlobalInsights();
+  }
+
+  protected closeYearDropdown(): void {
+    this.yearDropdownOpen.set(false);
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected closeYearDropdownOnOutsideClick(event: Event): void {
+    if (!this.yearDropdownOpen()) {
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Element && target.closest('.insight-year-select')) {
+      return;
+    }
+    this.closeYearDropdown();
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeYearDropdownOnEscape(): void {
+    this.closeYearDropdown();
+  }
+
+  protected updateCustomFromDate(event: Event): void {
+    this.customFromDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateCustomToDate(event: Event): void {
+    this.customToDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected applyCustomRange(): void {
+    const fromDate = this.customFromDate();
+    const toDate = this.customToDate();
+    if (!fromDate || !toDate || fromDate > toDate) {
+      this.insightPeriodError.set('Choose a valid custom date range.');
+      return;
+    }
+    this.insightPeriod.set('CUSTOM');
+    this.insightPeriodError.set('');
+    void this.loadGlobalInsights();
+  }
+
   protected formatDate(value: string): string {
     const date = new Date(`${value.slice(0, 10)}T00:00:00`);
     return Number.isNaN(date.getTime())
@@ -336,9 +501,16 @@ export class FarmAnalyticsComponent implements OnChanges {
   }
 
   private formatCategoryLabel(value: string): string {
-    if (value === 'UNCATEGORIZED') {
-      return 'Uncategorized';
-    }
+    const labels: Record<string, string> = {
+      FIELD_SUPPLY: 'Field Supplies',
+      FERTILIZER_PESTICIDE: 'Fertilizer & Pesticide',
+      LABOR: 'Labor',
+      PACKAGING: 'Packaging',
+      PLANTATION: 'Seeds & Plantation',
+      SPRAY: 'Pesticide / Spray',
+      UNCATEGORIZED: 'Uncategorized',
+    };
+    if (labels[value]) return labels[value];
     return value
       .toLowerCase()
       .split('_')
@@ -361,12 +533,22 @@ export class FarmAnalyticsComponent implements OnChanges {
       this.loading.set(false);
       return;
     }
+    const { fromDate, toDate } = this.selectedInsightDateRange();
+    if (this.insightPeriod() === 'CUSTOM' && (!fromDate || !toDate || fromDate > toDate)) {
+      this.requestId += 1;
+      this.loading.set(false);
+      this.errorMessage.set('');
+      this.insightPeriodError.set('Choose a valid custom date range.');
+      return;
+    }
     const requestId = ++this.requestId;
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const data = await this.reportService.getFarmCurrentCycleInsights(
+      const data = await this.reportService.getFarmCycleSummary(
         farmId,
+        fromDate,
+        toDate,
         (fresh, stockValue) => {
           if (requestId === this.requestId) {
             this.globalInsights.set(fresh);
@@ -387,6 +569,17 @@ export class FarmAnalyticsComponent implements OnChanges {
         this.loading.set(false);
       }
     }
+  }
+
+  private selectedInsightDateRange(): { fromDate: string | null; toDate: string | null } {
+    if (this.insightPeriod() === 'ALL') {
+      return { fromDate: null, toDate: null };
+    }
+    if (this.insightPeriod() === 'YEAR') {
+      const year = this.selectedInsightYear();
+      return { fromDate: `${year}-01-01`, toDate: `${year}-12-31` };
+    }
+    return { fromDate: this.customFromDate(), toDate: this.customToDate() };
   }
 
   protected async loadTeam(): Promise<void> {
