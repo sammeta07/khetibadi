@@ -2,8 +2,8 @@
   "name": "@khetibadi/backend",
   "version": "1.0.0",
   "type": "module",
-  "engines": {
-    "node": "22.x"
+  "overrides": {
+    "content-disposition": "2.0.0"
   },
   "scripts": {
     "start": "node src/server.js",

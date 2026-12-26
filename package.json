@@ -5,6 +5,9 @@
     "backend",
     "frontend"
   ],
+  "overrides": {
+    "content-disposition": "2.0.0"
+  },
   "scripts": {
     "dev:backend": "npm --workspace=backend run dev",
     "dev:frontend": "npm --workspace=frontend run start"
